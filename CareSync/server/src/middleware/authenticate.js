@@ -1,18 +1,8 @@
-/**
- * authenticate.js — JWT authentication middleware.
- *
- * Reads the accessToken from the HTTP-only cookie and verifies it.
- * If valid, attaches the decoded user info (id, role, email) to req.user.
- * If invalid or missing, returns 401 Unauthorized.
- *
- * Routes that require authentication must use this middleware.
- * Public routes (landing page, search) do NOT use this middleware.
- */
-
+import { User } from '../models/User.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { AppError } from '../utils/AppError.js';
 
-export function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const token = req.cookies?.accessToken;
 
   if (!token) {
@@ -21,16 +11,21 @@ export function authenticate(req, res, next) {
 
   try {
     const decoded = verifyAccessToken(token);
-    // Attach minimal user info to request — controllers can use this
-    // without hitting the database on every single request
+    const user = await User.findById(decoded.id).select('_id role email isActive');
+    if (!user) {
+      return next(new AppError('User account was not found', 401));
+    }
+    if (!user.isActive) {
+      return next(new AppError('Your account has been deactivated', 401));
+    }
+
     req.user = {
-      id: decoded.id,
-      role: decoded.role,
-      email: decoded.email,
+      id: user._id.toString(),
+      role: user.role,
+      email: user.email,
     };
-    next();
+    return next();
   } catch (error) {
-    // Pass JWT errors to the centralized error handler
-    next(error);
+    return next(error);
   }
 }

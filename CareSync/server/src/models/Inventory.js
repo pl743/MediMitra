@@ -52,6 +52,8 @@ const inventorySchema = new mongoose.Schema(
     isAvailable: { type: Boolean, default: true },
     // Low stock threshold for dashboard warning
     lowStockThreshold: { type: Number, default: 10 },
+    batchNumber: { type: String, trim: true, maxlength: 80 },
+    expiryDate: { type: Date },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   {

@@ -23,6 +23,19 @@ import { RegisterPage } from './pages/RegisterPage.jsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import { ConsentManagementPage } from './pages/ConsentManagementPage.jsx';
 import { MyWaitlistPage } from './pages/MyWaitlistPage.jsx';
+import { DoctorDashboardPage } from './pages/DoctorDashboardPage.jsx';
+import { MyPrescriptionsPage } from './pages/MyPrescriptionsPage.jsx';
+import { useAuth } from './context/useAuth.js';
+import { getRoleDashboardPath } from './utils/roleNavigation.js';
+import { LabDashboardPage } from './pages/LabDashboardPage.jsx';
+import { AccountProfilePage } from './pages/AccountProfilePage.jsx';
+
+function RoleDashboardPage() {
+  const { user } = useAuth();
+  const dashboardPath = getRoleDashboardPath(user?.role);
+  if (dashboardPath !== '/dashboard') return <Navigate to={dashboardPath} replace />;
+  return <DashboardPage />;
+}
 
 function App() {
   return (
@@ -96,7 +109,31 @@ function App() {
             path="dashboard"
             element={
               <ProtectedRoute>
-                <DashboardPage />
+                <RoleDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="doctor"
+            element={
+              <ProtectedRoute allowedRoles={['doctor']}>
+                <DoctorDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="lab-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['lab_staff']}>
+                <LabDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="profile"
+            element={
+              <ProtectedRoute>
+                <AccountProfilePage />
               </ProtectedRoute>
             }
           />
@@ -105,6 +142,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['patient']}>
                 <MyAppointmentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="prescriptions"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <MyPrescriptionsPage />
               </ProtectedRoute>
             }
           />
@@ -127,7 +172,7 @@ function App() {
           <Route
             path="pharmacy/inventory"
             element={
-              <ProtectedRoute allowedRoles={['pharmacist']}>
+              <ProtectedRoute allowedRoles={['pharmacist', 'admin']}>
                 <PharmacyInventoryPage />
               </ProtectedRoute>
             }

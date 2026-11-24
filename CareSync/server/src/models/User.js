@@ -54,6 +54,14 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [15, 'Phone number too long'],
     },
+    age: { type: Number, min: 0, max: 120 },
+    gender: {
+      type: String,
+      enum: ['female', 'male', 'other', 'prefer_not_to_say'],
+    },
+    city: { type: String, trim: true, maxlength: 100 },
+    state: { type: String, trim: true, maxlength: 100 },
+    isDemoAccount: { type: Boolean, default: false },
     // Whether the account is active (admin can deactivate)
     isActive: {
       type: Boolean,

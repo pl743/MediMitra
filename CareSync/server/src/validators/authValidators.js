@@ -63,4 +63,6 @@ export const updateProfileSchema = z.object({
   firstName: z.string().trim().min(2).max(50).optional(),
   lastName: z.string().trim().min(2).max(50).optional(),
   phone: z.string().trim().max(15).optional(),
+}).refine((value) => Object.values(value).some((field) => field !== undefined), {
+  message: 'At least one profile field is required',
 });

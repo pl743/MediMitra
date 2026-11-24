@@ -40,6 +40,7 @@ import consentRoutes from './routes/consentRoutes.js';
 import waitlistRoutes from './routes/waitlistRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import prescriptionRoutes from './routes/prescriptionRoutes.js';
 
 const app = express();
 
@@ -92,6 +93,7 @@ app.use('/api/v1/consents', consentRoutes);
 app.use('/api/v1/waitlists', waitlistRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reports', reportRoutes);
+app.use('/api/v1/prescriptions', prescriptionRoutes);
 
 // ─── 404 and Error handlers ────────────────────────────────────────────────────
 app.use(notFound);       // Catch all unmatched routes

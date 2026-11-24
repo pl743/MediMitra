@@ -11,6 +11,26 @@ export const medicineSearchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+const medicineFields = {
+  brandName: z.string().trim().min(1).max(100),
+  genericName: z.string().trim().min(1).max(100).transform((value) => value.toLowerCase()),
+  strength: z.string().trim().max(40).optional(),
+  form: z.enum(['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'other']),
+  manufacturer: z.string().trim().max(100).optional(),
+  category: z.string().trim().max(80).optional(),
+  requiresPrescription: z.boolean().optional(),
+  description: z.string().trim().max(500).optional(),
+};
+
+export const createMedicineSchema = z.object(medicineFields);
+
+export const updateMedicineSchema = z.object({
+  ...Object.fromEntries(Object.entries(medicineFields).map(([key, schema]) => [key, schema.optional()])),
+  isActive: z.boolean().optional(),
+}).refine((value) => Object.values(value).some((field) => field !== undefined), {
+  message: 'At least one medicine field must be provided',
+});
+
 export const inventorySearchSchema = z.object({
   q: z.string().trim().max(100).optional(),
   medicineIds: z.string().max(2500).optional().refine(

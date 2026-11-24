@@ -60,7 +60,8 @@ export async function getMedicineById(req, res, next) {
 
 export async function createMedicine(req, res, next) {
   try {
-    res.status(501).json({ success: false, message: 'Not yet implemented' });
+    const medicine = await Medicine.create(req.validatedData);
+    res.status(201).json({ success: true, data: { medicine } });
   } catch (error) {
     next(error);
   }
@@ -68,7 +69,14 @@ export async function createMedicine(req, res, next) {
 
 export async function updateMedicine(req, res, next) {
   try {
-    res.status(501).json({ success: false, message: 'Not yet implemented' });
+    validateId(req.params.id);
+    const medicine = await Medicine.findByIdAndUpdate(
+      req.params.id,
+      { $set: req.validatedData },
+      { new: true, runValidators: true }
+    );
+    if (!medicine) throw new AppError('Medicine not found', 404);
+    res.status(200).json({ success: true, data: { medicine } });
   } catch (error) {
     next(error);
   }

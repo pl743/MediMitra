@@ -138,9 +138,54 @@ export async function getLabById(req, res, next) {
   }
 }
 
+export async function getMyLabs(req, res, next) {
+  try {
+    const labs = await Provider.find({
+      type: 'laboratory',
+      managedBy: req.user.id,
+      isActive: true,
+    })
+      .select('name type address phone email website description operatingHours verificationStatus isActive')
+      .sort({ name: 1 })
+      .lean();
+    res.status(200).json({ success: true, data: { labs } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateMyLab(req, res, next) {
+  try {
+    validateId(req.params.id);
+    const updates = { ...req.validatedData };
+    if (updates.address) {
+      for (const [field, value] of Object.entries(updates.address)) {
+        updates[`address.${field}`] = value;
+      }
+      delete updates.address;
+    }
+    const lab = await Provider.findOneAndUpdate(
+      { _id: req.params.id, type: 'laboratory', managedBy: req.user.id },
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).select('name type address phone email website description operatingHours verificationStatus isActive');
+    if (!lab) throw new AppError('Laboratory not found', 404);
+    res.status(200).json({ success: true, data: { lab } });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function createTestCatalogEntry(req, res, next) {
   try {
-    res.status(501).json({ success: false, message: 'Not yet implemented' });
+    const test = await TestCatalog.create({
+      ...req.validatedData,
+      createdBy: req.user.id,
+    }).catch((error) => {
+      if (error.code === 11000) throw new AppError('A test with this name already exists', 409);
+      throw error;
+    });
+    res.status(201).json({ success: true, data: { test } });
   } catch (error) {
     next(error);
   }
@@ -148,7 +193,17 @@ export async function createTestCatalogEntry(req, res, next) {
 
 export async function updateTestCatalogEntry(req, res, next) {
   try {
-    res.status(501).json({ success: false, message: 'Not yet implemented' });
+    validateId(req.params.id);
+    const test = await TestCatalog.findByIdAndUpdate(
+      req.params.id,
+      { $set: req.validatedData },
+      { new: true, runValidators: true }
+    ).catch((error) => {
+      if (error.code === 11000) throw new AppError('A test with this name already exists', 409);
+      throw error;
+    });
+    if (!test) throw new AppError('Lab test not found', 404);
+    res.status(200).json({ success: true, data: { test } });
   } catch (error) {
     next(error);
   }

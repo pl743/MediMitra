@@ -14,6 +14,7 @@ import {
   loginUser,
   logoutUser,
   getCurrentUser,
+  updateUserProfile,
   refreshAccessToken,
 } from '../services/authService.js';
 import {
@@ -82,6 +83,19 @@ export async function getMe(req, res, next) {
 
     res.status(200).json({
       success: true,
+      data: { user },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProfile(req, res, next) {
+  try {
+    const user = await updateUserProfile(req.user.id, req.validatedData);
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
       data: { user },
     });
   } catch (error) {

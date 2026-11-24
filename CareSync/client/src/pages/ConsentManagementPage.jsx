@@ -121,7 +121,7 @@ export function ConsentManagementPage() {
           <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={grantConsent}>
             <h2 className="text-lg font-bold text-ink">Grant record access</h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              Access is limited to one selected record and doctor. Report file upload/download remains unavailable until private storage is configured.
+              Access is limited to one published record and doctor. The selected doctor can retrieve a report only while your consent is active.
             </p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="text-sm font-semibold text-slate-700" htmlFor="consent-record-type">

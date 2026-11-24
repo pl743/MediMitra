@@ -12,6 +12,7 @@ import {
   createAppointmentSchema,
   rescheduleSchema,
   updateAppointmentStatusSchema,
+  updateConsultationNotesSchema,
 } from '../validators/appointmentValidators.js';
 
 const router = Router();
@@ -20,6 +21,7 @@ const router = Router();
 router.use(authenticate);
 
 router.post('/', authorize('patient'), validate(createAppointmentSchema), appointmentController.bookAppointment);
+router.get('/patient-summary', authorize('patient'), appointmentController.getPatientAppointmentSummary);
 router.get('/my', authorize('patient'), appointmentController.getMyAppointments);
 router.get('/doctor-schedule', authorize('doctor'), appointmentController.getDoctorSchedule);
 router.get('/:id', appointmentController.getAppointmentById);
@@ -30,6 +32,12 @@ router.patch(
   authorize('doctor', 'admin'),
   validate(updateAppointmentStatusSchema),
   appointmentController.updateAppointmentStatus
+);
+router.patch(
+  '/:id/notes',
+  authorize('doctor'),
+  validate(updateConsultationNotesSchema),
+  appointmentController.updateConsultationNotes
 );
 
 export default router;

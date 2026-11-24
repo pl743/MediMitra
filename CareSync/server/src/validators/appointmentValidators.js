@@ -22,3 +22,7 @@ export const cancelAppointmentSchema = z.object({
 export const updateAppointmentStatusSchema = z.object({
   status: z.enum(['confirmed', 'completed', 'no_show']),
 });
+
+export const updateConsultationNotesSchema = z.object({
+  consultationNotes: z.string().trim().max(2000),
+});

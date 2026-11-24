@@ -117,6 +117,24 @@ export async function createLabBooking(req, res, next) {
       notificationTitle: 'Lab booking request submitted',
       notificationMessage: 'Your diagnostic test request has been submitted to the laboratory.',
     });
+    if (lab.managedBy) {
+      try {
+        await createNotification({
+          userId: lab.managedBy,
+          type: 'general',
+          title: 'New laboratory booking',
+          message: `A patient requested ${test.name} at ${lab.name}.`,
+          relatedModel: 'LabBooking',
+          relatedId: booking._id,
+          dedupeKey: `lab_booking_assigned:${booking._id}`,
+        });
+      } catch (error) {
+        logger.error(
+          { error: error.message, labBookingId: String(booking._id) },
+          'Lab booking was created, but the laboratory notification could not be recorded'
+        );
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -143,6 +161,7 @@ export async function getMyLabBookings(req, res, next) {
       LabBooking.find(filter)
         .populate('labId', 'name address phone')
         .populate('testId', 'name category sampleType reportTurnaround')
+        .populate('reportId', '_id originalFilename uploadedAt')
         .sort({ scheduledAt: -1 })
         .skip(skip)
         .limit(limit)

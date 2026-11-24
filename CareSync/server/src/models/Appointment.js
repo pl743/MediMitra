@@ -1,14 +1,3 @@
-/**
- * Appointment.js — Patient appointment bookings.
- *
- * Status flow:
- *   booked → confirmed → completed
- *         → cancelled
- *         → no_show
- *
- * Status transitions are enforced in the appointmentService.
- */
-
 import mongoose from 'mongoose';
 
 const appointmentSchema = new mongoose.Schema(

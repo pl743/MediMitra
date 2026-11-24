@@ -1,11 +1,3 @@
-/**
- * env.js — Validates and exports all environment variables.
- *
- * Using Zod to validate on startup so the server fails fast with a clear
- * error message if any required variable is missing, rather than crashing
- * somewhere deep in the app with a confusing error.
- */
-
 import { z } from 'zod';
 import dotenv from 'dotenv';
 
@@ -27,7 +19,8 @@ const envSchema = z.object({
   RATE_LIMIT_AUTH_MAX: z.string().default('10'),
   RATE_LIMIT_AUTH_WINDOW_MINUTES: z.string().default('15'),
 
-  UPLOAD_MAX_SIZE_BYTES: z.string().default('5242880'),
+  UPLOAD_MAX_SIZE_BYTES: z.string().regex(/^[1-9]\d*$/).default('5242880'),
+  REPORT_STORAGE_DIR: z.string().default('private/reports'),
 
   // Optional — email sending is skipped if not provided
   SMTP_HOST: z.string().optional(),

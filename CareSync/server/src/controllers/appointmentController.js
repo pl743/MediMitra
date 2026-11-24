@@ -34,8 +34,20 @@ export async function bookAppointment(req, res, next) {
     let appointment;
     try {
       const doctorProfile = await DoctorProfile.findOne({ userId: slot.doctorId })
-        .populate('userId', 'firstName lastName')
-        .populate('providerId', 'name');
+        .populate('userId', 'firstName lastName role isActive isVerified')
+        .populate('providerId', 'name type isActive verificationStatus');
+
+      const verifiedDoctor = doctorProfile?.verificationStatus === 'verified'
+        && doctorProfile.userId?.role === 'doctor'
+        && doctorProfile.userId?.isActive
+        && doctorProfile.userId?.isVerified
+        && doctorProfile.providerId?.isActive
+        && doctorProfile.providerId?.verificationStatus === 'verified'
+        && ['clinic', 'hospital'].includes(doctorProfile.providerId?.type)
+        && String(doctorProfile.providerId?._id) === String(slot.providerId);
+      if (!verifiedDoctor) {
+        throw new AppError('This doctor is not accepting public appointments', 409);
+      }
 
       appointment = await Appointment.create({
         patientId,
@@ -136,6 +148,29 @@ export async function getMyAppointments(req, res, next) {
   }
 }
 
+export async function getPatientAppointmentSummary(req, res, next) {
+  try {
+    const patientId = req.user.id;
+    const now = new Date();
+    const [total, pending, completed, upcoming] = await Promise.all([
+      Appointment.countDocuments({ patientId }),
+      Appointment.countDocuments({ patientId, status: 'booked' }),
+      Appointment.countDocuments({ patientId, status: 'completed' }),
+      Appointment.countDocuments({
+        patientId,
+        status: { $in: ['booked', 'confirmed'] },
+        'bookingDetails.slotStartTime': { $gte: now },
+      }),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: { total, pending, completed, upcoming },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getDoctorSchedule(req, res, next) {
   try {
     const { date } = req.query;
@@ -150,6 +185,7 @@ export async function getDoctorSchedule(req, res, next) {
 
     const appointments = await Appointment.find(filter)
       .populate('patientId', 'firstName lastName phone email')
+      .select('+consultationNotes')
       .sort({ 'bookingDetails.slotStartTime': 1 });
 
     res.status(200).json({ success: true, data: { appointments } });
@@ -455,9 +491,31 @@ export async function updateAppointmentStatus(req, res, next) {
           );
         }
       }
+
     }
 
     res.status(200).json({ success: true, data: { appointment: updatedAppointment } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateConsultationNotes(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid appointment ID format', 400);
+    const appointment = await Appointment.findOne({
+      _id: req.params.id,
+      doctorId: req.user.id,
+      status: { $in: ['confirmed', 'completed'] },
+    }).select('+consultationNotes');
+    if (!appointment) throw new AppError('Appointment not found or unavailable for notes', 404);
+
+    appointment.consultationNotes = req.validatedData.consultationNotes;
+    await appointment.save();
+    res.status(200).json({
+      success: true,
+      data: { appointmentId: appointment._id, consultationNotes: appointment.consultationNotes },
+    });
   } catch (error) {
     next(error);
   }

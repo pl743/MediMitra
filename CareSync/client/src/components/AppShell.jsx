@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
 import { useAuth } from '../context/useAuth.js';
+import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
 const navigation = [
   { to: '/', label: 'Home', end: true },
@@ -11,14 +12,65 @@ const navigation = [
   { to: '/medicines', label: 'Medicines' },
 ];
 
+const doctorNavigation = [
+  { to: '/doctor', label: 'Doctor dashboard' },
+  { to: '/notifications', label: 'Notifications' },
+];
+
+const adminNavigation = [
+  { to: '/admin', label: 'Admin dashboard' },
+  { to: '/notifications', label: 'Notifications' },
+];
+
+const roleNavigation = {
+  patient: [
+    { to: '/dashboard', label: 'Overview' },
+    { to: '/appointments', label: 'Appointments' },
+    { to: '/doctors', label: 'Doctors' },
+    { to: '/lab-tests', label: 'Lab tests' },
+    { to: '/lab-bookings', label: 'Lab bookings' },
+    { to: '/prescriptions', label: 'Prescriptions' },
+    { to: '/medicines', label: 'Medicines' },
+    { to: '/care-journey', label: 'Medical records' },
+    { to: '/reservations/my', label: 'Medicine reservations' },
+    { to: '/waitlist', label: 'Appointment waitlist' },
+    { to: '/consents', label: 'Record sharing' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/profile', label: 'Account profile' },
+  ],
+  doctor: [
+    { to: '/doctor', label: 'Overview' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/profile', label: 'Account profile' },
+  ],
+  lab_staff: [
+    { to: '/lab-dashboard', label: 'Overview' },
+    { to: '/lab-dashboard#bookings', label: 'Lab bookings' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/profile', label: 'Account profile' },
+  ],
+  admin: [
+    { to: '/admin', label: 'Overview' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/profile', label: 'Account profile' },
+  ],
+  pharmacist: [
+    { to: '/pharmacy/inventory', label: 'Pharmacy inventory' },
+    { to: '/notifications', label: 'Notifications' },
+    { to: '/profile', label: 'Account profile' },
+  ],
+};
+
 export function AppShell() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const { user, logout } = useAuth();
+  const sidebarLinks = user ? (roleNavigation[user.role] || []) : [];
   const links = user?.role === 'patient'
     ? [
       ...navigation,
       { to: '/appointments', label: 'My appointments' },
+      { to: '/prescriptions', label: 'My prescriptions' },
       { to: '/lab-bookings', label: 'My lab bookings' },
       { to: '/reservations/my', label: 'My reservations' },
       { to: '/care-journey', label: 'Care journey' },
@@ -26,10 +78,14 @@ export function AppShell() {
       { to: '/consents', label: 'Record sharing' },
       { to: '/notifications', label: 'Notifications' },
     ]
-    : user?.role === 'pharmacist'
+    : user?.role === 'doctor'
+      ? doctorNavigation
+      : user?.role === 'admin'
+        ? adminNavigation
+        : user?.role === 'pharmacist'
       ? [...navigation, { to: '/pharmacy/inventory', label: 'Pharmacy inventory' }, { to: '/notifications', label: 'Notifications' }]
       : user
-        ? [...navigation, ...(user.role === 'admin' ? [{ to: '/admin', label: 'Admin dashboard' }] : []), { to: '/notifications', label: 'Notifications' }]
+        ? [...navigation, { to: '/notifications', label: 'Notifications' }]
     : navigation;
   const navigate = useNavigate();
 
@@ -70,7 +126,7 @@ export function AppShell() {
           <div className="hidden items-center gap-3 lg:flex">
             {user ? (
               <>
-                <Link className="quiet-link text-sm" to="/dashboard">
+                <Link className="quiet-link text-sm" to={getRoleDashboardPath(user.role)}>
                   Dashboard
                 </Link>
                 <button className="btn-secondary px-4 py-2 text-sm" onClick={handleLogout} type="button">
@@ -118,7 +174,7 @@ export function AppShell() {
               ))}
               {user ? (
                 <>
-                  <Link className="rounded-lg px-3 py-3 text-sm font-semibold text-slate-700" onClick={closeMenu} to="/dashboard">
+                  <Link className="rounded-lg px-3 py-3 text-sm font-semibold text-slate-700" onClick={closeMenu} to={getRoleDashboardPath(user.role)}>
                     Dashboard
                   </Link>
                   <button className="btn-secondary mt-1 w-full" onClick={handleLogout} type="button">
@@ -141,14 +197,42 @@ export function AppShell() {
         )}
       </header>
 
-      <main className="page-shell flex-1">
-        {logoutError && !isMenuOpen && (
-          <p className="mx-auto max-w-7xl px-5 pt-4 text-sm text-rose-700 sm:px-8" role="alert">
-            {logoutError}
-          </p>
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row">
+        {sidebarLinks.length > 0 && (
+          <aside aria-label={`${user.role.replaceAll('_', ' ')} navigation`} className="border-b border-slate-200 bg-white/70 px-4 py-3 lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r lg:px-5 lg:py-8">
+            <p className="mb-3 hidden px-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 lg:block">
+              {user.role.replaceAll('_', ' ')} workspace
+            </p>
+            <nav aria-label="Workspace navigation" className="flex gap-2 overflow-x-auto lg:flex-col">
+              {sidebarLinks.map((item) => (
+                <NavLink
+                  className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                    isActive ? 'bg-teal-50 text-teal-950' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'
+                  }`}
+                  end={item.to === '/dashboard' || item.to === '/doctor' || item.to === '/lab-dashboard' || item.to === '/admin'}
+                  key={item.to}
+                  to={item.to}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
         )}
-        <Outlet />
-      </main>
+        <main className="page-shell min-w-0 flex-1">
+          {user?.isDemoAccount && (
+            <p className="mx-auto max-w-7xl border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-medium text-amber-950 sm:px-8" role="status">
+              Demonstration account: all records shown are fictional and are not medical advice.
+            </p>
+          )}
+          {logoutError && !isMenuOpen && (
+            <p className="mx-auto max-w-7xl px-5 pt-4 text-sm text-rose-700 sm:px-8" role="alert">
+              {logoutError}
+            </p>
+          )}
+          <Outlet />
+        </main>
+      </div>
 
       <footer className="bg-ink text-slate-300">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-8 md:flex-row md:items-center md:justify-between">

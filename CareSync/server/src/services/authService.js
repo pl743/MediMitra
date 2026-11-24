@@ -29,7 +29,7 @@ export async function registerUser(userData) {
   }
 
   // Hash the password — NEVER store plaintext
-  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const passwordHash = await hashPassword(password);
 
   // Create user — note we pass role from validated data (not raw req.body)
   // The validator already rejects 'admin' as a registerable role
@@ -48,6 +48,10 @@ export async function registerUser(userData) {
   await user.save();
 
   return { user, ...tokens };
+}
+
+export function hashPassword(password) {
+  return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
 
 /**
@@ -128,6 +132,15 @@ export async function getCurrentUser(userId) {
   if (!user || !user.isActive) {
     throw new AppError('User not found', 404);
   }
+  return user;
+}
+
+export async function updateUserProfile(userId, profileData) {
+  const user = await getCurrentUser(userId);
+  for (const field of ['firstName', 'lastName', 'phone']) {
+    if (profileData[field] !== undefined) user[field] = profileData[field];
+  }
+  await user.save();
   return user;
 }
 

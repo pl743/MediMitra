@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, LoaderCircle, ShieldCheck } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage } from '../services/api.js';
+import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
 export function AuthForm({ mode }) {
   const isRegister = mode === 'register';
   const { setUser } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [values, setValues] = useState({
     firstName: '',
     lastName: '',
@@ -44,7 +44,7 @@ export function AuthForm({ mode }) {
           : { email: values.email, password: values.password }
       );
       setUser(data.data.user, data.message);
-      navigate(location.state?.from?.pathname || '/dashboard', { replace: true });
+      navigate(getRoleDashboardPath(data.data.user.role), { replace: true });
     } catch (requestError) {
       setError(
         getApiErrorMessage(

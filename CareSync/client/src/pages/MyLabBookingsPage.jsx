@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3, MapPin, Microscope } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Clock3, FileDown, MapPin, Microscope } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { SearchPageHeader } from '../components/SearchPageHeader.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -27,6 +27,7 @@ export function MyLabBookingsPage() {
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [cancellingId, setCancellingId] = useState('');
+  const [downloadingId, setDownloadingId] = useState('');
   const [actionError, setActionError] = useState('');
   const requestKey = `${page}:${reloadKey}`;
   const loading = result?.requestKey !== requestKey;
@@ -76,6 +77,27 @@ export function MyLabBookingsPage() {
       setActionError(getApiErrorMessage(error, 'The booking could not be cancelled. Refresh and check its status.'));
     } finally {
       setCancellingId('');
+    }
+  }
+
+  async function downloadReport(booking) {
+    const reportId = booking.reportId?._id || booking.reportId;
+    if (!reportId || booking.status !== 'report_ready' || downloadingId) return;
+    setDownloadingId(booking._id);
+    setActionError('');
+    try {
+      const { data } = await withAuthRefresh(() => api.get(`/reports/${reportId}/download`, { responseType: 'blob' }));
+      const fileUrl = URL.createObjectURL(data);
+      const anchor = document.createElement('a');
+      anchor.href = fileUrl;
+      anchor.download = booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+    } catch (requestError) {
+      if (requestError.response?.status === 401) setUser(null);
+      setActionError(getApiErrorMessage(requestError, 'The report could not be downloaded.'));
+    } finally {
+      setDownloadingId('');
     }
   }
 
@@ -146,6 +168,13 @@ export function MyLabBookingsPage() {
                       type="button"
                     >
                       {cancellingId === booking._id ? 'Cancelling…' : 'Cancel request'}
+                    </button>
+                  </div>
+                )}
+                {booking.status === 'report_ready' && booking.reportId && (
+                  <div className="mt-5 border-t border-slate-100 pt-4">
+                    <button className="btn-primary" disabled={downloadingId === booking._id} onClick={() => downloadReport(booking)} type="button">
+                      <FileDown aria-hidden="true" size={16} /> {downloadingId === booking._id ? 'Downloading…' : 'Download report'}
                     </button>
                   </div>
                 )}

@@ -18,8 +18,14 @@ const doctorProfileSchema = new mongoose.Schema(
     providerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Provider',
-      required: true,
     },
+    verificationStatus: {
+      type: String,
+      enum: ['pending', 'verified', 'rejected'],
+      default: 'pending',
+    },
+    verifiedAt: Date,
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     specialty: {
       type: String,
       required: [true, 'Specialty is required'],
@@ -40,5 +46,6 @@ const doctorProfileSchema = new mongoose.Schema(
 // For searching doctors by specialty
 doctorProfileSchema.index({ specialty: 1 });
 doctorProfileSchema.index({ providerId: 1 });
+doctorProfileSchema.index({ verificationStatus: 1, createdAt: -1 });
 
 export const DoctorProfile = mongoose.model('DoctorProfile', doctorProfileSchema);

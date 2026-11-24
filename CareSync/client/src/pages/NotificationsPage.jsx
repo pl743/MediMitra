@@ -29,7 +29,7 @@ function formatDate(value) {
 }
 
 export function NotificationsPage() {
-  const { setUser } = useAuth();
+  const { user, setUser } = useAuth();
   const [result, setResult] = useState(null);
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
@@ -142,7 +142,9 @@ export function NotificationsPage() {
       ) : (
         <div className="space-y-3">
           {notifications.map((notification) => {
-            const href = notificationLink(notification);
+            const href = user.role === 'lab_staff' && notification.relatedModel === 'LabBooking'
+              ? '/lab-dashboard#bookings'
+              : notificationLink(notification);
             return (
               <article
                 className={`rounded-2xl border p-5 shadow-sm ${notification.isRead ? 'border-slate-200 bg-white' : 'border-teal-200 bg-teal-50/50'}`}

@@ -179,10 +179,11 @@ export function LabTestsPage() {
                   </div>
                   <h3 className="mt-4 font-bold text-ink">{test.name}</h3>
                   {test.description && <p className="mt-2 text-sm leading-6 text-slate-600">{test.description}</p>}
-                  {(test.sampleType || test.reportTurnaround) && (
+                  {(test.sampleType || test.reportTurnaround || test.preparations) && (
                     <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
                       {test.sampleType && <div className="flex justify-between gap-3"><dt className="text-slate-500">Sample</dt><dd className="text-right font-medium text-slate-700">{test.sampleType}</dd></div>}
                       {test.reportTurnaround && <div className="flex justify-between gap-3"><dt className="text-slate-500">Report time</dt><dd className="text-right font-medium text-slate-700">{test.reportTurnaround}</dd></div>}
+                      {test.preparations && <div><dt className="text-slate-500">Preparation</dt><dd className="mt-1 text-slate-700">{test.preparations}</dd></div>}
                     </dl>
                   )}
                   <Link className="quiet-link mt-4 inline-flex items-center gap-2 text-sm" to={`/lab-tests/${test._id}`}>

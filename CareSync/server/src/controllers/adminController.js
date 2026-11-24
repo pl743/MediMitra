@@ -1,13 +1,12 @@
-/**
- * adminController.js — Administrator dashboard and management endpoints.
- */
-
 import { Appointment } from '../models/Appointment.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { DoctorProfile } from '../models/DoctorProfile.js';
 import { ImportJob } from '../models/ImportJob.js';
+import { Inventory } from '../models/Inventory.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { Provider } from '../models/Provider.js';
 import { Reservation } from '../models/Reservation.js';
+import { TestCatalog } from '../models/TestCatalog.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { writeAuditLog } from '../utils/audit.js';
@@ -33,14 +32,30 @@ function getPagination(query, defaultLimit = 20, maxLimit = 100) {
 
 export async function getAnalytics(req, res, next) {
   try {
-    const [users, appointments, providers, labBookings, reservations, providerStatuses,
-      appointmentStatuses, labBookingStatuses, recentActivity] = await Promise.all([
+    const [users, patients, doctors, pendingDoctors, verifiedDoctors, appointments, providers, pharmacies,
+      labBookings, reservations, labTests, inventoryItems, lowStockItems, providerStatuses,
+      doctorStatuses, appointmentStatuses, labBookingStatuses, recentActivity] = await Promise.all([
       User.countDocuments(),
+      User.countDocuments({ role: 'patient' }),
+      User.countDocuments({ role: 'doctor' }),
+      User.countDocuments({ role: 'doctor', isVerified: false }),
+      User.countDocuments({ role: 'doctor', isVerified: true }),
       Appointment.countDocuments(),
       Provider.countDocuments(),
+      Provider.countDocuments({ type: 'pharmacy' }),
       LabBooking.countDocuments(),
       Reservation.countDocuments(),
+      TestCatalog.countDocuments({ isActive: true }),
+      Inventory.countDocuments(),
+      Inventory.countDocuments({
+        isAvailable: true,
+        $expr: { $lte: [{ $subtract: ['$quantity', '$reservedQuantity'] }, '$lowStockThreshold'] },
+      }),
       Provider.aggregate([{ $group: { _id: '$verificationStatus', count: { $sum: 1 } } }]),
+      User.aggregate([
+        { $match: { role: 'doctor' } },
+        { $group: { _id: '$isVerified', count: { $sum: 1 } } },
+      ]),
       Appointment.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       LabBooking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       AuditLog.find().sort({ createdAt: -1 }).limit(10)
@@ -53,11 +68,20 @@ export async function getAnalytics(req, res, next) {
       success: true,
       data: {
         users,
+        patients,
+        doctors,
+        pendingDoctors,
+        verifiedDoctors,
         appointments,
         providers,
+        pharmacies,
         labBookings,
         reservations,
+        labTests,
+        inventoryItems,
+        lowStockItems,
         providerStatuses: Object.fromEntries(providerStatuses.map(({ _id, count }) => [_id, count])),
+        doctorStatuses: Object.fromEntries(doctorStatuses.map(({ _id, count }) => [String(_id), count])),
         appointmentStatuses: Object.fromEntries(appointmentStatuses.map(({ _id, count }) => [_id, count])),
         labBookingStatuses: Object.fromEntries(labBookingStatuses.map(({ _id, count }) => [_id, count])),
         recentActivity,
@@ -88,6 +112,10 @@ export async function getUsers(req, res, next) {
       }
       filter.isActive = query.isActive === 'true';
     }
+    if (query.q) {
+      const matcher = { $regex: query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      filter.$or = [{ firstName: matcher }, { lastName: matcher }, { email: matcher }];
+    }
 
     const [users, total] = await Promise.all([
       User.find(filter).select('-passwordHash -passwordResetToken -refreshTokens')
@@ -98,6 +126,124 @@ export async function getUsers(req, res, next) {
     res.status(200).json({
       success: true,
       data: { users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getDoctors(req, res, next) {
+  try {
+    const query = req.validatedQuery ?? req.query;
+    const { page, limit, skip } = getPagination(query);
+    const filter = { role: 'doctor' };
+    if (query.isActive !== undefined) filter.isActive = query.isActive === 'true';
+    if (query.q) {
+      const matcher = { $regex: query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      filter.$or = [{ firstName: matcher }, { lastName: matcher }, { email: matcher }];
+    }
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select('firstName lastName email phone isActive isVerified createdAt')
+        .sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      User.countDocuments(filter),
+    ]);
+    const profiles = await DoctorProfile.find({ userId: { $in: users.map((user) => user._id) } })
+      .populate('providerId', 'name type verificationStatus isActive address')
+      .lean();
+    const profileByUserId = new Map(profiles.map((profile) => [String(profile.userId), profile]));
+    res.status(200).json({
+      success: true,
+      data: {
+        doctors: users.map((user) => ({ ...user, profile: profileByUserId.get(String(user._id)) || null })),
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifyDoctor(req, res, next) {
+  try {
+    const { status, providerId } = req.validatedData ?? req.body;
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
+    const doctor = await User.findOne({ _id: req.params.id, role: 'doctor' });
+    if (!doctor) throw new AppError('Doctor not found', 404);
+    const profile = await DoctorProfile.findOne({ userId: doctor._id });
+    if (status === 'verified') {
+      if (!profile) throw new AppError('A doctor profile is required before verification', 409);
+      const provider = await Provider.findOne({
+        _id: providerId,
+        type: { $in: ['clinic', 'hospital'] },
+        isActive: true,
+        verificationStatus: 'verified',
+      }).select('_id');
+      if (!provider) throw new AppError('Select an active, verified clinic or hospital', 400);
+      profile.providerId = provider._id;
+      profile.verificationStatus = 'verified';
+      profile.verifiedAt = new Date();
+      profile.verifiedBy = req.user.id;
+      await profile.save();
+    } else if (profile) {
+      profile.verificationStatus = 'rejected';
+      profile.verifiedAt = undefined;
+      profile.verifiedBy = undefined;
+      await profile.save();
+    }
+
+    doctor.isVerified = status === 'verified';
+    await doctor.save();
+    await writeAuditLog(req, {
+      action: 'admin.verify_doctor',
+      resourceType: 'User',
+      resourceId: doctor._id,
+      metadata: { status, providerId: status === 'verified' ? String(providerId) : undefined },
+    });
+    res.status(200).json({
+      success: true,
+      data: {
+        doctor: {
+          _id: doctor._id,
+          firstName: doctor.firstName,
+          lastName: doctor.lastName,
+          isActive: doctor.isActive,
+          isVerified: doctor.isVerified,
+        },
+        profile,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAppointments(req, res, next) {
+  try {
+    const query = req.validatedQuery ?? req.query;
+    const { page, limit, skip } = getPagination(query);
+    const filter = {};
+    if (query.status) filter.status = query.status;
+    if (query.doctorId) filter.doctorId = query.doctorId;
+    if (query.patientId) filter.patientId = query.patientId;
+    if (query.from || query.to) {
+      filter['bookingDetails.slotStartTime'] = {};
+      if (query.from) filter['bookingDetails.slotStartTime'].$gte = new Date(query.from);
+      if (query.to) filter['bookingDetails.slotStartTime'].$lt = new Date(query.to);
+    }
+    const [appointments, total] = await Promise.all([
+      Appointment.find(filter)
+        .populate('doctorId', 'firstName lastName')
+        .populate('patientId', 'firstName lastName')
+        .populate('providerId', 'name')
+        .sort({ 'bookingDetails.slotStartTime': -1 })
+        .skip(skip).limit(limit).lean(),
+      Appointment.countDocuments(filter),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: { appointments, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
     });
   } catch (error) {
     next(error);
@@ -182,9 +328,10 @@ export async function verifyProvider(req, res, next) {
     await provider.save();
 
     if (provider.managedBy) {
-      await User.findByIdAndUpdate(provider.managedBy, {
-        isVerified: status === 'verified',
-      }, { runValidators: true });
+      await User.findOneAndUpdate({
+        _id: provider.managedBy,
+        role: { $ne: 'doctor' },
+      }, { isVerified: status === 'verified' }, { runValidators: true });
     }
     await writeAuditLog(req, {
       action: 'admin.verify_provider',
@@ -197,6 +344,73 @@ export async function verifyProvider(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+export async function createProvider(req, res, next) {
+  try {
+    const { managedBy, ...providerData } = req.validatedData;
+    if (managedBy) await requireLabManager(managedBy, providerData.type);
+    const provider = await Provider.create({
+      ...providerData,
+      ...(managedBy ? { managedBy } : {}),
+      verificationStatus: 'pending',
+      isActive: true,
+    });
+    await writeAuditLog(req, {
+      action: 'admin.create_provider',
+      resourceType: 'Provider',
+      resourceId: provider._id,
+      metadata: { type: provider.type },
+    });
+    res.status(201).json({ success: true, data: { provider } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProvider(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid provider ID format', 400);
+    const existing = await Provider.findById(req.params.id);
+    if (!existing) throw new AppError('Provider not found', 404);
+    const updates = { ...req.validatedData };
+    const requestedType = updates.type ?? existing.type;
+    if (updates.managedBy !== undefined) {
+      if (updates.managedBy === null) {
+        delete updates.managedBy;
+      } else {
+        await requireLabManager(updates.managedBy, requestedType);
+      }
+    } else if (requestedType !== 'laboratory' && existing.managedBy) {
+      throw new AppError('Unassign the lab manager before changing this laboratory type', 400);
+    }
+
+    const updateOperation = { $set: updates };
+    if (req.validatedData.managedBy === null) updateOperation.$unset = { managedBy: 1 };
+    const provider = await Provider.findByIdAndUpdate(
+      req.params.id,
+      updateOperation,
+      { new: true, runValidators: true }
+    );
+    if (!provider) throw new AppError('Provider not found', 404);
+    await writeAuditLog(req, {
+      action: 'admin.update_provider',
+      resourceType: 'Provider',
+      resourceId: provider._id,
+      metadata: { fields: Object.keys(req.validatedData) },
+    });
+    res.status(200).json({ success: true, data: { provider } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function requireLabManager(userId, providerType) {
+  if (providerType !== 'laboratory') {
+    throw new AppError('Only laboratories can be assigned a lab staff manager', 400);
+  }
+  const manager = await User.findOne({ _id: userId, role: 'lab_staff', isActive: true }).select('_id');
+  if (!manager) throw new AppError('Select an active lab staff account', 400);
 }
 
 export async function handleImport(req, res, next) {

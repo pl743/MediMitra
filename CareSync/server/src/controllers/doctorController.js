@@ -18,7 +18,7 @@ export async function getDoctors(req, res, next) {
     const { q, specialty, providerName, city } = req.query;
     const pageNum = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const limitNum = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
-    const profileFilter = {};
+    const profileFilter = { verificationStatus: 'verified' };
 
     if (specialty) profileFilter.specialty = { $regex: escapeRegex(specialty), $options: 'i' };
 
@@ -29,6 +29,7 @@ export async function getDoctors(req, res, next) {
           $in: await User.find({
             role: 'doctor',
             isActive: true,
+            isVerified: true,
             $and: nameTerms.map((term) => ({
               $or: [
                 { firstName: { $regex: escapeRegex(term), $options: 'i' } },
@@ -41,13 +42,21 @@ export async function getDoctors(req, res, next) {
     }
 
     if (providerName || city) {
-      const providerFilter = { isActive: true, verificationStatus: 'verified' };
+      const providerFilter = {
+        type: { $in: ['clinic', 'hospital'] },
+        isActive: true,
+        verificationStatus: 'verified',
+      };
       if (providerName) providerFilter.name = { $regex: escapeRegex(providerName), $options: 'i' };
       if (city) providerFilter['address.city'] = { $regex: escapeRegex(city), $options: 'i' };
       profileFilter.providerId = { $in: await Provider.find(providerFilter).distinct('_id') };
     } else {
       profileFilter.providerId = {
-        $in: await Provider.find({ isActive: true, verificationStatus: 'verified' }).distinct('_id'),
+        $in        : await Provider.find({
+          type: { $in: ['clinic', 'hospital'] },
+          isActive: true,
+          verificationStatus: 'verified',
+        }).distinct('_id'),
       };
     }
 
@@ -55,7 +64,7 @@ export async function getDoctors(req, res, next) {
       ...(profileFilter.userId || {}),
       $in: profileFilter.userId?.$in
         ? profileFilter.userId.$in
-        : await User.find({ role: 'doctor', isActive: true }).distinct('_id'),
+        : await User.find({ role: 'doctor', isActive: true, isVerified: true }).distinct('_id'),
     };
 
     const [doctors, total] = await Promise.all([
@@ -88,15 +97,19 @@ export async function getDoctors(req, res, next) {
 
 export async function getDoctorById(req, res, next) {
   try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
     const profile = await DoctorProfile.findOne({ userId: req.params.id })
-      .populate('userId', 'firstName lastName email phone isActive')
-      .populate('providerId', 'name address phone operatingHours isActive verificationStatus');
+      .populate('userId', 'firstName lastName email phone isActive isVerified')
+      .populate('providerId', 'name address phone operatingHours type isActive verificationStatus');
 
     if (
       !profile ||
       !profile.userId?.isActive ||
+      !profile.userId?.isVerified ||
+      profile.verificationStatus !== 'verified' ||
       !profile.providerId?.isActive ||
       profile.providerId?.verificationStatus !== 'verified'
+      || !['clinic', 'hospital'].includes(profile.providerId?.type)
     ) {
       throw new AppError('Doctor not found', 404);
     }
@@ -109,6 +122,22 @@ export async function getDoctorById(req, res, next) {
 
 export async function getDoctorSlots(req, res, next) {
   try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
+    const profile = await DoctorProfile.findOne({ userId: req.params.id })
+      .populate('userId', 'isActive isVerified')
+      .populate('providerId', 'type isActive verificationStatus');
+    if (
+      !profile ||
+      !profile.userId?.isActive ||
+      !profile.userId?.isVerified ||
+      profile.verificationStatus !== 'verified' ||
+      !profile.providerId?.isActive ||
+      profile.providerId?.verificationStatus !== 'verified'
+      || !['clinic', 'hospital'].includes(profile.providerId?.type)
+    ) {
+      throw new AppError('Doctor not found', 404);
+    }
+
     const now = new Date();
     const filter = {
       doctorId: req.params.id,
@@ -144,22 +173,91 @@ export async function getDoctorSlots(req, res, next) {
   }
 }
 
-export async function createSlots(req, res, next) {
+export async function getMyProfile(req, res, next) {
   try {
-    const { slots } = req.body;
-    if (!Array.isArray(slots) || slots.length === 0) {
-      throw new AppError('slots must be a non-empty array', 400);
+    const [profile, user] = await Promise.all([
+      DoctorProfile.findOne({ userId: req.user.id }).populate('providerId', 'name address phone'),
+      User.findById(req.user.id).select('firstName lastName email phone role isVerified'),
+    ]);
+
+    if (!profile || !user) throw new AppError('Doctor profile not found', 404);
+    res.status(200).json({ success: true, data: { profile, user } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMySlots(req, res, next) {
+  try {
+    const filter = { doctorId: req.user.id };
+    if (req.validatedQuery.from || req.validatedQuery.to) {
+      filter.startTime = {};
+      if (req.validatedQuery.from) filter.startTime.$gte = new Date(req.validatedQuery.from);
+      if (req.validatedQuery.to) filter.startTime.$lt = new Date(req.validatedQuery.to);
+    } else {
+      filter.startTime = { $gte: new Date() };
     }
 
+    const slots = await DoctorSlot.find(filter).sort({ startTime: 1 }).limit(200);
+    res.status(200).json({ success: true, data: { slots } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createDoctorProfile(req, res, next) {
+  try {
+    const existing = await DoctorProfile.findOne({ userId: req.user.id }).select('_id');
+    if (existing) throw new AppError('Doctor profile already exists', 409);
+
+    const { firstName, lastName, phone, ...profileData } = req.validatedData;
+    const profile = await DoctorProfile.create({
+      userId: req.user.id,
+      ...profileData,
+      verificationStatus: 'pending',
+    });
+    const userUpdates = { isVerified: false };
+    if (firstName !== undefined) userUpdates.firstName = firstName;
+    if (lastName !== undefined) userUpdates.lastName = lastName;
+    if (phone !== undefined) userUpdates.phone = phone;
+    await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: userUpdates },
+      { runValidators: true }
+    );
+    const user = await User.findById(req.user.id).select('firstName lastName email phone role isVerified');
+    res.status(201).json({ success: true, data: { profile, user } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createSlots(req, res, next) {
+  try {
+    const { slots } = req.validatedData;
     const doctorId = req.params.id;
+    if (!/^[a-f\d]{24}$/i.test(doctorId)) throw new AppError('Invalid doctor ID format', 400);
 
     // Verify the requester is the doctor or admin
     if (req.user.role === 'doctor' && req.user.id !== doctorId) {
       throw new AppError('You can only create slots for yourself', 403);
     }
 
-    const profile = await DoctorProfile.findOne({ userId: doctorId });
-    if (!profile) throw new AppError('Doctor profile not found', 404);
+    const [doctor, profile] = await Promise.all([
+      User.findOne({ _id: doctorId, role: 'doctor', isActive: true, isVerified: true }).select('_id'),
+      DoctorProfile.findOne({ userId: doctorId }),
+    ]);
+    if (!profile?.providerId) throw new AppError('Doctor profile and provider assignment are required', 404);
+    if (!doctor || profile.verificationStatus !== 'verified') {
+      throw new AppError('Doctor verification is required before publishing availability', 403);
+    }
+    const provider = await Provider.findOne({
+      _id: profile.providerId,
+      type: { $in: ['clinic', 'hospital'] },
+      isActive: true,
+      verificationStatus: 'verified',
+    }).select('_id');
+    if (!provider) throw new AppError('A verified clinic or hospital assignment is required', 403);
 
     const slotDocs = slots.map((s) => ({
       doctorId,
@@ -168,14 +266,28 @@ export async function createSlots(req, res, next) {
       endTime: new Date(s.endTime),
     }));
 
-    // insertMany with ordered:false continues even if some slots are duplicates
-    const created = await DoctorSlot.insertMany(slotDocs, { ordered: false }).catch((err) => {
-      if (err.code === 11000) {
-        // Some duplicates — return what succeeded
-        return err.insertedDocs || [];
+    const now = new Date();
+    if (slotDocs.some((slot) => slot.startTime <= now)) {
+      throw new AppError('Availability slots must start in the future', 400);
+    }
+
+    const sortedSlots = [...slotDocs].sort((a, b) => a.startTime - b.startTime);
+    for (let index = 1; index < sortedSlots.length; index += 1) {
+      if (sortedSlots[index].startTime < sortedSlots[index - 1].endTime) {
+        throw new AppError('Availability slots cannot overlap', 409);
       }
-      throw err;
-    });
+    }
+
+    const conflict = await DoctorSlot.findOne({
+      doctorId,
+      $or: slotDocs.map((slot) => ({
+        startTime: { $lt: slot.endTime },
+        endTime: { $gt: slot.startTime },
+      })),
+    }).select('_id');
+    if (conflict) throw new AppError('Availability overlaps an existing slot', 409);
+
+    const created = await DoctorSlot.insertMany(slotDocs);
 
     res.status(201).json({
       success: true,
@@ -187,23 +299,82 @@ export async function createSlots(req, res, next) {
   }
 }
 
+export async function updateDoctorSlot(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.slotId)) throw new AppError('Invalid slot ID format', 400);
+    const { startTime, endTime } = req.validatedData;
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    if (start <= new Date()) throw new AppError('Availability slots must start in the future', 400);
+
+    const current = await DoctorSlot.findOne({
+      _id: req.params.slotId,
+      doctorId: req.user.id,
+      isBooked: false,
+      startTime: { $gt: new Date() },
+    });
+    if (!current) throw new AppError('Available slot not found', 404);
+
+    const conflict = await DoctorSlot.findOne({
+      _id: { $ne: current._id },
+      doctorId: req.user.id,
+      startTime: { $lt: end },
+      endTime: { $gt: start },
+    }).select('_id');
+    if (conflict) throw new AppError('Availability overlaps an existing slot', 409);
+
+    const updatedSlot = await DoctorSlot.findOneAndUpdate(
+      { _id: current._id, doctorId: req.user.id, isBooked: false, startTime: { $gt: new Date() } },
+      { $set: { startTime: start, endTime: end } },
+      { new: true, runValidators: true }
+    );
+    if (!updatedSlot) throw new AppError('Slot was booked or changed. Refresh and try again.', 409);
+    res.status(200).json({ success: true, data: { slot: updatedSlot } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteDoctorSlot(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.slotId)) throw new AppError('Invalid slot ID format', 400);
+    const slot = await DoctorSlot.findOneAndDelete({
+      _id: req.params.slotId,
+      doctorId: req.user.id,
+      isBooked: false,
+      startTime: { $gt: new Date() },
+    });
+    if (!slot) throw new AppError('Available future slot not found', 404);
+    res.status(200).json({ success: true, data: { slot } });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function updateDoctorProfile(req, res, next) {
   try {
     const allowedFields = ['specialty', 'qualifications', 'experience', 'bio', 'consultationFee', 'languages', 'acceptingPatients'];
     const updates = {};
     for (const field of allowedFields) {
-      if (req.body[field] !== undefined) updates[field] = req.body[field];
+      if (req.validatedData[field] !== undefined) updates[field] = req.validatedData[field];
     }
 
-    const profile = await DoctorProfile.findOneAndUpdate(
-      { userId: req.user.id },
-      updates,
-      { new: true, runValidators: true }
-    );
-
+    const profile = await DoctorProfile.findOne({ userId: req.user.id });
     if (!profile) throw new AppError('Doctor profile not found', 404);
 
-    res.status(200).json({ success: true, data: { profile } });
+    const { firstName, lastName, phone } = req.validatedData;
+    const userUpdates = {};
+    if (firstName !== undefined) userUpdates.firstName = firstName;
+    if (lastName !== undefined) userUpdates.lastName = lastName;
+    if (phone !== undefined) userUpdates.phone = phone;
+
+    if (Object.keys(userUpdates).length) {
+      await User.findByIdAndUpdate(req.user.id, { $set: userUpdates }, { runValidators: true });
+    }
+    Object.assign(profile, updates);
+    await profile.save();
+    const user = await User.findById(req.user.id).select('firstName lastName email phone role isVerified');
+    res.status(200).json({ success: true, data: { profile, user } });
   } catch (error) {
     next(error);
   }
