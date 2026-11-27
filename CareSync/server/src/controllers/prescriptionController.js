@@ -4,6 +4,7 @@ import { Prescription } from '../models/Prescription.js';
 import { Provider } from '../models/Provider.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
+import { queuePrescriptionAvailableEmail } from '../services/emailNotificationService.js';
 
 function getPagination(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
@@ -54,6 +55,7 @@ export async function createPrescription(req, res, next) {
       if (error.code === 11000) throw new AppError('A prescription already exists for this appointment', 409);
       throw error;
     });
+    await queuePrescriptionAvailableEmail(prescription);
     res.status(201).json({ success: true, data: { prescription } });
   } catch (error) {
     next(error);

@@ -16,6 +16,10 @@ import {
   expirePendingReservations,
   expireReservationById,
 } from '../services/reservationExpiryService.js';
+import {
+  queueReservationRequestedEmails,
+  queueReservationStatusEmail,
+} from '../services/emailNotificationService.js';
 
 const stockFreshnessMs = 24 * 60 * 60 * 1000;
 const pendingReservationHours = 24;
@@ -113,6 +117,15 @@ async function changeReservationStockState(reservation, nextStatus, user, reason
     throw error;
   }
 
+  try {
+    await queueReservationStatusEmail(updated);
+  } catch (error) {
+    logger.error(
+      { errorName: error.name, reservationId: String(updated._id) },
+      'Reservation status changed, but its email notification could not be queued'
+    );
+  }
+
   return updated;
 }
 
@@ -189,6 +202,15 @@ export async function createReservation(req, res, next) {
       'reservation',
       0
     );
+
+    try {
+      await queueReservationRequestedEmails(reservation);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, reservationId: String(reservation._id) },
+        'Reservation was created, but its email notifications could not be queued'
+      );
+    }
 
     res.status(201).json({
       success: true,
@@ -338,6 +360,17 @@ export async function respondToReservation(req, res, next) {
         rejectionReason
       );
     if (!updated) throw new AppError('Reservation status changed or expired. Refresh and try again.', 409);
+
+    if (status === 'confirmed') {
+      try {
+        await queueReservationStatusEmail(updated);
+      } catch (error) {
+        logger.error(
+          { errorName: error.name, reservationId: String(updated._id) },
+          'Reservation was confirmed, but its email notification could not be queued'
+        );
+      }
+    }
 
     res.status(200).json({ success: true, data: { reservation: updated } });
   } catch (error) {

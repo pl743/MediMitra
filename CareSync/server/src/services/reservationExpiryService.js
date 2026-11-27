@@ -2,6 +2,7 @@ import { Reservation } from '../models/Reservation.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 import { releaseReservedStock } from './inventoryReservationService.js';
+import { queueReservationStatusEmail } from './emailNotificationService.js';
 
 export async function expirePendingReservations(now = new Date(), scope = {}) {
   const expiredCandidates = await Reservation.find({
@@ -24,7 +25,6 @@ export async function expirePendingReservations(now = new Date(), scope = {}) {
 
     try {
       await releaseReservedStock(reservation, reservation.patientId);
-      expiredCount += 1;
     } catch (error) {
       try {
         const restored = await Reservation.findOneAndUpdate(
@@ -47,6 +47,17 @@ export async function expirePendingReservations(now = new Date(), scope = {}) {
           'Reservation expiry could not release stock or restore its pending state; manual review is required'
         );
       }
+      continue;
+    }
+
+    expiredCount += 1;
+    try {
+      await queueReservationStatusEmail(reservation);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, reservationId: String(reservation._id) },
+        'Expired reservation email could not be queued'
+      );
     }
   }
   return expiredCount;
@@ -94,6 +105,14 @@ export async function expireReservationById(reservation) {
       throw new AppError('Expired reservation stock could not be released consistently; manual review is required.', 500);
     }
     throw new AppError('Expired reservation stock could not be released; please retry shortly.', 409);
+  }
+  try {
+    await queueReservationStatusEmail(expired);
+  } catch (error) {
+    logger.error(
+      { errorName: error.name, reservationId: String(expired._id) },
+      'Expired reservation email could not be queued'
+    );
   }
   return true;
 }

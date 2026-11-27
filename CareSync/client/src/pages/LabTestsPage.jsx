@@ -155,13 +155,16 @@ export function LabTestsPage() {
         </div>
 
         <div className="mt-6">
-          {testLoading ? (
+          {testLoading && (
             <LoadingState label="Loading the test catalog" />
-          ) : testState.error ? (
+          )}
+          {!testLoading && testState.error && (
             <ErrorState message={testState.error} onRetry={retryCatalog} />
-          ) : tests.length === 0 ? (
+          )}
+          {!testLoading && !testState.error && tests.length === 0 && (
             <EmptyState title="No diagnostic tests found" message="Try a different search or category." />
-          ) : (
+          )}
+          {!testLoading && !testState.error && tests.length > 0 && (
             <>
             <p className="mb-4 text-sm text-slate-600" aria-live="polite">
               Showing {(testPage - 1) * testState.pagination.limit + 1}–{Math.min(testPage * testState.pagination.limit, testState.pagination.total)} of {testState.pagination.total} catalog tests
@@ -224,13 +227,16 @@ export function LabTestsPage() {
           </div>
         </form>
         <div className="mt-6">
-          {labLoading ? (
+          {labLoading && (
             <LoadingState label="Loading verified laboratories" />
-          ) : labState.error ? (
+          )}
+          {!labLoading && labState.error && (
             <ErrorState message={labState.error} onRetry={retryCatalog} />
-          ) : labs.length === 0 ? (
+          )}
+          {!labLoading && !labState.error && labs.length === 0 && (
             <EmptyState title="No verified laboratories found" message="Try another laboratory name or city." />
-          ) : (
+          )}
+          {!labLoading && !labState.error && labs.length > 0 && (
             <>
             <p className="mb-4 text-sm text-slate-600" aria-live="polite">
               Showing {(labPage - 1) * labState.pagination.limit + 1}–{Math.min(labPage * labState.pagination.limit, labState.pagination.total)} of {labState.pagination.total} verified labs

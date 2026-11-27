@@ -84,11 +84,13 @@ export function DashboardPage() {
         Review your appointments, diagnostic tests, prescriptions, care history, and notifications.
       </p>
 
-      {loading ? (
+      {loading && (
         <div className="mt-8"><LoadingState label="Loading your care overview" /></div>
-      ) : error ? (
+      )}
+      {!loading && error && (
         <div className="mt-8"><ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /></div>
-      ) : (
+      )}
+      {!loading && !error && (
         <>
           <section aria-label="Care statistics" className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {cards.map(({ label, value, icon: Icon, to }) => (

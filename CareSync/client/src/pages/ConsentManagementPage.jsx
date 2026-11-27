@@ -190,6 +190,13 @@ export function ConsentManagementPage() {
               <div className="mt-4 space-y-3">
                 {data.consents.map((consent) => {
                   const active = !consent.isRevoked && new Date(consent.expiresAt).getTime() > data.loadedAt;
+                  let statusLabel = 'Expired';
+                  if (consent.isRevoked) {
+                    statusLabel = 'Revoked';
+                  } else if (active) {
+                    statusLabel = 'Active';
+                  }
+
                   return (
                     <article className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={consent._id}>
                       <div>
@@ -199,7 +206,7 @@ export function ConsentManagementPage() {
                         </p>
                         <p className="mt-1 text-sm text-slate-600">Expires {new Date(consent.expiresAt).toLocaleString()}</p>
                         <p className={`mt-1 text-xs font-semibold ${active ? 'text-emerald-700' : 'text-slate-500'}`}>
-                          {active ? 'Active' : consent.isRevoked ? 'Revoked' : 'Expired'}
+                          {statusLabel}
                         </p>
                       </div>
                       {active && <button className="btn-secondary border-rose-200 text-rose-800" disabled={busy} onClick={() => revokeConsent(consent)} type="button">Revoke access</button>}

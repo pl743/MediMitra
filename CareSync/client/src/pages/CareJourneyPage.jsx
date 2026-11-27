@@ -9,8 +9,11 @@ import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 function eventDate(value) {
   if (!value) return 'Date unavailable';
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(value));
 }
@@ -70,13 +73,16 @@ export function CareJourneyPage() {
         icon={CheckCircle2}
         title="Care journey"
       />
-      {loading ? (
+      {loading && (
         <LoadingState label="Loading your care journey" />
-      ) : error ? (
+      )}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} />
-      ) : events.length === 0 ? (
+      )}
+      {!loading && !error && events.length === 0 && (
         <EmptyState title="Your timeline is empty" message="Appointments and lab booking activity linked to your account will appear here." />
-      ) : (
+      )}
+      {!loading && !error && events.length > 0 && (
         <ol className="space-y-4">
           {events.map((event) => {
             const href = eventLink(event);

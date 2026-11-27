@@ -22,12 +22,9 @@ const envSchema = z.object({
   UPLOAD_MAX_SIZE_BYTES: z.string().regex(/^[1-9]\d*$/).default('5242880'),
   REPORT_STORAGE_DIR: z.string().default('private/reports'),
 
-  // Optional — email sending is skipped if not provided
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.string().optional(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  RESEND_TEST_EMAIL: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

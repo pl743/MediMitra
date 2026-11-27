@@ -46,11 +46,14 @@ export function MyPrescriptionsPage() {
         icon={FileText}
         title="My prescriptions"
       />
-      {loading ? <LoadingState label="Loading your prescriptions" /> : error ? (
+      {loading && <LoadingState label="Loading your prescriptions" />}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => { setLoading(true); setReloadKey((key) => key + 1); }} />
-      ) : prescriptions.length === 0 ? (
+      )}
+      {!loading && !error && prescriptions.length === 0 && (
         <EmptyState title="No prescriptions yet" message="Prescriptions from your completed consultations will appear here." />
-      ) : (
+      )}
+      {!loading && !error && prescriptions.length > 0 && (
         <>
           <p className="mb-4 text-sm text-slate-600">{pagination?.total || prescriptions.length} prescription(s)</p>
           <div className="space-y-4">

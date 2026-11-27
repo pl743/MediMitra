@@ -221,6 +221,11 @@ export function DoctorDashboardPage() {
   }, [appointments]);
   const selectedPatient = patients.find((entry) => entry.id === selectedPatientId);
   const appointmentForNotes = appointments.find((appointment) => appointment._id === selectedAppointment);
+  let profileVerificationMessage = 'Pending admin verification';
+  if (user?.isVerified) profileVerificationMessage = 'Verified';
+  if (profile?.verificationStatus === 'rejected') {
+    profileVerificationMessage = 'Rejected — update and contact an administrator';
+  }
 
   async function updateAppointment(appointment, action) {
     setActionError('');
@@ -234,7 +239,13 @@ export function DoctorDashboardPage() {
       } else {
         await withAuthRefresh(() => api.patch(`/appointments/${appointment._id}/status`, { status: action }));
       }
-      setActionNotice(action === 'confirmed' ? 'Appointment accepted.' : action === 'cancel' ? 'Appointment rejected.' : 'Consultation marked complete.');
+      let notice = 'Consultation marked complete.';
+      if (action === 'confirmed') {
+        notice = 'Appointment accepted.';
+      } else if (action === 'cancel') {
+        notice = 'Appointment rejected.';
+      }
+      setActionNotice(notice);
       await loadDashboard();
     } catch (error) {
       setActionError(getApiErrorMessage(error, 'Appointment could not be updated.'));
@@ -524,7 +535,9 @@ export function DoctorDashboardPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-300">{profile?.specialty || 'Manage your CareSync practice and appointments.'}</p>
                 {user?.isVerified === false && <p className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm text-amber-100"><ShieldCheck size={16} /> Profile verification is pending admin approval.</p>}
               </div>
-              {loading ? <div className="mt-6"><LoadingState label="Loading your practice data" /></div> : appointmentError ? <div className="mt-6"><ErrorState message={appointmentError} onRetry={loadDashboard} /></div> : (
+              {loading && <div className="mt-6"><LoadingState label="Loading your practice data" /></div>}
+              {!loading && appointmentError && <div className="mt-6"><ErrorState message={appointmentError} onRetry={loadDashboard} /></div>}
+              {!loading && !appointmentError && (
                 <>
                   <section aria-label="Appointment statistics" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {[
@@ -564,7 +577,9 @@ export function DoctorDashboardPage() {
             <section>
               <h2 className="text-xl font-bold text-ink">My Patients</h2>
               <p className="mt-1 text-sm text-slate-600">Patients are listed only when they have an appointment assigned to you.</p>
-              {appointmentError ? <ErrorState message={appointmentError} onRetry={loadDashboard} /> : patients.length === 0 ? <div className="mt-5"><EmptyState title="No associated patients" message="Patient details will appear after an appointment is booked with you." /></div> : (
+              {appointmentError && <ErrorState message={appointmentError} onRetry={loadDashboard} />}
+              {!appointmentError && patients.length === 0 && <div className="mt-5"><EmptyState title="No associated patients" message="Patient details will appear after an appointment is booked with you." /></div>}
+              {!appointmentError && patients.length > 0 && (
                 <div className="mt-5 grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <div className="space-y-2">
                     {patients.map(({ id, patient }) => (
@@ -625,7 +640,9 @@ export function DoctorDashboardPage() {
               )}
               <div className="mt-5">
                 <h3 className="font-bold text-ink">Your appointment slots</h3>
-                {slotError ? <ErrorState message={slotError} onRetry={loadDashboard} /> : slots.length === 0 ? <div className="mt-3"><EmptyState title="No slots found" message="Add availability to make appointment times available." /></div> : (
+                {slotError && <ErrorState message={slotError} onRetry={loadDashboard} />}
+                {!slotError && slots.length === 0 && <div className="mt-3"><EmptyState title="No slots found" message="Add availability to make appointment times available." /></div>}
+                {!slotError && slots.length > 0 && (
                   <div className="mt-3 space-y-2">
                     {slots.map((slot) => (
                       <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center" key={slot._id}>
@@ -732,7 +749,7 @@ export function DoctorDashboardPage() {
                       <textarea className="form-control mt-1.5 min-h-28" maxLength={1000} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} value={profileForm.bio} />
                     </label>
                   </div>
-                  <p className="mt-4 flex items-center gap-2 text-sm text-slate-600"><ShieldCheck size={16} /> Profile verification: <span className="font-semibold">{profile?.verificationStatus === 'rejected' ? 'Rejected — update and contact an administrator' : user?.isVerified ? 'Verified' : 'Pending admin verification'}</span></p>
+                  <p className="mt-4 flex items-center gap-2 text-sm text-slate-600"><ShieldCheck size={16} /> Profile verification: <span className="font-semibold">{profileVerificationMessage}</span></p>
                   <button className="btn-primary mt-4" disabled={profileSaving} type="submit"><Save size={16} /> {profileSaving ? 'Saving…' : profile ? 'Save profile' : 'Submit for review'}</button>
                 </form>
               ) : <LoadingState label="Loading doctor profile" />}

@@ -8,8 +8,11 @@ import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 function formatTime(value) {
   if (!value) return 'Unavailable';
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(value));
 }
@@ -82,11 +85,14 @@ export function MyWaitlistPage() {
       />
       {actionError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
       {notice && <p className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{notice}</p>}
-      {loading ? <LoadingState label="Loading your waitlist" /> : error ? (
+      {loading && <LoadingState label="Loading your waitlist" />}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => { setError(''); setLoading(true); setReloadKey((key) => key + 1); }} />
-      ) : entries.length === 0 ? (
+      )}
+      {!loading && !error && entries.length === 0 && (
         <EmptyState title="No waitlist entries" message="Open a doctor profile and join a date range to request a slot if none suit you." />
-      ) : (
+      )}
+      {!loading && !error && entries.length > 0 && (
         <div className="space-y-4">
           {entries.map((entry) => {
             const doctor = entry.doctorId;

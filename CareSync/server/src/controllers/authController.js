@@ -22,10 +22,12 @@ import {
   setRefreshTokenCookie,
   clearAuthCookies,
 } from '../utils/cookie.js';
+import { queueWelcomeEmail } from '../services/emailNotificationService.js';
 
 export async function register(req, res, next) {
   try {
     const { user, accessToken, refreshToken } = await registerUser(req.validatedData);
+    await queueWelcomeEmail(user);
 
     // Set both tokens in HTTP-only cookies
     setAccessTokenCookie(res, accessToken);

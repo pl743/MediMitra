@@ -273,9 +273,10 @@ export function DoctorProfilePage() {
           </div>
 
           <div className="mt-5">
-            {slotsLoading ? (
+            {slotsLoading && (
               <LoadingState label="Checking availability" />
-            ) : slotsError ? (
+            )}
+            {!slotsLoading && slotsError && (
               <ErrorState
                 message={slotsError}
                 onRetry={() => {
@@ -283,9 +284,11 @@ export function DoctorProfilePage() {
                   setSlotsAttempt((attempt) => attempt + 1);
                 }}
               />
-            ) : slots.length === 0 ? (
+            )}
+            {!slotsLoading && !slotsError && slots.length === 0 && (
               <EmptyState title="No upcoming times available" message="Please check back later or explore another doctor." />
-            ) : (
+            )}
+            {!slotsLoading && !slotsError && slots.length > 0 && (
               <fieldset>
                 <legend className="mb-3 text-sm font-semibold text-slate-700">Choose an available time</legend>
                 <div className="grid max-h-80 gap-2 overflow-y-auto pr-1">

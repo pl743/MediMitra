@@ -1,8 +1,3 @@
-/**
- * appointmentController.js — Appointment booking and management.
- * Concurrency-safe booking implemented in Phase 4.
- */
-
 import { Appointment } from '../models/Appointment.js';
 import { DoctorSlot } from '../models/DoctorSlot.js';
 import { DoctorProfile } from '../models/DoctorProfile.js';
@@ -13,6 +8,10 @@ import { logger } from '../utils/logger.js';
 import { offerAvailableSlot } from '../services/waitlistService.js';
 import { findActiveConsent } from '../services/consentService.js';
 import { writeAuditLog } from '../utils/audit.js';
+import {
+  queueAppointmentRequestedEmails,
+  queueAppointmentStatusEmail,
+} from '../services/emailNotificationService.js';
 
 export async function bookAppointment(req, res, next) {
   try {
@@ -107,6 +106,15 @@ export async function bookAppointment(req, res, next) {
       logger.error(
         { error: error.message, appointmentId: String(appointment._id) },
         'Appointment booked, but the patient notification could not be created'
+      );
+    }
+
+    try {
+      await queueAppointmentRequestedEmails(appointment);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, appointmentId: String(appointment._id) },
+        'Appointment was booked, but its email notifications could not be queued'
       );
     }
 
@@ -248,6 +256,13 @@ export async function cancelAppointment(req, res, next) {
       throw new AppError('Access denied', 403);
     }
 
+    let cancelledBy = 'admin';
+    if (isPatient) {
+      cancelledBy = 'patient';
+    } else if (isDoctor) {
+      cancelledBy = 'doctor';
+    }
+
     if (!['booked', 'confirmed'].includes(appointment.status)) {
       throw new AppError(`Cannot cancel an appointment with status: ${appointment.status}`, 409);
     }
@@ -258,7 +273,7 @@ export async function cancelAppointment(req, res, next) {
         $set: {
           status: 'cancelled',
           cancelledAt: new Date(),
-          cancelledBy: isPatient ? 'patient' : isDoctor ? 'doctor' : 'admin',
+          cancelledBy,
           cancellationReason: req.validatedData?.reason ?? req.body?.reason ?? '',
         },
       },
@@ -315,6 +330,16 @@ export async function cancelAppointment(req, res, next) {
       logger.error(
         { error: error.message, appointmentId: String(cancelledAppointment._id) },
         'Appointment cancelled, but the patient notification could not be created'
+      );
+    }
+
+    try {
+      const emailEvent = cancelledBy === 'doctor' ? 'appointment_rejected' : 'appointment_cancelled';
+      await queueAppointmentStatusEmail(cancelledAppointment, emailEvent);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, appointmentId: String(cancelledAppointment._id) },
+        'Appointment was cancelled, but its email notification could not be queued'
       );
     }
 
@@ -446,19 +471,20 @@ export async function updateAppointmentStatus(req, res, next) {
     if (!updatedAppointment) throw new AppError('The appointment status changed. Refresh and try again.', 409);
 
     if (status === 'confirmed' || status === 'completed' || status === 'no_show') {
-      const eventType = status === 'completed'
-        ? 'consultation_completed'
-        : status === 'no_show'
-          ? 'appointment_no_show'
-          : 'appointment_confirmed';
+      let eventType = 'appointment_confirmed';
+      let eventTitle = 'Appointment confirmed';
+      if (status === 'completed') {
+        eventType = 'consultation_completed';
+        eventTitle = 'Consultation completed';
+      } else if (status === 'no_show') {
+        eventType = 'appointment_no_show';
+        eventTitle = 'Appointment marked as no-show';
+      }
+
       try {
         await addJourneyEvent(appointment.patientId.toString(), {
           type: eventType,
-          title: status === 'completed'
-            ? 'Consultation completed'
-            : status === 'no_show'
-              ? 'Appointment marked as no-show'
-              : 'Appointment confirmed',
+          title: eventTitle,
           refModel: 'Appointment',
           refId: appointment._id,
           transitionId: updatedAppointment.updatedAt?.toISOString(),
@@ -472,14 +498,21 @@ export async function updateAppointmentStatus(req, res, next) {
 
       if (status !== 'no_show') {
         try {
+          let notificationType = 'appointment_confirmed';
+          let notificationTitle = 'Appointment confirmed';
+          let notificationMessage = 'Your appointment has been confirmed.';
+          if (status === 'completed') {
+            notificationType = 'appointment_completed';
+            notificationTitle = 'Appointment completed';
+            notificationMessage = 'Your consultation has been marked complete.';
+          }
+
           const transitionId = updatedAppointment.updatedAt?.toISOString();
           await createNotification({
             userId: appointment.patientId,
-            type: status === 'completed' ? 'appointment_completed' : 'appointment_confirmed',
-            title: status === 'completed' ? 'Appointment completed' : 'Appointment confirmed',
-            message: status === 'completed'
-              ? 'Your consultation has been marked complete.'
-              : 'Your appointment has been confirmed.',
+            type: notificationType,
+            title: notificationTitle,
+            message: notificationMessage,
             relatedModel: 'Appointment',
             relatedId: appointment._id,
             dedupeKey: `appointment_${status}:${appointment._id}${transitionId ? `:${transitionId}` : ''}`,
@@ -492,6 +525,17 @@ export async function updateAppointmentStatus(req, res, next) {
         }
       }
 
+    }
+
+    if (status === 'confirmed') {
+      try {
+        await queueAppointmentStatusEmail(updatedAppointment, 'appointment_approved');
+      } catch (error) {
+        logger.error(
+          { errorName: error.name, appointmentId: String(updatedAppointment._id) },
+          'Appointment was approved, but its email notification could not be queued'
+        );
+      }
     }
 
     res.status(200).json({ success: true, data: { appointment: updatedAppointment } });

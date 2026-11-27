@@ -1,8 +1,8 @@
 /**
- * TestCatalog.js — Master list of available diagnostic tests.
+ * TestCatalog.js — Shared catalog of available diagnostic tests.
  *
- * Individual labs set their own prices in LabInventory (separate model).
- * This is the global catalog — like a product catalog for tests.
+ * LabBooking records reference a test from this catalog and the selected lab.
+ * This model stores test details, not lab-specific prices.
  */
 
 import mongoose from 'mongoose';

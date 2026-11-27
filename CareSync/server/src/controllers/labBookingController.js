@@ -10,6 +10,10 @@ import { AppError } from '../utils/AppError.js';
 import { addJourneyEvent } from '../services/careJourneyService.js';
 import { createNotification } from '../services/notificationService.js';
 import { logger } from '../utils/logger.js';
+import {
+  queueLabBookingRequestedEmails,
+  queueLabBookingStatusEmail,
+} from '../services/emailNotificationService.js';
 
 const bookingStatuses = [
   'requested',
@@ -136,6 +140,15 @@ export async function createLabBooking(req, res, next) {
       }
     }
 
+    try {
+      await queueLabBookingRequestedEmails(booking, lab);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, labBookingId: String(booking._id) },
+        'Lab booking was created, but its email notifications could not be queued'
+      );
+    }
+
     res.status(201).json({
       success: true,
       message: 'Lab booking request submitted',
@@ -260,6 +273,15 @@ export async function cancelLabBooking(req, res, next) {
       notificationMessage: 'Your lab booking request was cancelled.',
     });
 
+    try {
+      await queueLabBookingStatusEmail(cancelled);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, labBookingId: String(cancelled._id) },
+        'Lab booking was cancelled, but its email notification could not be queued'
+      );
+    }
+
     res.status(200).json({
       success: true,
       message: 'Lab booking cancelled',
@@ -320,6 +342,15 @@ export async function updateLabBookingStatus(req, res, next) {
         notificationTitle: eventTitle,
         notificationMessage: eventTitle,
       });
+    }
+
+    try {
+      await queueLabBookingStatusEmail(updated);
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, labBookingId: String(updated._id) },
+        'Lab booking status changed, but its email notification could not be queued'
+      );
     }
 
     res.status(200).json({ success: true, data: { booking: updated } });

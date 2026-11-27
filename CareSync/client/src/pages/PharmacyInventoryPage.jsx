@@ -37,13 +37,27 @@ export function PharmacyInventoryPage() {
   const reservationRequestKey = `${reloadKey}:${selectedPharmacyId}`;
   const noAdminPharmacySelected = isAdmin && !selectedPharmacyId;
   const inventoryLoading = !noAdminPharmacySelected && inventoryResult?.attempt !== inventoryRequestKey;
-  const inventory = noAdminPharmacySelected || inventoryLoading ? [] : inventoryResult.items;
-  const inventoryError = noAdminPharmacySelected || inventoryLoading ? '' : inventoryResult.error;
-  const medicines = medicineResult?.items || [];
-  const medicineError = medicineResult?.error || '';
+  let inventory = [];
+  let inventoryError = '';
+  if (!noAdminPharmacySelected && !inventoryLoading && inventoryResult) {
+    inventory = inventoryResult.items;
+    inventoryError = inventoryResult.error;
+  }
+
+  let medicines = [];
+  let medicineError = '';
+  if (medicineResult) {
+    medicines = medicineResult.items;
+    medicineError = medicineResult.error;
+  }
+
   const reservationsLoading = !noAdminPharmacySelected && reservationResult?.attempt !== reservationRequestKey;
-  const reservations = noAdminPharmacySelected || reservationsLoading ? [] : reservationResult.items;
-  const reservationsError = noAdminPharmacySelected || reservationsLoading ? '' : reservationResult.error;
+  let reservations = [];
+  let reservationsError = '';
+  if (!noAdminPharmacySelected && !reservationsLoading && reservationResult) {
+    reservations = reservationResult.items;
+    reservationsError = reservationResult.error;
+  }
 
   useEffect(() => {
     if (!isAdmin) return undefined;
@@ -66,13 +80,15 @@ export function PharmacyInventoryPage() {
   useEffect(() => {
     let active = true;
     if (noAdminPharmacySelected) return undefined;
+    const params = {
+      page: 1,
+      limit: 100,
+    };
+    if (appliedInventoryQuery) params.q = appliedInventoryQuery;
+    if (isAdmin) params.pharmacyId = selectedPharmacyId;
+
     withAuthRefresh(() => api.get('/inventory/pharmacy', {
-      params: {
-        page: 1,
-        limit: 100,
-        q: appliedInventoryQuery || undefined,
-        ...(isAdmin ? { pharmacyId: selectedPharmacyId } : {}),
-      },
+      params,
     }))
       .then(({ data }) => {
         if (active) setInventoryResult({ attempt: inventoryRequestKey, items: data.data.items, error: '' });
@@ -109,8 +125,11 @@ export function PharmacyInventoryPage() {
   useEffect(() => {
     let active = true;
     if (noAdminPharmacySelected) return undefined;
+    const params = { page: 1, limit: 50 };
+    if (isAdmin) params.pharmacyId = selectedPharmacyId;
+
     withAuthRefresh(() => api.get('/reservations/pharmacy', {
-      params: { page: 1, limit: 50, ...(isAdmin ? { pharmacyId: selectedPharmacyId } : {}) },
+      params,
     }))
       .then(({ data }) => {
         if (active) setReservationResult({ attempt: reservationRequestKey, items: data.data.reservations, error: '' });
@@ -132,14 +151,16 @@ export function PharmacyInventoryPage() {
     setSubmitting(true);
     setError('');
     setSuccess('');
+    const inventoryItem = {
+      medicineId: newItem.medicineId,
+      quantity: Number(newItem.quantity),
+      price: Number(newItem.price),
+      lowStockThreshold: Number(newItem.lowStockThreshold),
+    };
+    if (isAdmin) inventoryItem.pharmacyId = selectedPharmacyId;
+
     try {
-      await withAuthRefresh(() => api.post('/inventory', {
-        ...(isAdmin ? { pharmacyId: selectedPharmacyId } : {}),
-        medicineId: newItem.medicineId,
-        quantity: Number(newItem.quantity),
-        price: Number(newItem.price),
-        lowStockThreshold: Number(newItem.lowStockThreshold),
-      }));
+      await withAuthRefresh(() => api.post('/inventory', inventoryItem));
       setSuccess('Inventory item added.');
       setNewItem({ medicineId: '', quantity: '', price: '', lowStockThreshold: '10' });
       setReloadKey((value) => value + 1);
@@ -154,12 +175,14 @@ export function PharmacyInventoryPage() {
     setSavingId(item._id);
     setError('');
     setSuccess('');
+    const inventoryChanges = {
+      quantity: Number(formData.get('quantity')),
+      price: Number(formData.get('price')),
+    };
+    if (isAdmin) inventoryChanges.pharmacyId = selectedPharmacyId;
+
     try {
-      await withAuthRefresh(() => api.put(`/inventory/${item._id}`, {
-        ...(isAdmin ? { pharmacyId: selectedPharmacyId } : {}),
-        quantity: Number(formData.get('quantity')),
-        price: Number(formData.get('price')),
-      }));
+      await withAuthRefresh(() => api.put(`/inventory/${item._id}`, inventoryChanges));
       setSuccess(`${item.medicineId?.brandName || 'Inventory item'} updated and stock confirmed.`);
       setReloadKey((value) => value + 1);
     } catch (requestError) {
@@ -191,9 +214,12 @@ export function PharmacyInventoryPage() {
       ...history,
       [inventoryId]: { loading: true, events: [], error: '' },
     }));
+    const params = { page: 1, limit: 20 };
+    if (isAdmin) params.pharmacyId = selectedPharmacyId;
+
     try {
       const { data } = await withAuthRefresh(() => api.get(`/inventory/${inventoryId}/history`, {
-        params: { page: 1, limit: 20, ...(isAdmin ? { pharmacyId: selectedPharmacyId } : {}) },
+        params,
       }));
       setHistoryByInventoryId((history) => ({
         ...history,
@@ -214,13 +240,18 @@ export function PharmacyInventoryPage() {
   const pendingReservations = reservations.filter((reservation) => reservation.status === 'pending');
   const confirmedReservations = reservations.filter((reservation) => reservation.status === 'confirmed');
 
+  let description = 'Manage stock for the pharmacy linked to your account. Stock changes are checked against active reservations and recorded in inventory history.';
+  let eyebrow = 'Pharmacy workspace';
+  if (isAdmin) {
+    description = 'Select a verified pharmacy to manage its stock and reservation requests. Stock changes are checked against active reservations and recorded in inventory history.';
+    eyebrow = 'Administration';
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
       <SearchPageHeader
-        description={isAdmin
-          ? 'Select a verified pharmacy to manage its stock and reservation requests. Stock changes are checked against active reservations and recorded in inventory history.'
-          : 'Manage stock for the pharmacy linked to your account. Stock changes are checked against active reservations and recorded in inventory history.'}
-        eyebrow={isAdmin ? 'Administration' : 'Pharmacy workspace'}
+        description={description}
+        eyebrow={eyebrow}
         icon={PackageCheck}
         title="Pharmacy inventory"
       />
@@ -295,18 +326,23 @@ export function PharmacyInventoryPage() {
           />
           <button className="btn-secondary" type="submit">Search inventory</button>
         </form>
-        {isAdmin && !selectedPharmacyId ? (
+        {noAdminPharmacySelected && (
           <EmptyState title="Select a pharmacy" message="Choose an active verified pharmacy above to view and manage its stock." />
-        ) : inventoryLoading ? (
+        )}
+        {!noAdminPharmacySelected && inventoryLoading && (
           <LoadingState label="Loading pharmacy inventory" />
-        ) : inventoryError ? (
+        )}
+        {!noAdminPharmacySelected && !inventoryLoading && inventoryError && (
           <ErrorState message={inventoryError} onRetry={() => setReloadKey((value) => value + 1)} />
-        ) : inventory.length === 0 ? (
+        )}
+        {!noAdminPharmacySelected && !inventoryLoading && !inventoryError && inventory.length === 0 && (
           <EmptyState title="No inventory items yet" message="Add an active medicine from the catalog to begin managing stock." />
-        ) : (
+        )}
+        {!noAdminPharmacySelected && !inventoryLoading && !inventoryError && inventory.length > 0 && (
           <div className="grid gap-4 xl:grid-cols-2">
             {inventory.map((item) => {
               const status = stockStatus(item);
+              const history = historyByInventoryId[item._id];
               return (
                 <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={item._id}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -360,22 +396,24 @@ export function PharmacyInventoryPage() {
                   </div>
                   {historyInventoryId === item._id && (
                     <div className="mt-4 border-t border-slate-100 pt-4">
-                      {historyByInventoryId[item._id]?.loading ? (
+                      {history?.loading && (
                         <LoadingState label="Loading inventory history" />
-                      ) : historyByInventoryId[item._id]?.error ? (
+                      )}
+                      {!history?.loading && history?.error && (
                         <div>
-                          <p className="text-sm text-rose-800" role="alert">{historyByInventoryId[item._id].error}</p>
+                          <p className="text-sm text-rose-800" role="alert">{history.error}</p>
                           <button className="quiet-link mt-2 text-sm" onClick={() => loadHistory(item._id)} type="button">Retry</button>
                         </div>
-                      ) : (
+                      )}
+                      {!history?.loading && !history?.error && (
                         <ul className="space-y-2 text-sm">
-                          {(historyByInventoryId[item._id]?.events || []).map((entry) => (
+                          {(history?.events || []).map((entry) => (
                             <li className="flex flex-wrap justify-between gap-2 text-slate-600" key={entry._id}>
                               <span className="capitalize">{entry.type.replace(/_/g, ' ')} · {entry.quantityDelta > 0 ? '+' : ''}{entry.quantityDelta}</span>
                               <time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
                             </li>
                           ))}
-                          {historyByInventoryId[item._id]?.events.length === 0 && (
+                          {history?.events.length === 0 && (
                             <li className="text-sm text-slate-500">No inventory changes recorded yet.</li>
                           )}
                         </ul>
@@ -391,13 +429,16 @@ export function PharmacyInventoryPage() {
 
       <section className="mt-10">
         <h2 className="mb-4 text-xl font-bold text-ink">Pending reservation requests</h2>
-        {reservationsLoading ? (
+        {reservationsLoading && (
           <LoadingState label="Loading reservation requests" />
-        ) : reservationsError ? (
+        )}
+        {!reservationsLoading && reservationsError && (
           <ErrorState message={reservationsError} onRetry={() => setReloadKey((value) => value + 1)} />
-        ) : pendingReservations.length === 0 ? (
+        )}
+        {!reservationsLoading && !reservationsError && pendingReservations.length === 0 && (
           <EmptyState title="No pending requests" message="New patient reservation requests will appear here." />
-        ) : (
+        )}
+        {!reservationsLoading && !reservationsError && pendingReservations.length > 0 && (
           <div className="space-y-3">
             {pendingReservations.map((reservation) => (
               <article className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={reservation._id}>

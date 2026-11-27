@@ -8,8 +8,11 @@ import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 function formatScheduledAt(value) {
   if (!value) return 'Time unavailable';
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(value));
 }
@@ -110,13 +113,16 @@ export function MyLabBookingsPage() {
         title="My lab bookings"
       />
       {actionError && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
-      {loading ? (
+      {loading && (
         <LoadingState label="Loading your lab bookings" />
-      ) : error ? (
+      )}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} />
-      ) : bookings.length === 0 ? (
+      )}
+      {!loading && !error && bookings.length === 0 && (
         <EmptyState title="No lab booking requests yet" message="Booking requests you submit will appear here." />
-      ) : (
+      )}
+      {!loading && !error && bookings.length > 0 && (
         <div className="space-y-4">
           {bookings.map((booking) => {
             const lab = booking.labId;

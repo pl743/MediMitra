@@ -16,16 +16,23 @@ import { logger } from './utils/logger.js';
 import app from './app.js';
 import { startReservationExpiryJob } from './services/reservationExpiryService.js';
 import { startWaitlistExpiryJob } from './services/waitlistService.js';
+import {
+  initializeEmailOutbox,
+  startEmailOutboxWorker,
+} from './services/emailOutboxService.js';
 
 const PORT = parseInt(env.PORT, 10);
 let reservationExpiryTimer;
 let waitlistExpiryTimer;
+let emailOutboxTimer;
 
 async function startServer() {
   // Connect to MongoDB first — app can't work without a database
   await connectDB();
+  await initializeEmailOutbox();
   reservationExpiryTimer = startReservationExpiryJob();
   waitlistExpiryTimer = startWaitlistExpiryJob();
+  emailOutboxTimer = startEmailOutboxWorker();
 
   const server = app.listen(PORT, () => {
     logger.info(`CareSync server running on port ${PORT} in ${env.NODE_ENV} mode`);
@@ -40,6 +47,7 @@ async function startServer() {
     logger.info(`${signal} received. Starting graceful shutdown...`);
     if (reservationExpiryTimer) clearInterval(reservationExpiryTimer);
     if (waitlistExpiryTimer) clearInterval(waitlistExpiryTimer);
+    if (emailOutboxTimer) clearInterval(emailOutboxTimer);
 
     server.close(async () => {
       logger.info('HTTP server closed');

@@ -60,76 +60,95 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     let active = true;
-    const appointmentQuery = {
-      ...appointmentFilters,
-      from: appointmentFilters.from ? new Date(`${appointmentFilters.from}T00:00:00`).toISOString() : undefined,
-      to: appointmentFilters.to
-        ? new Date(new Date(`${appointmentFilters.to}T00:00:00`).getTime() + 24 * 60 * 60 * 1000).toISOString()
-        : undefined,
-      page: appointmentPage,
-      limit: 10,
-    };
-    if (appointmentQuery.status === '') delete appointmentQuery.status;
-    if (appointmentQuery.doctorId === '') delete appointmentQuery.doctorId;
-    if (appointmentQuery.patientId === '') delete appointmentQuery.patientId;
-    if (appointmentQuery.from === '') delete appointmentQuery.from;
-    if (appointmentQuery.to === '') delete appointmentQuery.to;
-    Promise.all([
-      withAuthRefresh(() => api.get('/admin/analytics')),
-      withAuthRefresh(() => api.get('/admin/providers', {
-        params: { verificationStatus: providerStatus, page: providerPage, limit: 10 },
-      })),
-      withAuthRefresh(() => api.get('/admin/users', {
-        params: {
-          ...userFilters,
-          q: userFilters.q || undefined,
-          role: userFilters.role || undefined,
-          isActive: userFilters.isActive || undefined,
-          page: userPage,
-          limit: 10,
-        },
-      })),
-      withAuthRefresh(() => api.get('/admin/users', { params: { role: 'lab_staff', isActive: 'true', page: 1, limit: 100 } })),
-      withAuthRefresh(() => api.get('/admin/audit-logs', { params: { page: 1, limit: 10 } })),
-      withAuthRefresh(() => api.get('/admin/doctors', { params: { page: 1, limit: 100 } })),
-      withAuthRefresh(() => api.get('/admin/providers', {
-        params: { verificationStatus: 'verified', page: 1, limit: 100 },
-      })),
-      withAuthRefresh(() => api.get('/admin/appointments', { params: appointmentQuery })),
-      withAuthRefresh(() => api.get('/admin/users', { params: { role: 'patient', page: 1, limit: 100 } })),
-      withAuthRefresh(() => api.get('/lab-bookings/lab-queue', { params: { page: 1, limit: 50 } })),
-      api.get('/labs/tests', { params: { page: 1, limit: 100 } }),
-      api.get('/medicines/search', { params: { page: 1, limit: 100 } }),
-    ])
-      .then(([analyticsResponse, providersResponse, usersResponse, labStaffResponse, auditResponse, doctorsResponse, verifiedProvidersResponse, appointmentsResponse, patientsResponse, labBookingsResponse, testsResponse, medicinesResponse]) => {
+    const appointmentQuery = { page: appointmentPage, limit: 10 };
+    if (appointmentFilters.status) appointmentQuery.status = appointmentFilters.status;
+    if (appointmentFilters.doctorId) appointmentQuery.doctorId = appointmentFilters.doctorId;
+    if (appointmentFilters.patientId) appointmentQuery.patientId = appointmentFilters.patientId;
+    if (appointmentFilters.from) {
+      appointmentQuery.from = new Date(`${appointmentFilters.from}T00:00:00`).toISOString();
+    }
+    if (appointmentFilters.to) {
+      const endDate = new Date(`${appointmentFilters.to}T00:00:00`);
+      const dayAfterEndDate = new Date(endDate.getTime() + 24 * 60 * 60 * 1000);
+      appointmentQuery.to = dayAfterEndDate.toISOString();
+    }
+
+    const userQuery = { page: userPage, limit: 10 };
+    if (userFilters.q) userQuery.q = userFilters.q;
+    if (userFilters.role) userQuery.role = userFilters.role;
+    if (userFilters.isActive) userQuery.isActive = userFilters.isActive;
+
+    async function loadDashboardData() {
+      try {
+        const [
+          analyticsResponse,
+          providersResponse,
+          usersResponse,
+          labStaffResponse,
+          auditResponse,
+          doctorsResponse,
+          verifiedProvidersResponse,
+          appointmentsResponse,
+          patientsResponse,
+          labBookingsResponse,
+          testsResponse,
+          medicinesResponse,
+        ] = await Promise.all([
+          withAuthRefresh(() => api.get('/admin/analytics')),
+          withAuthRefresh(() => api.get('/admin/providers', {
+            params: { verificationStatus: providerStatus, page: providerPage, limit: 10 },
+          })),
+          withAuthRefresh(() => api.get('/admin/users', { params: userQuery })),
+          withAuthRefresh(() => api.get('/admin/users', {
+            params: { role: 'lab_staff', isActive: 'true', page: 1, limit: 100 },
+          })),
+          withAuthRefresh(() => api.get('/admin/audit-logs', { params: { page: 1, limit: 10 } })),
+          withAuthRefresh(() => api.get('/admin/doctors', { params: { page: 1, limit: 100 } })),
+          withAuthRefresh(() => api.get('/admin/providers', {
+            params: { verificationStatus: 'verified', page: 1, limit: 100 },
+          })),
+          withAuthRefresh(() => api.get('/admin/appointments', { params: appointmentQuery })),
+          withAuthRefresh(() => api.get('/admin/users', {
+            params: { role: 'patient', page: 1, limit: 100 },
+          })),
+          withAuthRefresh(() => api.get('/lab-bookings/lab-queue', { params: { page: 1, limit: 50 } })),
+          api.get('/labs/tests', { params: { page: 1, limit: 100 } }),
+          api.get('/medicines/search', { params: { page: 1, limit: 100 } }),
+        ]);
+
+        if (!active) return;
+
+        setData({
+          analytics: analyticsResponse.data.data,
+          providers: providersResponse.data.data.providers,
+          providerPagination: providersResponse.data.data.pagination,
+          labStaff: labStaffResponse.data.data.users,
+          users: usersResponse.data.data.users,
+          userPagination: usersResponse.data.data.pagination,
+          logs: auditResponse.data.data.logs,
+          doctors: doctorsResponse.data.data.doctors,
+          verifiedProviders: verifiedProvidersResponse.data.data.providers,
+          appointments: appointmentsResponse.data.data.appointments,
+          appointmentPagination: appointmentsResponse.data.data.pagination,
+          labBookings: labBookingsResponse.data.data.bookings,
+          testCatalog: testsResponse.data.data.tests,
+          medicines: medicinesResponse.data.data.medicines,
+          patients: patientsResponse.data.data.users,
+        });
+        setError('');
+      } catch (requestError) {
         if (active) {
-          setData({
-            analytics: analyticsResponse.data.data,
-            providers: providersResponse.data.data.providers,
-            providerPagination: providersResponse.data.data.pagination,
-            labStaff: labStaffResponse.data.data.users,
-            users: usersResponse.data.data.users,
-            userPagination: usersResponse.data.data.pagination,
-            logs: auditResponse.data.data.logs,
-            doctors: doctorsResponse.data.data.doctors,
-            verifiedProviders: verifiedProvidersResponse.data.data.providers,
-            appointments: appointmentsResponse.data.data.appointments,
-            appointmentPagination: appointmentsResponse.data.data.pagination,
-            labBookings: labBookingsResponse.data.data.bookings,
-            testCatalog: testsResponse.data.data.tests,
-            medicines: medicinesResponse.data.data.medicines,
-            patients: patientsResponse.data.data.users,
-          });
-          setError('');
+          setError(getApiErrorMessage(requestError, 'The administrator dashboard could not be loaded.'));
         }
-      })
-      .catch((requestError) => {
-        if (active) setError(getApiErrorMessage(requestError, 'The administrator dashboard could not be loaded.'));
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
-    return () => { active = false; };
+      }
+    }
+
+    loadDashboardData();
+    return () => {
+      active = false;
+    };
   }, [appointmentFilters, appointmentPage, providerPage, providerStatus, reloadKey, userFilters, userPage]);
 
   async function setProviderStatus(provider, status) {
@@ -353,9 +372,11 @@ export function AdminDashboardPage() {
       />
       {actionError && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
       {actionNotice && <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{actionNotice}</p>}
-      {loading ? <LoadingState label="Loading administrator data" /> : error ? (
+      {loading && <LoadingState label="Loading administrator data" />}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => { setError(''); setLoading(true); setReloadKey((key) => key + 1); }} />
-      ) : (
+      )}
+      {!loading && !error && (
         <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-24">
             <p className="hidden px-3 py-3 font-bold text-ink lg:block">Administration</p>
@@ -423,7 +444,11 @@ export function AdminDashboardPage() {
                 {data.doctors.length === 0 ? <p className="mt-5 text-sm text-slate-600">No doctor accounts found.</p> : (
                   <ul className="mt-4 divide-y divide-slate-100">
                     {data.doctors.map((doctor) => {
-                      const status = doctor.profile?.verificationStatus || (doctor.isVerified ? 'verified' : 'pending');
+                      let status = doctor.profile?.verificationStatus;
+                      if (!status) {
+                        status = 'pending';
+                        if (doctor.isVerified) status = 'verified';
+                      }
                       const eligibleProviders = data.verifiedProviders.filter((provider) => ['clinic', 'hospital'].includes(provider.type));
                       return (
                         <li className="py-4 first:pt-0 last:pb-0" key={doctor._id}>
@@ -701,15 +726,21 @@ export function AdminDashboardPage() {
                   <button className="btn-secondary" type="submit"><Search aria-hidden="true" size={15} /> Search</button>
                 </form>
                 <ul className="mt-4 divide-y divide-slate-100">
-                  {data.users.map((user) => (
-                    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={user._id}>
-                      <div>
-                        <p className="font-semibold text-ink">{user.firstName} {user.lastName}</p>
-                        <p className="text-sm text-slate-600">{user.email} · {user.role.replaceAll('_', ' ')} · {user.isActive ? 'Active' : 'Inactive'}</p>
-                      </div>
-                      <button className="btn-secondary px-3 py-2" disabled={Boolean(busyId)} onClick={() => setUserStatus(user)} type="button">{busyId === user._id ? 'Saving…' : user.isActive ? 'Deactivate' : 'Reactivate'}</button>
-                    </li>
-                  ))}
+                  {data.users.map((user) => {
+                    let actionLabel = 'Reactivate';
+                    if (user.isActive) actionLabel = 'Deactivate';
+                    if (busyId === user._id) actionLabel = 'Saving…';
+
+                    return (
+                      <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={user._id}>
+                        <div>
+                          <p className="font-semibold text-ink">{user.firstName} {user.lastName}</p>
+                          <p className="text-sm text-slate-600">{user.email} · {user.role.replaceAll('_', ' ')} · {user.isActive ? 'Active' : 'Inactive'}</p>
+                        </div>
+                        <button className="btn-secondary px-3 py-2" disabled={Boolean(busyId)} onClick={() => setUserStatus(user)} type="button">{actionLabel}</button>
+                      </li>
+                    );
+                  })}
                   {data.users.length === 0 && <li className="py-6 text-sm text-slate-500">No users match these filters.</li>}
                 </ul>
                 {data.userPagination?.pages > 1 && (

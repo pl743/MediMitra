@@ -121,16 +121,19 @@ export function DoctorsPage() {
       </form>
 
       <div className="mt-8">
-        {isLoading ? (
+        {isLoading && (
           <LoadingState label="Loading doctor directory" />
-        ) : error ? (
+        )}
+        {!isLoading && error && (
           <ErrorState message={error} onRetry={retrySearch} />
-        ) : doctors.length === 0 ? (
+        )}
+        {!isLoading && !error && doctors.length === 0 && (
           <EmptyState
             message="Try adjusting your filters, or check back when more verified doctor profiles are available."
             title="No doctors found"
           />
-        ) : (
+        )}
+        {!isLoading && !error && doctors.length > 0 && (
           <>
             <p className="mb-4 text-sm text-slate-600" aria-live="polite">
               Showing {(page - 1) * pagination.limit + 1}–{Math.min(page * pagination.limit, pagination.total)} of {pagination.total} doctors

@@ -16,8 +16,11 @@ function doctorName(appointment) {
 function formatAppointmentTime(value) {
   if (!value) return 'Time unavailable';
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZoneName: 'short',
   }).format(new Date(value));
 }
@@ -112,16 +115,19 @@ export function MyAppointmentsPage() {
           {actionError}
         </p>
       )}
-      {isLoading ? (
+      {isLoading && (
         <LoadingState label="Loading your appointments" />
-      ) : error ? (
+      )}
+      {!isLoading && error && (
         <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
-      ) : appointments.length === 0 ? (
+      )}
+      {!isLoading && !error && appointments.length === 0 && (
         <EmptyState
           message="When you book an appointment, it will appear here."
           title="You have no appointments yet"
         />
-      ) : (
+      )}
+      {!isLoading && !error && appointments.length > 0 && (
         <div className="space-y-4">
           {appointments.map((appointment) => {
             const startTime = appointment.bookingDetails?.slotStartTime;

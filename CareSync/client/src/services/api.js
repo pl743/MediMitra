@@ -17,9 +17,12 @@ export async function withAuthRefresh(request) {
   } catch (error) {
     if (error.response?.status !== 401) throw error;
 
-    refreshRequest ??= api.post('/auth/refresh').finally(() => {
-      refreshRequest = undefined;
-    });
+    if (!refreshRequest) {
+      refreshRequest = api.post('/auth/refresh').finally(() => {
+        refreshRequest = undefined;
+      });
+    }
+
     await refreshRequest;
     return request();
   }

@@ -83,13 +83,16 @@ export function MyReservationsPage() {
         title="My reservations"
       />
       {actionError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
-      {loading ? (
+      {loading && (
         <LoadingState label="Loading your reservations" />
-      ) : error ? (
+      )}
+      {!loading && error && (
         <ErrorState message={error} onRetry={() => setReloadKey((value) => value + 1)} />
-      ) : reservations.length === 0 ? (
+      )}
+      {!loading && !error && reservations.length === 0 && (
         <EmptyState title="No reservations yet" message="A successful stock reservation request will appear here." />
-      ) : (
+      )}
+      {!loading && !error && reservations.length > 0 && (
         <div className="space-y-4">
           {reservations.map((reservation) => (
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={reservation._id}>

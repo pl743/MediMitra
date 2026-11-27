@@ -153,6 +153,13 @@ export function LabDashboardPage() {
     const status = booking.status;
     const next = nextStatus[status];
     const reportId = booking.reportId?._id || booking.reportId;
+    let nextActionLabel = '';
+    if (next === 'report_ready') {
+      nextActionLabel = 'Publish report';
+    } else if (next) {
+      nextActionLabel = `Mark ${statusLabels[next].toLowerCase()}`;
+    }
+
     return (
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={booking._id}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -206,7 +213,7 @@ export function LabDashboardPage() {
               onClick={() => updateBookingStatus(booking, next)}
               type="button"
             >
-              {busyId === booking._id ? 'Updating…' : next === 'report_ready' ? 'Publish report' : `Mark ${statusLabels[next].toLowerCase()}`}
+              {busyId === booking._id ? 'Updating…' : nextActionLabel}
             </button>
           )}
         </div>
@@ -230,16 +237,19 @@ export function LabDashboardPage() {
       {actionError && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
       {notice && <p className="mt-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">{notice}</p>}
 
-      {loading ? (
+      {loading && (
         <div className="mt-8"><LoadingState label="Loading laboratory bookings" /></div>
-      ) : error ? (
+      )}
+      {!loading && error && (
         <div className="mt-8"><ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /></div>
-      ) : !dashboard.labs.length ? (
+      )}
+      {!loading && !error && !dashboard.labs.length && (
         <section className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6">
           <h2 className="font-bold text-amber-950">No laboratory is assigned to this account</h2>
           <p className="mt-2 text-sm leading-6 text-amber-900">Ask an administrator to assign your account as the manager of a laboratory before managing bookings or reports.</p>
         </section>
-      ) : (
+      )}
+      {!loading && !error && dashboard.labs.length > 0 && (
         <>
           <section aria-label="Lab booking statistics" className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
@@ -267,9 +277,10 @@ export function LabDashboardPage() {
               <p className="text-sm text-slate-600">Showing {bookings.length} of {statistics.today} bookings</p>
             </div>
 
-            {bookings.length === 0 ? (
+            {bookings.length === 0 && (
               <div className="mt-4"><EmptyState title="No bookings scheduled today" message="New bookings for your assigned lab will appear here." /></div>
-            ) : (
+            )}
+            {bookings.length > 0 && (
               <div className="mt-4 space-y-4">{bookings.map(renderBooking)}</div>
             )}
           </section>
@@ -277,9 +288,10 @@ export function LabDashboardPage() {
           <section aria-label="All managed lab bookings" className="mt-10">
             <p className="eyebrow">Manage bookings</p>
             <h2 className="mt-2 text-xl font-bold text-ink">Booking management</h2>
-            {managedBookings.length === 0 ? (
+            {managedBookings.length === 0 && (
               <div className="mt-4"><EmptyState title="No lab bookings" message="Bookings assigned to your laboratory will appear here." /></div>
-            ) : (
+            )}
+            {managedBookings.length > 0 && (
               <div className="mt-4 space-y-4">{managedBookings.map(renderBooking)}</div>
             )}
             {bookingPagination?.pages > 1 && (

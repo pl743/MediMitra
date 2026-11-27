@@ -240,11 +240,18 @@ export async function updateInventoryItem(req, res, next) {
     if (!item) throw new AppError('Quantity cannot be lower than already reserved stock', 409);
 
     const quantityDelta = quantity === undefined ? 0 : quantity - current.quantity;
+    let eventType = 'adjustment';
+    if (quantityDelta > 0) {
+      eventType = 'stock_add';
+    } else if (quantityDelta < 0) {
+      eventType = 'stock_remove';
+    }
+
     await recordInventoryEvent({
       inventoryId: item._id,
       pharmacyId,
       medicineId: item.medicineId,
-      type: quantityDelta > 0 ? 'stock_add' : quantityDelta < 0 ? 'stock_remove' : 'adjustment',
+      type: eventType,
       quantityDelta,
       quantityAfter: item.quantity,
       performedBy: req.user.id,
