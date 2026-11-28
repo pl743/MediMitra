@@ -13,6 +13,7 @@ const demoTarget = mainDatabaseConfirmation
 const [{ env }, mongooseModule, userModule, providerModule, doctorProfileModule,
   doctorSlotModule, appointmentModule, labBookingModule, testCatalogModule, labReportModule,
   medicineModule, inventoryModule, inventoryEventModule, reservationModule, prescriptionModule,
+  medicineBatchModule, prescriptionOrderModule, dispensingRecordModule, purchaseRequestModule,
   notificationService, careJourneyService, careJourneyModelModule, authService] = await Promise.all([
   import('../config/env.js'),
   import('mongoose'),
@@ -29,6 +30,10 @@ const [{ env }, mongooseModule, userModule, providerModule, doctorProfileModule,
   import('../models/InventoryEvent.js'),
   import('../models/Reservation.js'),
   import('../models/Prescription.js'),
+  import('../models/MedicineBatch.js'),
+  import('../models/PrescriptionOrder.js'),
+  import('../models/DispensingRecord.js'),
+  import('../models/PurchaseRequest.js'),
   import('../services/notificationService.js'),
   import('../services/careJourneyService.js'),
   import('../models/CareJourney.js'),
@@ -49,6 +54,10 @@ const { Inventory } = inventoryModule;
 const { InventoryEvent } = inventoryEventModule;
 const { Reservation } = reservationModule;
 const { Prescription } = prescriptionModule;
+const { MedicineBatch } = medicineBatchModule;
+const { PrescriptionOrder } = prescriptionOrderModule;
+const { DispensingRecord } = dispensingRecordModule;
+const { PurchaseRequest } = purchaseRequestModule;
 const { createNotification } = notificationService;
 const { addJourneyEvent } = careJourneyService;
 const { CareJourney } = careJourneyModelModule;
@@ -803,9 +812,10 @@ async function seedDemoData() {
       .filter((appointment) => String(appointment.patientId) !== String(patients[0]._id))
       .slice(0, 2),
   ].filter(Boolean);
+  const seededPrescriptions = [];
   for (let index = 0; index < prescriptionAppointments.length; index += 1) {
     const appointment = prescriptionAppointments[index];
-    await ensureSeeded(
+    seededPrescriptions.push(await ensureSeeded(
       Prescription,
       'prescription',
       `prescription-${index + 1}`,
@@ -815,19 +825,178 @@ async function seedDemoData() {
         appointmentId: appointment._id,
         diagnosis: 'DEMO ONLY - fictional software workflow placeholder; not a real diagnosis or medical advice.',
         medicines: [{
-          name: 'DEMO PLACEHOLDER - no medication recommended',
-          dosage: 'Not applicable',
-          frequency: 'Not applicable',
-          duration: 'Not applicable',
-          instructions: 'DEMONSTRATION ONLY. No treatment or medication is recommended.',
+          name: medicines[index]?.brandName || 'DemoRelief Paracetamol',
+          dosage: medicines[index]?.strength || '500 mg',
+          frequency: 'Twice daily',
+          duration: '5 days',
+          instructions: 'DEMONSTRATION ONLY. Synthetic workflow placeholder.',
         }],
         issuedAt: now,
       },
       ['appointmentId', 'patientId', 'doctorId'],
       { appointmentId: appointment._id },
-    );
+    ));
   }
   counts.prescriptions = prescriptionAppointments.length;
+
+  // Seed MedicineBatches (including near-expiry and multi-batch for FEFO demo)
+  let batchCount = 0;
+  for (let index = 0; index < inventoryDocuments.length; index += 1) {
+    const inventory = inventoryDocuments[index];
+    const pharmacyIndex = Math.floor(index / 8);
+    if (inventory.quantity > 0) {
+      const mfgDate = makePastDate(24 * 60);
+      const isNearExpiryItem = index % 8 === 2;
+      const expDate = isNearExpiryItem
+        ? makeFutureDate(24 * 14)
+        : inventory.expiryDate;
+      await ensureSeeded(
+        MedicineBatch,
+        'medicine-batch',
+        `batch-primary-${index + 1}`,
+        {
+          pharmacyId: inventory.pharmacyId,
+          inventoryId: inventory._id,
+          medicineId: inventory.medicineId,
+          batchNumber: inventory.batchNumber || `DEMO-${now.getFullYear()}-${String(index + 1).padStart(4, '0')}`,
+          manufacturingDate: mfgDate,
+          expiryDate: expDate,
+          quantity: inventory.quantity,
+          initialQuantity: inventory.quantity,
+          supplier: 'Demo MedSupply Distributors',
+          status: 'active',
+          createdBy: pharmacists[pharmacyIndex]._id,
+        },
+        ['pharmacyId', 'medicineId', 'batchNumber'],
+      );
+      batchCount += 1;
+    }
+    if (index % 8 === 0) {
+      // Seed an expired batch sample for expired-restriction testing
+      await ensureSeeded(
+        MedicineBatch,
+        'medicine-batch',
+        `batch-expired-${index + 1}`,
+        {
+          pharmacyId: inventory.pharmacyId,
+          inventoryId: inventory._id,
+          medicineId: inventory.medicineId,
+          batchNumber: `EXP-DEMO-${String(index + 1).padStart(3, '0')}`,
+          manufacturingDate: makePastDate(24 * 400),
+          expiryDate: makePastDate(24 * 10),
+          quantity: 4,
+          initialQuantity: 4,
+          supplier: 'Demo MedSupply Distributors',
+          status: 'expired',
+          notes: 'DEMONSTRATION DATA - expired sample batch; blocked from dispensing.',
+          createdBy: pharmacists[pharmacyIndex]._id,
+        },
+        ['pharmacyId', 'medicineId', 'batchNumber'],
+      );
+      batchCount += 1;
+    }
+  }
+  counts.medicineBatches = batchCount;
+
+  // Seed PrescriptionOrders and DispensingRecords
+  const orderStatuses = ['pending', 'accepted', 'dispensed'];
+  let orderCount = 0;
+  let dispensingCount = 0;
+  for (let index = 0; index < seededPrescriptions.length; index += 1) {
+    const prescription = seededPrescriptions[index];
+    const pharmacy = pharmacies[0];
+    const pharmacist = pharmacists[0];
+    const med = medicineDocuments[index];
+    const inv = inventoryDocuments[index];
+    const status = orderStatuses[index % orderStatuses.length];
+    const order = await ensureSeeded(
+      PrescriptionOrder,
+      'prescription-order',
+      `order-${index + 1}`,
+      {
+        prescriptionId: prescription._id,
+        patientId: prescription.patientId,
+        doctorId: prescription.doctorId,
+        pharmacyId: pharmacy._id,
+        status,
+        priority: index === 0 ? 'urgent' : 'normal',
+        validUntil: makeFutureDate(24 * 60),
+        patientNotes: 'DEMONSTRATION DATA - synthetic prescription order.',
+        items: [{
+          prescribedMedicineName: prescription.medicines[0].name,
+          dosage: prescription.medicines[0].dosage,
+          frequency: prescription.medicines[0].frequency,
+          duration: prescription.medicines[0].duration,
+          instructions: prescription.medicines[0].instructions,
+          prescribedQuantity: 2,
+          dispensedQuantity: status === 'dispensed' ? 2 : 0,
+          matchedMedicineId: med._id,
+        }],
+        ...(status !== 'pending' ? { acceptedAt: now, acceptedBy: pharmacist._id } : {}),
+        ...(status === 'dispensed' ? { dispensedAt: now, dispensedBy: pharmacist._id } : {}),
+      },
+      ['prescriptionId', 'pharmacyId'],
+    );
+    orderCount += 1;
+
+    if (status === 'dispensed') {
+      const primaryBatchId = stableId('medicine-batch', `batch-primary-${index + 1}`);
+      await ensureSeeded(
+        DispensingRecord,
+        'dispensing-record',
+        `dispensing-${index + 1}`,
+        {
+          pharmacyId: pharmacy._id,
+          orderId: order._id,
+          prescriptionId: prescription._id,
+          patientId: prescription.patientId,
+          doctorId: prescription.doctorId,
+          dispensedBy: pharmacist._id,
+          dispensedAt: now,
+          items: [{
+            prescribedMedicineName: prescription.medicines[0].name,
+            medicineId: med._id,
+            inventoryId: inv._id,
+            batchId: primaryBatchId,
+            batchNumber: inv.batchNumber,
+            expiryDate: inv.expiryDate,
+            prescribedQuantity: 2,
+            dispensedQuantity: 2,
+            unitPrice: inv.price,
+            isSubstitution: false,
+          }],
+          notes: 'DEMONSTRATION DATA - synthetic dispensing history.',
+        },
+        ['orderId', 'pharmacyId'],
+      );
+      dispensingCount += 1;
+    }
+  }
+  counts.prescriptionOrders = orderCount;
+  counts.dispensingRecords = dispensingCount;
+
+  // Seed PurchaseRequest for first pharmacy
+  await ensureSeeded(
+    PurchaseRequest,
+    'purchase-request',
+    'purchase-1',
+    {
+      pharmacyId: pharmacies[0]._id,
+      requestedBy: pharmacists[0]._id,
+      items: [{
+        medicineId: medicineDocuments[6]._id,
+        medicineName: `${medicineDocuments[6].brandName} (${medicineDocuments[6].genericName})`,
+        requestedQuantity: 50,
+        currentStock: inventoryDocuments[6].quantity,
+        notes: 'DEMONSTRATION DATA - low stock replenishment.',
+      }],
+      priority: 'normal',
+      notes: 'DEMONSTRATION DATA - monthly replenishment request.',
+      status: 'pending',
+    },
+    ['pharmacyId', 'requestedBy'],
+  );
+  counts.purchaseRequests = 1;
 
   const appointmentJourneyEvents = {
     booked: 'appointment_booked',

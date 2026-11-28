@@ -57,6 +57,9 @@ export const createInventorySchema = z.object({
   quantity: z.number().int().min(0),
   price: z.number().min(0),
   lowStockThreshold: z.number().int().min(0).optional(),
+  batchNumber: z.string().trim().max(80).optional(),
+  manufacturingDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid manufacturing date').optional(),
+  expiryDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid expiry date').optional(),
   notes: z.string().trim().max(200).optional(),
 });
 
@@ -66,9 +69,11 @@ export const updateInventorySchema = z.object({
   price: z.number().min(0).optional(),
   lowStockThreshold: z.number().int().min(0).optional(),
   isAvailable: z.boolean().optional(),
+  batchNumber: z.string().trim().max(80).optional(),
+  expiryDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid expiry date').optional(),
   notes: z.string().trim().max(200).optional(),
 }).refine(
-  (value) => ['quantity', 'price', 'lowStockThreshold', 'isAvailable'].some((key) => value[key] !== undefined),
+  (value) => ['quantity', 'price', 'lowStockThreshold', 'isAvailable', 'batchNumber', 'expiryDate'].some((key) => value[key] !== undefined),
   'At least one inventory field must be provided'
 );
 

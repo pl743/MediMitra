@@ -31,6 +31,8 @@ import { getRoleDashboardPath } from './utils/roleNavigation.js';
 import { LabDashboardPage } from './pages/LabDashboardPage.jsx';
 import { LabStaffPortalPage } from './pages/LabStaffPortalPage.jsx';
 import { LabStaffProfilePage } from './pages/LabStaffProfilePage.jsx';
+import { PharmacyStaffPortalPage } from './pages/PharmacyStaffPortalPage.jsx';
+import { PharmacyStaffProfilePage } from './pages/PharmacyStaffProfilePage.jsx';
 import { AccountProfilePage } from './pages/AccountProfilePage.jsx';
 import { MedicalRecordsPage } from './pages/MedicalRecordsPage.jsx';
 
@@ -43,7 +45,14 @@ function RoleDashboardPage() {
 
 function RoleProfilePage() {
   const { user } = useAuth();
-  return user?.role === 'lab_staff' ? <LabStaffProfilePage /> : <AccountProfilePage />;
+  if (user?.role === 'lab_staff') return <LabStaffProfilePage />;
+  if (user?.role === 'pharmacist') return <PharmacyStaffProfilePage />;
+  return <AccountProfilePage />;
+}
+
+function PharmacyInventoryRoute() {
+  const { user } = useAuth();
+  return user?.role === 'pharmacist' ? <PharmacyStaffPortalPage /> : <PharmacyInventoryPage />;
 }
 
 function App() {
@@ -211,10 +220,29 @@ function App() {
             }
           />
           <Route
+            path="pharmacy"
+            element={
+              <ProtectedRoute allowedRoles={['pharmacist']}>
+                <PharmacyStaffPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          {['orders', 'stock', 'batches', 'low-stock', 'dispensing', 'purchase-requests', 'activity'].map((section) => (
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={['pharmacist']}>
+                  <PharmacyStaffPortalPage />
+                </ProtectedRoute>
+              }
+              key={section}
+              path={`pharmacy/${section}`}
+            />
+          ))}
+          <Route
             path="pharmacy/inventory"
             element={
               <ProtectedRoute allowedRoles={['pharmacist', 'admin']}>
-                <PharmacyInventoryPage />
+                <PharmacyInventoryRoute />
               </ProtectedRoute>
             }
           />

@@ -41,6 +41,7 @@ import waitlistRoutes from './routes/waitlistRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import prescriptionRoutes from './routes/prescriptionRoutes.js';
+import pharmacyRoutes from './routes/pharmacyRoutes.js';
 import devRoutes from './routes/devRoutes.js';
 
 const app = express();
@@ -95,6 +96,7 @@ app.use('/api/v1/waitlists', waitlistRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/prescriptions', prescriptionRoutes);
+app.use('/api/v1/pharmacy', pharmacyRoutes);
 if (env.NODE_ENV === 'development') {
   app.use('/api/dev', devRoutes);
 }

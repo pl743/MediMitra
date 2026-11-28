@@ -26,7 +26,17 @@ const inventoryEventSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['stock_add', 'stock_remove', 'reservation', 'reservation_release', 'confirmation', 'adjustment'],
+      enum: [
+        'stock_add',
+        'stock_remove',
+        'reservation',
+        'reservation_release',
+        'confirmation',
+        'adjustment',
+        'dispense',
+        'batch_add',
+        'batch_expired',
+      ],
       required: true,
     },
     quantityDelta: { type: Number }, // Positive = added, Negative = removed

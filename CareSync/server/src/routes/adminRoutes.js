@@ -16,6 +16,7 @@ import {
   updateProviderSchema,
   userStatusSchema,
 } from '../validators/adminValidators.js';
+import { purchaseRequestQuerySchema, reviewPurchaseRequestSchema } from '../validators/pharmacyValidators.js';
 
 const router = Router();
 
@@ -35,5 +36,7 @@ router.patch('/providers/:id/verification', validate(providerVerificationSchema)
 router.post('/imports', adminController.handleImport);
 router.get('/imports', adminController.getImportJobs);
 router.get('/audit-logs', validateQuery(adminListSchema), adminController.getAuditLogs);
+router.get('/purchase-requests', validateQuery(purchaseRequestQuerySchema), adminController.getPurchaseRequests);
+router.patch('/purchase-requests/:id/review', validate(reviewPurchaseRequestSchema), adminController.reviewPurchaseRequest);
 
 export default router;

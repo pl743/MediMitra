@@ -66,6 +66,13 @@ vi.mock('../models/Reservation.js', () => ({
 vi.mock('../models/User.js', () => ({
   User: { findById: mockUserFindById },
 }));
+vi.mock('../models/MedicineBatch.js', () => ({
+  MedicineBatch: { create: vi.fn().mockResolvedValue({}) },
+}));
+vi.mock('../utils/audit.js', () => ({
+  writeAuditLog: vi.fn().mockResolvedValue(undefined),
+  safeWriteAuditLog: vi.fn().mockResolvedValue(undefined),
+}));
 
 import inventoryRoutes from './inventoryRoutes.js';
 import medicineRoutes from './medicineRoutes.js';
