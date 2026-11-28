@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, getApiErrorMessage } from '../services/api.js';
+import { disconnectSocket } from '../services/socket.js';
 import { AuthContext } from './authContext.js';
 
 let initialSessionRequest;
@@ -97,6 +98,7 @@ export function AuthProvider({ children }) {
           }
         }
 
+        disconnectSocket();
         setUser(null);
         setSessionError('');
         setAuthNotice('');

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileText, Printer, Search } from 'lucide-react';
+import { FileText, Printer, Search, Send, X } from 'lucide-react';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
@@ -41,6 +41,26 @@ export function MyPrescriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
+  const [pharmacies, setPharmacies] = useState([]);
+  const [orderModal, setOrderModal] = useState(null);
+  const [selectedPharmacyId, setSelectedPharmacyId] = useState('');
+  const [orderPriority, setOrderPriority] = useState('normal');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [ordering, setOrdering] = useState(false);
+  const [orderNotice, setOrderNotice] = useState('');
+  const [orderError, setOrderError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    withAuthRefresh(() => api.get('/pharmacy/directory'))
+      .then(({ data }) => {
+        if (active) setPharmacies(data.data.pharmacies || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -150,13 +170,27 @@ export function MyPrescriptionsPage() {
                     </div>
                   </div>
 
-                  <button
-                    className="btn-secondary px-3.5 py-2 text-xs"
-                    onClick={() => downloadPrescriptionSummary(prescription)}
-                    type="button"
-                  >
-                    <Printer aria-hidden="true" size={14} /> Download Summary
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="btn-primary px-3.5 py-2 text-xs"
+                      onClick={() => {
+                        setOrderModal(prescription);
+                        setOrderError('');
+                        setOrderNotes('');
+                        setOrderPriority('normal');
+                      }}
+                      type="button"
+                    >
+                      <Send aria-hidden="true" size={14} /> Send to Pharmacy
+                    </button>
+                    <button
+                      className="btn-secondary px-3.5 py-2 text-xs"
+                      onClick={() => downloadPrescriptionSummary(prescription)}
+                      type="button"
+                    >
+                      <Printer aria-hidden="true" size={14} /> Download Summary
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 border-t border-slate-100 pt-4">
@@ -184,6 +218,71 @@ export function MyPrescriptionsPage() {
             ))}
           </div>
         </>
+      )}
+      {orderNotice && (
+        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">
+          {orderNotice}
+        </p>
+      )}
+      {orderModal && (
+        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
+          <form
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setOrdering(true);
+              setOrderError('');
+              setOrderNotice('');
+              try {
+                await withAuthRefresh(() =>
+                  api.post(`/prescriptions/${orderModal._id}/order`, {
+                    pharmacyId: selectedPharmacyId,
+                    priority: orderPriority,
+                    patientNotes: orderNotes.trim() || undefined,
+                  })
+                );
+                setOrderNotice('Prescription order submitted to the selected pharmacy.');
+                setOrderModal(null);
+              } catch (err) {
+                setOrderError(getApiErrorMessage(err, 'Could not submit prescription order.'));
+              } finally {
+                setOrdering(false);
+              }
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#102a43]">Send Prescription to Pharmacy</h2>
+              <button aria-label="Close" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" onClick={() => setOrderModal(null)} type="button">
+                <X size={18} />
+              </button>
+            </div>
+            <label className="block text-sm font-semibold text-slate-700">
+              Select verified pharmacy
+              <select className="form-control mt-1.5" onChange={(e) => setSelectedPharmacyId(e.target.value)} required value={selectedPharmacyId}>
+                <option value="">Choose pharmacy</option>
+                {pharmacies.map((p) => (
+                  <option key={p._id} value={p._id}>{p.name} · {p.address?.city}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">
+              Priority
+              <select className="form-control mt-1.5" onChange={(e) => setOrderPriority(e.target.value)} value={orderPriority}>
+                <option value="normal">Normal</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">
+              Notes for pharmacy (optional)
+              <input className="form-control mt-1.5" maxLength={300} onChange={(e) => setOrderNotes(e.target.value)} value={orderNotes} />
+            </label>
+            {orderError && <p className="text-sm text-rose-800" role="alert">{orderError}</p>}
+            <div className="flex justify-end gap-2">
+              <button className="btn-secondary" onClick={() => setOrderModal(null)} type="button">Cancel</button>
+              <button className="btn-primary" disabled={ordering} type="submit">{ordering ? 'Submitting…' : 'Submit Order'}</button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

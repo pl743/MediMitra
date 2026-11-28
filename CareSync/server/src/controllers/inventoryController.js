@@ -5,9 +5,11 @@
 import { Inventory } from '../models/Inventory.js';
 import { InventoryEvent } from '../models/InventoryEvent.js';
 import { Medicine } from '../models/Medicine.js';
+import { MedicineBatch } from '../models/MedicineBatch.js';
 import { Provider } from '../models/Provider.js';
 import { getAssignedPharmacyId } from '../services/pharmacyAccessService.js';
 import { AppError } from '../utils/AppError.js';
+import { safeWriteAuditLog } from '../utils/audit.js';
 import { logger } from '../utils/logger.js';
 
 const stockFreshnessMs = 24 * 60 * 60 * 1000;
@@ -185,12 +187,33 @@ export async function addInventoryItem(req, res, next) {
       reservedQuantity: 0,
       price: req.validatedData.price,
       lowStockThreshold: req.validatedData.lowStockThreshold,
+      ...(req.validatedData.batchNumber ? { batchNumber: req.validatedData.batchNumber } : {}),
+      ...(req.validatedData.expiryDate ? { expiryDate: new Date(req.validatedData.expiryDate) } : {}),
       confirmedAt: new Date(),
       updatedBy: req.user.id,
     }).catch((error) => {
       if (error.code === 11000) throw new AppError('This medicine is already listed in the pharmacy inventory', 409);
       throw error;
     });
+
+    if (req.validatedData.batchNumber && req.validatedData.expiryDate && req.validatedData.quantity > 0) {
+      await MedicineBatch.create({
+        pharmacyId,
+        inventoryId: item._id,
+        medicineId: medicine._id,
+        batchNumber: req.validatedData.batchNumber,
+        manufacturingDate: req.validatedData.manufacturingDate
+          ? new Date(req.validatedData.manufacturingDate)
+          : new Date(),
+        expiryDate: new Date(req.validatedData.expiryDate),
+        quantity: req.validatedData.quantity,
+        initialQuantity: req.validatedData.quantity,
+        status: new Date(req.validatedData.expiryDate) <= new Date() ? 'expired' : 'active',
+        createdBy: req.user.id,
+      }).catch((err) => {
+        logger.warn({ error: err.message }, 'Inventory created, but initial batch record could not be created');
+      });
+    }
 
     await recordInventoryEvent({
       inventoryId: item._id,
@@ -201,6 +224,12 @@ export async function addInventoryItem(req, res, next) {
       quantityAfter: item.quantity,
       performedBy: req.user.id,
       notes: req.validatedData.notes,
+    });
+    await safeWriteAuditLog(req, {
+      action: 'pharmacy.stock.increased',
+      resourceType: 'Inventory',
+      resourceId: item._id,
+      metadata: { delta: item.quantity, quantityAfter: item.quantity },
     });
     res.status(201).json({ success: true, data: { item } });
   } catch (error) {
@@ -215,7 +244,7 @@ export async function updateInventoryItem(req, res, next) {
     const current = await Inventory.findOne({ _id: req.params.id, pharmacyId });
     if (!current) throw new AppError('Inventory item not found', 404);
 
-    const { quantity, price, lowStockThreshold, isAvailable, notes } = req.validatedData;
+    const { quantity, price, lowStockThreshold, isAvailable, batchNumber, expiryDate, notes } = req.validatedData;
     const updates = { updatedBy: req.user.id };
     if (quantity !== undefined) {
       updates.quantity = quantity;
@@ -224,6 +253,8 @@ export async function updateInventoryItem(req, res, next) {
     if (price !== undefined) updates.price = price;
     if (lowStockThreshold !== undefined) updates.lowStockThreshold = lowStockThreshold;
     if (isAvailable !== undefined) updates.isAvailable = isAvailable;
+    if (batchNumber !== undefined) updates.batchNumber = batchNumber;
+    if (expiryDate !== undefined) updates.expiryDate = new Date(expiryDate);
 
     const filter = { _id: current._id, pharmacyId };
     if (quantity !== undefined) filter.$expr = { $lte: ['$reservedQuantity', quantity] };
@@ -252,6 +283,14 @@ export async function updateInventoryItem(req, res, next) {
       performedBy: req.user.id,
       notes,
     });
+    if (quantityDelta !== 0) {
+      await safeWriteAuditLog(req, {
+        action: quantityDelta > 0 ? 'pharmacy.stock.increased' : 'pharmacy.stock.decreased',
+        resourceType: 'Inventory',
+        resourceId: item._id,
+        metadata: { delta: quantityDelta, quantityAfter: item.quantity },
+      });
+    }
     res.status(200).json({ success: true, data: { item } });
   } catch (error) {
     next(error);

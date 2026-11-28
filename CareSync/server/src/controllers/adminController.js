@@ -5,11 +5,15 @@ import { ImportJob } from '../models/ImportJob.js';
 import { Inventory } from '../models/Inventory.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { Provider } from '../models/Provider.js';
+import { PurchaseRequest } from '../models/PurchaseRequest.js';
 import { Reservation } from '../models/Reservation.js';
 import { TestCatalog } from '../models/TestCatalog.js';
 import { User } from '../models/User.js';
+import { emitToPharmacy } from '../config/socket.js';
+import { createNotification } from '../services/notificationService.js';
 import { AppError } from '../utils/AppError.js';
 import { writeAuditLog } from '../utils/audit.js';
+import { logger } from '../utils/logger.js';
 
 function getPagination(query, defaultLimit = 20, maxLimit = 100) {
   if ((query.page !== undefined && !['string', 'number'].includes(typeof query.page))
@@ -534,6 +538,100 @@ export async function getAuditLogs(req, res, next) {
       success: true,
       data: { logs, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPurchaseRequests(req, res, next) {
+  try {
+    const query = req.validatedQuery ?? req.query;
+    const { page, limit, skip } = getPagination(query);
+    const filter = {};
+    if (query.status) filter.status = query.status;
+
+    const [requests, total] = await Promise.all([
+      PurchaseRequest.find(filter)
+        .populate('pharmacyId', 'name address')
+        .populate('requestedBy', 'firstName lastName email')
+        .populate('reviewedBy', 'firstName lastName')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      PurchaseRequest.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: { requests, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function reviewPurchaseRequest(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid purchase request ID format', 400);
+    const { status, reviewNote } = req.validatedData ?? req.body;
+    const now = new Date();
+
+    const purchaseRequest = await PurchaseRequest.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      {
+        $set: {
+          status,
+          reviewedBy: req.user.id,
+          reviewedAt: now,
+          ...(reviewNote ? { reviewNote } : {}),
+        },
+      },
+      { new: true, runValidators: true }
+    )
+      .populate('pharmacyId', 'name managedBy')
+      .populate('requestedBy', 'firstName lastName');
+
+    if (!purchaseRequest) {
+      const existing = await PurchaseRequest.findById(req.params.id).select('status').lean();
+      if (!existing) throw new AppError('Purchase request not found', 404);
+      throw new AppError(`Purchase request has already been ${existing.status}`, 409);
+    }
+
+    await writeAuditLog(req, {
+      action: `admin.purchase_request_${status}`,
+      resourceType: 'PurchaseRequest',
+      resourceId: purchaseRequest._id,
+      metadata: { status, reviewNote },
+    });
+
+    const recipientId = purchaseRequest.pharmacyId?.managedBy || purchaseRequest.requestedBy?._id;
+    if (recipientId) {
+      try {
+        await createNotification({
+          userId: recipientId,
+          type: status === 'approved' ? 'purchase_request_approved' : 'purchase_request_rejected',
+          title: `Purchase request ${status}`,
+          message:
+            status === 'approved'
+              ? `Your stock replenishment request (${purchaseRequest.items.length} item(s)) was approved.${reviewNote ? ` Note: ${reviewNote}` : ''}`
+              : `Your stock replenishment request was rejected: ${reviewNote}`,
+          relatedModel: 'PurchaseRequest',
+          relatedId: purchaseRequest._id,
+        });
+      } catch (err) {
+        logger.warn({ error: err.message }, 'Purchase request reviewed but pharmacist notification failed');
+      }
+      if (purchaseRequest.pharmacyId?._id) {
+        emitToPharmacy(purchaseRequest.pharmacyId._id, 'pharmacy:event', {
+          kind: `purchase_request_${status}`,
+          purchaseRequestId: String(purchaseRequest._id),
+          status,
+        });
+      }
+    }
+
+    res.status(200).json({ success: true, data: { purchaseRequest } });
   } catch (error) {
     next(error);
   }
