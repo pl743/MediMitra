@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { EmptyState, ErrorState, SkeletonList } from '../PageStates.jsx';
 import { api, getApiErrorMessage, withAuthRefresh } from '../../services/api.js';
 
@@ -109,99 +109,107 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
       </div>
 
       {showForm && (
-        <form className="space-y-4 rounded-2xl border border-teal-200 bg-white p-5 shadow-sm" onSubmit={submitRequest}>
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-[#102a43]">Create Stock Replenishment Request</h2>
-            <button className="text-xs font-semibold text-slate-500" onClick={() => setShowForm(false)} type="button">Close</button>
-          </div>
-          <div className="space-y-3">
-            {rows.map((row, index) => (
-              <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_2fr_auto]" key={index}>
-                <label className="text-xs font-semibold text-slate-700">
-                  Medicine
-                  <select
-                    className="form-control mt-1 py-2 text-xs"
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setRows((prev) => prev.map((r, i) => (i === index ? { ...r, medicineId: val } : r)));
-                    }}
-                    required
-                    value={row.medicineId}
-                  >
-                    <option value="">Select medicine</option>
-                    {medicines.map((m) => (
-                      <option key={m._id} value={m._id}>{m.brandName} · {m.genericName} {m.strength || ''}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Quantity
-                  <input
-                    className="form-control mt-1 py-2 text-xs"
-                    min={1}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setRows((prev) => prev.map((r, i) => (i === index ? { ...r, requestedQuantity: val } : r)));
-                    }}
-                    required
-                    type="number"
-                    value={row.requestedQuantity}
-                  />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Item note (optional)
-                  <input
-                    className="form-control mt-1 py-2 text-xs"
-                    maxLength={250}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setRows((prev) => prev.map((r, i) => (i === index ? { ...r, notes: val } : r)));
-                    }}
-                    value={row.notes}
-                  />
-                </label>
-                <div className="flex items-end">
-                  {rows.length > 1 && (
-                    <button
-                      aria-label="Remove item row"
-                      className="btn-secondary border-rose-200 p-2 text-rose-700"
-                      onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
-                      type="button"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </div>
+        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
+          <form className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onSubmit={submitRequest}>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#102a43]">Create Stock Replenishment Request</h2>
+                <p className="text-xs text-slate-500">Select medicines and required quantities for administrator review.</p>
               </div>
-            ))}
-          </div>
-          <button
-            className="btn-secondary px-3.5 py-2 text-xs"
-            onClick={() => setRows((prev) => [...prev, { medicineId: '', requestedQuantity: '20', notes: '' }])}
-            type="button"
-          >
-            <Plus size={14} /> Add another medicine
-          </button>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-slate-700">
-              Priority
-              <select className="form-control mt-1" onChange={(e) => setPriority(e.target.value)} value={priority}>
-                <option value="normal">Normal</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </label>
-            <label className="text-xs font-semibold text-slate-700">
-              Request Notes
-              <input className="form-control mt-1" maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Justification or supplier notes..." value={notes} />
-            </label>
-          </div>
-          <div className="flex justify-end">
-            <button className="btn-primary" disabled={submitting} type="submit">
-              {submitting ? 'Submitting…' : 'Submit Purchase Request'}
+              <button aria-label="Close modal" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setShowForm(false)} type="button">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="space-y-3">
+              {rows.map((row, index) => (
+                <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_2fr_auto]" key={index}>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Medicine
+                    <select
+                      className="form-control mt-1 py-2 text-xs"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRows((prev) => prev.map((r, i) => (i === index ? { ...r, medicineId: val } : r)));
+                      }}
+                      required
+                      value={row.medicineId}
+                    >
+                      <option value="">Select medicine</option>
+                      {medicines.map((m) => (
+                        <option key={m._id} value={m._id}>{m.brandName} · {m.genericName} {m.strength || ''}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Quantity
+                    <input
+                      className="form-control mt-1 py-2 text-xs"
+                      min={1}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRows((prev) => prev.map((r, i) => (i === index ? { ...r, requestedQuantity: val } : r)));
+                      }}
+                      required
+                      type="number"
+                      value={row.requestedQuantity}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Item note (optional)
+                    <input
+                      className="form-control mt-1 py-2 text-xs"
+                      maxLength={250}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRows((prev) => prev.map((r, i) => (i === index ? { ...r, notes: val } : r)));
+                      }}
+                      value={row.notes}
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    {rows.length > 1 && (
+                      <button
+                        aria-label="Remove item row"
+                        className="btn-secondary border-rose-200 p-2 text-rose-700"
+                        onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
+                        type="button"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              className="btn-secondary px-3.5 py-2 text-xs"
+              onClick={() => setRows((prev) => [...prev, { medicineId: '', requestedQuantity: '20', notes: '' }])}
+              type="button"
+            >
+              <Plus size={14} /> Add another medicine
             </button>
-          </div>
-        </form>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Priority
+                <select className="form-control mt-1" onChange={(e) => setPriority(e.target.value)} value={priority}>
+                  <option value="normal">Normal</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Request Notes
+                <input className="form-control mt-1" maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Justification or supplier notes..." value={notes} />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button className="btn-secondary" onClick={() => setShowForm(false)} type="button">Cancel</button>
+              <button className="btn-primary" disabled={submitting} type="submit">
+                {submitting ? 'Submitting…' : 'Submit Purchase Request'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">

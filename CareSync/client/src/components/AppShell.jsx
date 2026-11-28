@@ -143,11 +143,8 @@ export function AppShell() {
 
   if (
     user?.role === 'pharmacist' &&
-    (
-      location.pathname.startsWith('/pharmacy') ||
-      location.pathname === '/notifications' ||
-      location.pathname === '/profile'
-    )
+    !location.pathname.startsWith('/login') &&
+    !location.pathname.startsWith('/register')
   ) {
     return (
       <PharmacyStaffPortalShell>
