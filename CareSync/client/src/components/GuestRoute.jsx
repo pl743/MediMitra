@@ -8,8 +8,8 @@ export function GuestRoute({ children }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto flex min-h-[50vh] max-w-7xl items-center justify-center px-5" role="status">
-        <LoaderCircle aria-hidden="true" className="animate-spin text-teal-800" size={28} />
+      <div className="cs-route-loader" role="status">
+        <LoaderCircle aria-hidden="true" className="cs-spin cs-route-loader-icon" size={28} />
         <span className="sr-only">Checking your session</span>
       </div>
     );

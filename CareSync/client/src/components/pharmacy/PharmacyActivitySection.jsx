@@ -32,15 +32,15 @@ export function PharmacyActivitySection({ refreshSignal = 0 }) {
   }, [page, reloadKey, refreshSignal]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-center">
         <div>
-          <h1 className="text-2xl font-bold text-[#102a43]">Activity History</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Activity History</h1>
+          <p className="cs-copy-slate">
             Immutable, read-only audit trail of your pharmacy inventory, batch, dispensing, and prescription actions.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+        <span className="cs-pill-chip cs-tone-slate">
           <Lock aria-hidden="true" size={13} /> Read-only audit log
         </span>
       </div>
@@ -54,22 +54,22 @@ export function PharmacyActivitySection({ refreshSignal = 0 }) {
       )}
 
       {!loading && !error && activity.length > 0 && (
-        <ol className="space-y-3">
+        <ol className="cs-lab-history-list">
           {activity.map((item) => (
-            <li className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={item._id}>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <li className="cs-ph-activity-row" key={item._id}>
+              <span className="cs-consent-icon">
                 <Activity aria-hidden="true" size={18} />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold capitalize text-[#102a43]">
+              <div className="cs-min-w-0 cs-flex-1">
+                <p className="cs-ph-text-sm-bold-caps">
                   {item.action.replaceAll('.', ' · ').replaceAll('_', ' ')}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="cs-record-meta cs-mt-1">
                   {new Date(item.createdAt).toLocaleString()} · {item.resourceType}
                   {item.resourceId ? ` · ${String(item.resourceId).slice(-8)}` : ''}
                 </p>
                 {item.metadata && Object.keys(item.metadata).length > 0 && (
-                  <p className="mt-1.5 text-xs text-slate-600">
+                  <p className="cs-ph-meta-detail">
                     {Object.entries(item.metadata)
                       .filter(([, val]) => val !== undefined && val !== null)
                       .map(([k, val]) => `${k}: ${val}`)
@@ -83,12 +83,12 @@ export function PharmacyActivitySection({ refreshSignal = 0 }) {
       )}
 
       {pagination.pages > 1 && (
-        <nav aria-label="Activity pagination" className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <button className="btn-secondary px-4 py-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
+        <nav aria-label="Activity pagination" className="cs-border-pagination">
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
             <ArrowLeft size={15} /> Previous
           </button>
-          <p className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages}</p>
-          <button className="btn-secondary px-4 py-2" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
+          <p className="cs-pagination-copy">Page {pagination.page} of {pagination.pages}</p>
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
             Next <ArrowRight size={15} />
           </button>
         </nav>

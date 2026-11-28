@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -26,10 +26,10 @@ const statusLabels = {
 };
 
 function statusBadge(status) {
-  if (status === 'dispensed') return 'bg-emerald-50 text-emerald-800';
-  if (status === 'rejected' || status === 'cancelled') return 'bg-slate-100 text-slate-700';
-  if (status === 'pending') return 'bg-amber-50 text-amber-800';
-  return 'bg-blue-50 text-blue-800';
+  if (status === 'dispensed') return 'cs-tone-emerald';
+  if (status === 'rejected' || status === 'cancelled') return 'cs-tone-slate-700';
+  if (status === 'pending') return 'cs-tone-amber';
+  return 'cs-tone-blue';
 }
 
 function formatDate(value) {
@@ -123,7 +123,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
     };
   }, []);
 
-  const hydrateOrderModal = useCallback((order) => {
+  function hydrateOrderModal(order) {
     setSelectedOrder(order);
     setDispenseNotes('');
     setDispenseItems(
@@ -143,9 +143,9 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
         include: item.remainingToDispense > 0 && Boolean(item.availability?.isAvailable),
       }))
     );
-  }, []);
+  }
 
-  const openOrderDetail = useCallback(async (orderId) => {
+  async function openOrderDetail(orderId) {
     setDetailLoading(true);
     try {
       const { data } = await withAuthRefresh(() => api.get(`/pharmacy/orders/${orderId}`));
@@ -155,7 +155,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
     } finally {
       setDetailLoading(false);
     }
-  }, [hydrateOrderModal, onToast]);
+  }
 
   const orderIdParam = searchParams.get('orderId');
   useEffect(() => {
@@ -179,7 +179,8 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
     return () => {
       active = false;
     };
-  }, [orderIdParam, hydrateOrderModal, onToast, setSearchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderIdParam]);
 
   async function confirmAccept() {
     if (!acceptTarget) return;
@@ -292,26 +293,26 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
   const activeReservations = reservations.filter((r) => ['pending', 'confirmed'].includes(r.status));
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="cs-stack-xl">
+      <div className="cs-flex-between-end">
         <div>
-          <h1 className="text-2xl font-bold text-[#102a43]">Prescription Orders</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Prescription Orders</h1>
+          <p className="cs-copy-slate">
             Review authorized prescription orders, check real-time FEFO batch availability, and dispense safely. Original doctor prescriptions are strictly read-only.
           </p>
         </div>
-        <span className="text-sm font-medium text-slate-500">
+        <span className="cs-ph-count-meta">
           {pagination.total} order{pagination.total === 1 ? '' : 's'}
         </span>
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
-        <label className="text-xs font-semibold text-slate-600">
+      <div className="cs-filter-card-grid-3">
+        <label className="cs-filter-label">
           Search patient, doctor, or medicine
-          <div className="relative mt-1.5">
-            <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+          <div className="cs-search-icon-wrap cs-form-control-mt">
+            <Search aria-hidden="true" className="cs-search-icon-svg" size={15} />
             <input
-              className="form-control pl-9"
+              className="form-control cs-input-search-sm"
               maxLength={100}
               onChange={(e) => {
                 setPage(1);
@@ -323,10 +324,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
             />
           </div>
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className="cs-filter-label">
           Order status
           <select
-            className="form-control mt-1.5"
+            className="form-control cs-form-control-mt"
             onChange={(e) => {
               setPage(1);
               setStatusFilter(e.target.value);
@@ -339,10 +340,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
             ))}
           </select>
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className="cs-filter-label">
           Priority
           <select
-            className="form-control mt-1.5"
+            className="form-control cs-form-control-mt"
             onChange={(e) => {
               setPage(1);
               setPriorityFilter(e.target.value);
@@ -374,38 +375,38 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {!loading && !error && orders.length > 0 && (
-        <div className="space-y-4">
+        <div className="cs-stack-md">
           {orders.map((order) => (
-            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={order._id}>
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-bold text-[#102a43]">
+            <article className="cs-panel-sm" key={order._id}>
+              <div className="cs-upcoming-body cs-m-0">
+                <div className="cs-min-w-0 cs-stack-xs">
+                  <div className="cs-consent-title-row">
+                    <h2 className="cs-card-title-navy">
                       {order.patientId?.firstName} {order.patientId?.lastName}
                     </h2>
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadge(order.status)}`}>
+                    <span className={`cs-pill ${statusBadge(order.status)}`}>
                       {statusLabels[order.status] || order.status}
                     </span>
                     {order.priority === 'urgent' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+                      <span className="cs-pill cs-pill-flex cs-tone-rose">
                         <AlertTriangle aria-hidden="true" size={12} /> Urgent
                       </span>
                     )}
                     {order.isExpiredPrescription && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-900">
+                      <span className="cs-pill cs-pill-flex cs-tone-rose-100">
                         <ShieldAlert aria-hidden="true" size={12} /> Prescription Expired
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-slate-600">
+                  <p className="cs-copy-slate cs-m-0">
                     Prescriber: Dr. {order.doctorId?.firstName} {order.doctorId?.lastName}
                     {' · '}Ordered {formatDate(order.createdAt)}
                     {' · '}Valid until {new Date(order.validUntil).toLocaleDateString()}
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="cs-ph-order-chips">
                     {(order.items || []).map((item) => (
                       <span
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+                        className="cs-ph-order-chip"
                         key={item._id || item.prescribedMedicineName}
                       >
                         <strong>{item.prescribedMedicineName}</strong> · {item.dosage} · {item.duration} (Dispensed {item.dispensedQuantity}/{item.prescribedQuantity})
@@ -413,13 +414,13 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                     ))}
                   </div>
                   {order.rejectionReason && (
-                    <p className="text-xs text-rose-700">Rejection reason: {order.rejectionReason}</p>
+                    <p className="cs-ph-expired-warn cs-mt-1">Rejection reason: {order.rejectionReason}</p>
                   )}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="cs-page-actions cs-shrink-0">
                   <button
-                    className="btn-secondary px-3.5 py-2 text-xs"
+                    className="btn-secondary cs-btn-sm-pad"
                     disabled={detailLoading}
                     onClick={() => openOrderDetail(order._id)}
                     type="button"
@@ -429,7 +430,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                   {order.status === 'pending' && (
                     <>
                       <button
-                        className="btn-primary px-3.5 py-2 text-xs"
+                        className="btn-primary cs-btn-sm-pad"
                         disabled={busyId === order._id}
                         onClick={() => setAcceptTarget(order)}
                         type="button"
@@ -437,7 +438,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                         <CheckCircle2 aria-hidden="true" size={14} /> Accept
                       </button>
                       <button
-                        className="btn-secondary border-rose-200 px-3.5 py-2 text-xs text-rose-800"
+                        className="btn-secondary cs-btn-danger-outline--soft cs-btn-sm-pad"
                         disabled={busyId === order._id}
                         onClick={() => {
                           setRejectTarget(order);
@@ -457,18 +458,18 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {pagination.pages > 1 && (
-        <nav aria-label="Orders pagination" className="flex items-center justify-between border-t border-slate-200 pt-4">
+        <nav aria-label="Orders pagination" className="cs-border-pagination">
           <button
-            className="btn-secondary px-4 py-2"
+            className="btn-secondary cs-btn-xs-pad"
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
             type="button"
           >
             <ArrowLeft size={15} /> Previous
           </button>
-          <p className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages}</p>
+          <p className="cs-pagination-copy">Page {pagination.page} of {pagination.pages}</p>
           <button
-            className="btn-secondary px-4 py-2"
+            className="btn-secondary cs-btn-xs-pad"
             disabled={page >= pagination.pages}
             onClick={() => setPage((p) => p + 1)}
             type="button"
@@ -479,36 +480,36 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {/* Patient Stock Reservations queue */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-[#102a43]">Patient Stock Reservations</h2>
-        <p className="mt-1 text-xs text-slate-500">
+      <section className="cs-panel-sm">
+        <h2 className="cs-section-heading-navy">Patient Stock Reservations</h2>
+        <p className="cs-subcopy-xs">
           Direct patient inventory hold requests assigned to your pharmacy.
         </p>
         {reservationsLoading ? (
-          <div className="mt-4"><SkeletonList count={2} /></div>
+          <div className="cs-mt-4"><SkeletonList count={2} /></div>
         ) : activeReservations.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">No pending or confirmed patient reservations right now.</p>
+          <p className="cs-lab-wait-note cs-mt-4">No pending or confirmed patient reservations right now.</p>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="cs-stack-sm cs-mt-4">
             {activeReservations.map((res) => (
-              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between" key={res._id}>
+              <div className="cs-ph-res-row" key={res._id}>
                 <div>
-                  <p className="font-semibold text-[#102a43]">
+                  <p className="cs-title-semibold-ink">
                     {res.medicineId?.brandName} · {res.quantity} unit(s)
                   </p>
-                  <p className="text-xs text-slate-600">
-                    Patient: {res.patientId?.firstName} {res.patientId?.lastName} · Status: <span className="capitalize font-semibold">{res.status}</span>
+                  <p className="cs-ph-note-xs cs-m-0">
+                    Patient: {res.patientId?.firstName} {res.patientId?.lastName} · Status: <span className="cs-caps cs-fw-semibold">{res.status}</span>
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="cs-page-actions">
                   {res.status === 'pending' && (
                     <>
-                      <button className="btn-primary px-3 py-1.5 text-xs" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'confirmed')} type="button">Confirm</button>
-                      <button className="btn-secondary border-rose-200 px-3 py-1.5 text-xs text-rose-800" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'rejected')} type="button">Reject</button>
+                      <button className="btn-primary cs-btn-compact-pad" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'confirmed')} type="button">Confirm</button>
+                      <button className="btn-secondary cs-btn-danger-outline--soft cs-btn-compact-pad" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'rejected')} type="button">Reject</button>
                     </>
                   )}
                   {res.status === 'confirmed' && (
-                    <button className="btn-primary px-3 py-1.5 text-xs" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'fulfilled')} type="button">Mark Fulfilled</button>
+                    <button className="btn-primary cs-btn-compact-pad" disabled={busyId === res._id} onClick={() => respondReservation(res._id, 'fulfilled')} type="button">Mark Fulfilled</button>
                   )}
                 </div>
               </div>
@@ -522,14 +523,14 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
         <div
           aria-label="Prescription order inspection and dispensing"
           aria-modal="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6"
+          className="cs-modal-overlay cs-modal-overlay--preview"
           role="dialog"
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="cs-modal-card--4xl">
+            <div className="cs-ph-dispense-head">
               <div>
-                <h2 className="text-lg font-bold text-[#102a43]">Prescription Order Fulfillment</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="cs-section-heading-navy">Prescription Order Fulfillment</h2>
+                <p className="cs-record-meta">
                   Patient: {selectedOrder.patientId?.firstName} {selectedOrder.patientId?.lastName}
                   {selectedOrder.patientId?.age ? ` (${selectedOrder.patientId.age}y)` : ''}
                   {' · '}Prescriber: Dr. {selectedOrder.doctorId?.firstName} {selectedOrder.doctorId?.lastName}
@@ -537,7 +538,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
               </div>
               <button
                 aria-label="Close order modal"
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                className="cs-modal-close"
                 onClick={() => setSelectedOrder(null)}
                 type="button"
               >
@@ -545,24 +546,24 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
               </button>
             </div>
 
-            <form className="flex-1 space-y-5 overflow-y-auto p-6" onSubmit={submitDispense}>
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <form className="cs-ph-dispense-form" onSubmit={submitDispense}>
+              <div className="cs-ph-dispense-summary">
                 <span><strong>Status:</strong> {statusLabels[selectedOrder.status] || selectedOrder.status}</span>
                 <span>·</span>
                 <span><strong>Prescription issued:</strong> {formatDate(selectedOrder.prescriptionId?.issuedAt)}</span>
                 <span>·</span>
-                <span className={selectedOrder.isExpiredPrescription ? 'font-bold text-rose-700' : ''}>
+                <span className={selectedOrder.isExpiredPrescription ? 'cs-ph-expiry-badge-expired' : ''}>
                   <strong>Valid until:</strong> {new Date(selectedOrder.validUntil).toLocaleDateString()}
                 </span>
               </div>
 
               {selectedOrder.isExpiredPrescription && (
-                <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">
+                <p className="cs-error-inline cs-notice-inline--strong">
                   This prescription has passed its validity date and cannot be dispensed.
                 </p>
               )}
 
-              <div className="space-y-4">
+              <div className="cs-stack-md">
                 {(selectedOrder.items || []).map((item, idx) => {
                   const draft = dispenseItems[idx] || {};
                   const validBatches = item.availability?.validBatches || [];
@@ -572,33 +573,33 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                     item.remainingToDispense > 0;
 
                   return (
-                    <div className="rounded-xl border border-slate-200 p-4" key={item._id || idx}>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="cs-ph-dispense-item" key={item._id || idx}>
+                      <div className="cs-flex-between-start">
                         <div>
-                          <p className="font-bold text-[#102a43]">{item.prescribedMedicineName}</p>
-                          <p className="text-xs text-slate-600">
+                          <p className="cs-card-title-navy">{item.prescribedMedicineName}</p>
+                          <p className="cs-ph-note-xs cs-m-0">
                             Dosage: {item.dosage} · Frequency: {item.frequency} · Duration: {item.duration}
                           </p>
-                          {item.instructions && <p className="mt-1 text-xs text-slate-500">Instructions: {item.instructions}</p>}
+                          {item.instructions && <p className="cs-record-meta cs-mt-1">Instructions: {item.instructions}</p>}
                         </div>
-                        <div className="text-right text-xs">
-                          <p className="font-semibold text-slate-700">
+                        <div className="cs-ph-right-meta">
+                          <p className="cs-ph-dd-bold cs-m-0">
                             Dispensed {item.dispensedQuantity} / {item.prescribedQuantity}
                           </p>
-                          <p className={item.availability?.isAvailable ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
+                          <p className={item.availability?.isAvailable ? 'cs-ph-right-avail-ok' : 'cs-ph-right-avail-bad'}>
                             {item.availability?.isAvailable
                               ? `${item.availability.availableQuantity} unreserved in stock`
                               : 'Out of stock / Unavailable'}
                           </p>
                           {item.availability?.expiredStockQty > 0 && (
-                            <p className="text-amber-800">{item.availability.expiredStockQty} expired unit(s) excluded</p>
+                            <p className="cs-ph-expired-warn">{item.availability.expiredStockQty} expired unit(s) excluded</p>
                           )}
                         </div>
                       </div>
 
                       {canDispenseOrder && (
-                        <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
-                          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
+                        <div className="cs-ph-dispense-grid">
+                          <label className="cs-checkbox-label cs-checkbox-label--xs cs-col-span-full-sm cs-ph-col-span-full-lg">
                             <input
                               checked={Boolean(draft.include)}
                               onChange={(e) => {
@@ -614,10 +615,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
 
                           {draft.include && (
                             <>
-                              <label className="text-xs font-semibold text-slate-700">
+                              <label className="cs-filter-label">
                                 Inventory Medicine
                                 <select
-                                  className="form-control mt-1 py-2 text-xs"
+                                  className="form-control cs-mt-1 cs-input-compact-sm"
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     const isSub = item.matchedMedicine?._id && val !== item.matchedMedicine._id;
@@ -639,10 +640,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                                 </select>
                               </label>
 
-                              <label className="text-xs font-semibold text-slate-700">
+                              <label className="cs-filter-label">
                                 Batch Selection (FEFO default)
                                 <select
-                                  className="form-control mt-1 py-2 text-xs"
+                                  className="form-control cs-mt-1 cs-input-compact-sm"
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     setDispenseItems((prev) =>
@@ -660,10 +661,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                                 </select>
                               </label>
 
-                              <label className="text-xs font-semibold text-slate-700">
+                              <label className="cs-filter-label">
                                 Quantity to Dispense (max {item.remainingToDispense})
                                 <input
-                                  className="form-control mt-1 py-2 text-xs"
+                                  className="form-control cs-mt-1 cs-input-compact-sm"
                                   max={item.remainingToDispense}
                                   min={1}
                                   onChange={(e) => {
@@ -678,8 +679,8 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                                 />
                               </label>
 
-                              <div className="sm:col-span-2 lg:col-span-3 space-y-2 rounded-xl bg-slate-50 p-3">
-                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                              <div className="cs-ph-sub-box cs-col-span-full-sm cs-ph-col-span-full-lg">
+                                <label className="cs-checkbox-label cs-checkbox-label--xs">
                                   <input
                                     checked={Boolean(draft.isSubstitution)}
                                     onChange={(e) => {
@@ -693,8 +694,8 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                                   Medicine substitution (requires explicit prescriber authorization)
                                 </label>
                                 {draft.isSubstitution && (
-                                  <div className="grid gap-2 sm:grid-cols-2">
-                                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                                  <div className="cs-doctor-form-grid-2">
+                                    <label className="cs-ph-sub-label">
                                       <input
                                         checked={Boolean(draft.prescriberAuthorized)}
                                         onChange={(e) => {
@@ -710,7 +711,7 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                                       Prescriber explicitly authorized substitution
                                     </label>
                                     <input
-                                      className="form-control py-2 text-xs"
+                                      className="form-control cs-input-compact-sm"
                                       maxLength={300}
                                       onChange={(e) => {
                                         const val = e.target.value;
@@ -738,18 +739,18 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
 
               {['accepted', 'processing', 'partially_dispensed'].includes(selectedOrder.status) &&
                 !selectedOrder.isExpiredPrescription && (
-                  <div className="space-y-3 border-t border-slate-200 pt-4">
-                    <label className="block text-xs font-semibold text-slate-700">
+                  <div className="cs-lab-card-section cs-stack-sm">
+                    <label className="cs-filter-label">
                       Dispensing Notes (optional)
                       <input
-                        className="form-control mt-1"
+                        className="form-control cs-mt-1"
                         maxLength={500}
                         onChange={(e) => setDispenseNotes(e.target.value)}
                         placeholder="Counseling or handover notes..."
                         value={dispenseNotes}
                       />
                     </label>
-                    <div className="flex justify-end gap-2">
+                    <div className="cs-modal-footer--plain">
                       <button
                         className="btn-secondary"
                         onClick={() => setSelectedOrder(null)}
@@ -789,10 +790,10 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
         open={Boolean(rejectTarget)}
         title="Reject Prescription Order"
       >
-        <label className="block text-sm font-semibold text-slate-700">
+        <label className="cs-form-label">
           Rejection reason
           <textarea
-            className="form-control mt-1.5 min-h-20"
+            className="form-control cs-form-control-mt cs-textarea-sm"
             maxLength={500}
             onChange={(e) => setRejectionReason(e.target.value)}
             placeholder="e.g. Prescribed strength unavailable..."

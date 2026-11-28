@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CalendarDays,
   FileCheck2,
@@ -82,35 +82,32 @@ export function MedicalRecordsPage() {
 
   const query = search.trim().toLowerCase();
 
-  const filteredReports = useMemo(() => {
-    if (!query) return records.reports;
-    return records.reports.filter(
-      (r) =>
-        r.originalFilename?.toLowerCase().includes(query) ||
-        r.summary?.toLowerCase().includes(query)
-    );
-  }, [records.reports, query]);
+  const filteredReports = !query
+    ? records.reports
+    : records.reports.filter(
+        (r) =>
+          r.originalFilename?.toLowerCase().includes(query) ||
+          r.summary?.toLowerCase().includes(query)
+      );
 
-  const filteredPrescriptions = useMemo(() => {
-    if (!query) return records.prescriptions;
-    return records.prescriptions.filter(
-      (p) =>
-        p.diagnosis?.toLowerCase().includes(query) ||
-        p.doctorId?.firstName?.toLowerCase().includes(query) ||
-        p.doctorId?.lastName?.toLowerCase().includes(query) ||
-        p.medicines?.some((m) => m.name?.toLowerCase().includes(query))
-    );
-  }, [records.prescriptions, query]);
+  const filteredPrescriptions = !query
+    ? records.prescriptions
+    : records.prescriptions.filter(
+        (p) =>
+          p.diagnosis?.toLowerCase().includes(query) ||
+          p.doctorId?.firstName?.toLowerCase().includes(query) ||
+          p.doctorId?.lastName?.toLowerCase().includes(query) ||
+          p.medicines?.some((m) => m.name?.toLowerCase().includes(query))
+      );
 
-  const filteredConsultations = useMemo(() => {
-    if (!query) return records.consultations;
-    return records.consultations.filter(
-      (c) =>
-        c.bookingDetails?.doctorName?.toLowerCase().includes(query) ||
-        c.providerId?.name?.toLowerCase().includes(query) ||
-        c.reasonForVisit?.toLowerCase().includes(query)
-    );
-  }, [records.consultations, query]);
+  const filteredConsultations = !query
+    ? records.consultations
+    : records.consultations.filter(
+        (c) =>
+          c.bookingDetails?.doctorName?.toLowerCase().includes(query) ||
+          c.providerId?.name?.toLowerCase().includes(query) ||
+          c.reasonForVisit?.toLowerCase().includes(query)
+      );
 
   const showReports = tab === 'all' || tab === 'reports';
   const showPrescriptions = tab === 'all' || tab === 'prescriptions';
@@ -122,22 +119,22 @@ export function MedicalRecordsPage() {
     (showConsultations ? filteredConsultations.length : 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="cs-page-stack">
+      <div className="cs-page-top">
         <div>
-          <p className="text-sm font-semibold text-teal-700">Medical Records</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="cs-page-kicker">Medical Records</p>
+          <p className="cs-page-desc">
             View your published lab reports, prescriptions, and completed consultations. Records are read-only and protected by consent.
           </p>
         </div>
-        <Link className="btn-secondary px-4 py-2.5 text-sm" to="/consents">
+        <Link className="btn-secondary cs-btn-pad" to="/consents">
           <ShieldCheck aria-hidden="true" size={16} /> Manage Shared Access
         </Link>
       </div>
 
       {/* Tabs & Search */}
-      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="cs-records-toolbar">
+        <div className="cs-records-tabs">
           {[
             ['all', `All Records (${records.reports.length + records.prescriptions.length + records.consultations.length})`],
             ['reports', `Published Lab Reports (${records.reports.length})`],
@@ -145,9 +142,7 @@ export function MedicalRecordsPage() {
             ['consultations', `Consultations (${records.consultations.length})`],
           ].map(([id, label]) => (
             <button
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                tab === id ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className={`cs-tab-btn${tab === id ? ' cs-tab-btn--active' : ''}`}
               key={id}
               onClick={() => setTab(id)}
               type="button"
@@ -156,11 +151,11 @@ export function MedicalRecordsPage() {
             </button>
           ))}
         </div>
-        <div className="relative w-full lg:w-72">
-          <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+        <div className="cs-search-icon-wrap cs-records-search">
+          <Search aria-hidden="true" className="cs-search-icon-svg" size={16} />
           <input
             aria-label="Search medical records"
-            className="form-control py-2 pl-10 text-sm"
+            className="form-control cs-search-input-compact"
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search reports, doctors, medicines..."
             type="search"
@@ -170,12 +165,12 @@ export function MedicalRecordsPage() {
       </div>
 
       {actionError && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="cs-error-inline" role="alert">
           {actionError}
         </p>
       )}
       {actionNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+        <p className="cs-notice-inline" role="status">
           {actionNotice}
         </p>
       )}
@@ -191,35 +186,35 @@ export function MedicalRecordsPage() {
       )}
 
       {!loading && !error && totalVisible > 0 && (
-        <div className="space-y-6">
+        <div className="cs-page-stack">
           {/* Published Lab Reports */}
           {showReports && filteredReports.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#102a43]">
-                <FileCheck2 aria-hidden="true" className="text-teal-700" size={18} />
+            <section className="cs-stack-sm">
+              <h2 className="cs-records-section-title">
+                <FileCheck2 aria-hidden="true" className="cs-icon-teal" size={18} />
                 Published Lab Reports
               </h2>
               {filteredReports.map((report) => (
                 <article
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)]"
+                  className="cs-panel-card--soft"
                   key={report._id}
                 >
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-[#102a43]">{report.originalFilename || 'Lab Report PDF'}</h3>
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                  <div className="cs-record-row">
+                    <div className="cs-record-info">
+                      <div className="cs-consent-title-row">
+                        <h3 className="cs-card-title-navy">{report.originalFilename || 'Lab Report PDF'}</h3>
+                        <span className="cs-pill cs-tone-emerald">
                           Published
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="cs-record-meta">
                         Uploaded {new Date(report.uploadedAt).toLocaleString()} · {(report.fileSize / 1024).toFixed(1)} KB
                       </p>
-                      {report.summary && <p className="mt-2 text-sm text-slate-600">{report.summary}</p>}
+                      {report.summary && <p className="cs-record-summary">{report.summary}</p>}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cs-page-actions">
                       <button
-                        className="btn-primary px-3.5 py-2 text-xs"
+                        className="btn-primary cs-btn-sm-pad"
                         disabled={downloadingId === report._id}
                         onClick={() => downloadReport(report)}
                         type="button"
@@ -228,7 +223,7 @@ export function MedicalRecordsPage() {
                         {downloadingId === report._id ? 'Downloading...' : 'Download PDF'}
                       </button>
                       <Link
-                        className="btn-secondary px-3.5 py-2 text-xs"
+                        className="btn-secondary cs-btn-sm-pad"
                         to={`/consents?recordType=LabReport&recordId=${report._id}`}
                       >
                         <Share2 aria-hidden="true" size={14} /> Share with Doctor
@@ -242,39 +237,39 @@ export function MedicalRecordsPage() {
 
           {/* Prescriptions */}
           {showPrescriptions && filteredPrescriptions.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#102a43]">
-                <FileText aria-hidden="true" className="text-blue-700" size={18} />
+            <section className="cs-stack-sm">
+              <h2 className="cs-records-section-title">
+                <FileText aria-hidden="true" className="cs-icon-blue" size={18} />
                 Prescriptions
               </h2>
               {filteredPrescriptions.map((prescription) => (
                 <article
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)]"
+                  className="cs-panel-card--soft"
                   key={prescription._id}
                 >
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div className="cs-record-row cs-record-row--tight">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-[#102a43]">
+                      <div className="cs-consent-title-row">
+                        <h3 className="cs-card-title-navy">
                           {prescription.doctorId
                             ? `Dr. ${prescription.doctorId.firstName || ''} ${prescription.doctorId.lastName || ''}`.trim()
                             : 'Doctor'}
                         </h3>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
+                        <span className="cs-pill cs-tone-blue">
                           Read-only
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="cs-record-meta cs-record-meta--mt">
                         Issued {new Date(prescription.issuedAt).toLocaleString()}
                       </p>
-                      <p className="mt-2 text-sm text-slate-700">
-                        <span className="font-semibold">Diagnosis:</span> {prescription.diagnosis}
+                      <p className="cs-record-diag">
+                        <span className="cs-fw-semibold">Diagnosis:</span> {prescription.diagnosis}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="cs-record-meta cs-record-meta--mt">
                         Medicines: {prescription.medicines?.map((m) => m.name).join(', ')}
                       </p>
                     </div>
-                    <Link className="btn-secondary px-3.5 py-2 text-xs" to="/prescriptions">
+                    <Link className="btn-secondary cs-btn-sm-pad" to="/prescriptions">
                       <FileHeart aria-hidden="true" size={14} /> View Full Prescription
                     </Link>
                   </div>
@@ -285,40 +280,40 @@ export function MedicalRecordsPage() {
 
           {/* Completed Consultations */}
           {showConsultations && filteredConsultations.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#102a43]">
-                <CalendarDays aria-hidden="true" className="text-indigo-700" size={18} />
+            <section className="cs-stack-sm">
+              <h2 className="cs-records-section-title">
+                <CalendarDays aria-hidden="true" className="cs-icon-indigo" size={18} />
                 Completed Consultation Records
               </h2>
               {filteredConsultations.map((consultation) => (
                 <article
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)]"
+                  className="cs-panel-card--soft"
                   key={consultation._id}
                 >
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                  <div className="cs-record-row">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-[#102a43]">
+                      <div className="cs-consent-title-row">
+                        <h3 className="cs-card-title-navy">
                           {consultation.doctorId
                             ? `Dr. ${consultation.doctorId.firstName || ''} ${consultation.doctorId.lastName || ''}`.trim()
                             : consultation.bookingDetails?.doctorName || 'Doctor'}
                         </h3>
-                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                        <span className="cs-pill cs-tone-teal">
                           Completed
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="cs-record-meta cs-record-meta--mt">
                         {consultation.bookingDetails?.slotStartTime
                           ? new Date(consultation.bookingDetails.slotStartTime).toLocaleString()
                           : 'Date unavailable'}
                         {consultation.providerId?.name ? ` · ${consultation.providerId.name}` : ''}
                       </p>
                       {consultation.reasonForVisit && (
-                        <p className="mt-2 text-sm text-slate-600">Reason: {consultation.reasonForVisit}</p>
+                        <p className="cs-record-summary">Reason: {consultation.reasonForVisit}</p>
                       )}
                     </div>
                     <Link
-                      className="btn-secondary px-3.5 py-2 text-xs"
+                      className="btn-secondary cs-btn-sm-pad"
                       to={`/consents?recordType=Appointment&recordId=${consultation._id}`}
                     >
                       <Share2 aria-hidden="true" size={14} /> Share with Doctor

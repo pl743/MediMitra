@@ -6,16 +6,16 @@ export function ToastList({ toasts, onDismiss }) {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[80] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+      className="cs-toast-stack"
     >
       {toasts.map((toast) => {
         const tone = toast.type === 'error'
-          ? 'border-rose-200 bg-rose-50 text-rose-900'
+          ? 'cs-toast-item--error'
           : toast.type === 'warning'
-            ? 'border-amber-200 bg-amber-50 text-amber-950'
+            ? 'cs-toast-item--warning'
             : toast.type === 'info'
-              ? 'border-blue-200 bg-blue-50 text-blue-950'
-              : 'border-teal-200 bg-teal-50 text-teal-950';
+              ? 'cs-toast-item--info'
+              : '';
         const Icon = toast.type === 'error'
           ? XCircle
           : toast.type === 'warning'
@@ -26,18 +26,18 @@ export function ToastList({ toasts, onDismiss }) {
 
         return (
           <div
-            className={`flex items-start gap-3 rounded-2xl border p-4 shadow-lg ${tone}`}
+            className={`cs-toast-item${tone ? ` ${tone}` : ''}`}
             key={toast.id}
             role="status"
           >
-            <Icon aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
-            <div className="min-w-0 flex-1">
-              {toast.title && <p className="text-sm font-bold">{toast.title}</p>}
-              <p className="text-sm">{toast.message}</p>
+            <Icon aria-hidden="true" className="cs-toast-icon" size={18} />
+            <div className="cs-toast-body">
+              {toast.title && <p className="cs-toast-title">{toast.title}</p>}
+              <p className="cs-toast-msg">{toast.message}</p>
             </div>
             <button
               aria-label="Dismiss notification"
-              className="rounded-lg p-1 opacity-70 transition hover:opacity-100"
+              className="cs-toast-close"
               onClick={() => onDismiss(toast.id)}
               type="button"
             >
@@ -67,18 +67,18 @@ export function ConfirmDialog({
     <div
       aria-labelledby="confirm-dialog-title"
       aria-modal="true"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4"
+      className="cs-modal-overlay cs-modal-overlay--dark"
       role="dialog"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-bold text-[#102a43]" id="confirm-dialog-title">
+      <div className="cs-modal-card cs-modal-card--sm">
+        <h2 className="cs-section-heading-navy" id="confirm-dialog-title">
           {title}
         </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
-        {children && <div className="mt-4">{children}</div>}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <p className="cs-page-desc">{message}</p>
+        {children && <div className="cs-mt-1">{children}</div>}
+        <div className="cs-modal-footer--plain">
           <button
-            className="btn-secondary px-4 py-2.5"
+            className="btn-secondary cs-btn-pad"
             disabled={busy}
             onClick={onCancel}
             type="button"
@@ -88,8 +88,8 @@ export function ConfirmDialog({
           <button
             className={
               confirmTone === 'danger'
-                ? 'inline-flex items-center gap-2 rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-800 disabled:opacity-60'
-                : 'btn-primary px-5 py-2.5'
+                ? 'cs-btn-danger-solid'
+                : 'btn-primary cs-btn-pad'
             }
             disabled={busy}
             onClick={onConfirm}

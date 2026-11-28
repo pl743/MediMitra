@@ -1,38 +1,57 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalString,
+  requireEnum,
+  requireString,
+  validateEnum,
+  validateObjectId,
+} from '../utils/validation.js';
 
-const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID format');
+export function createLabBookingSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const createLabBookingSchema = z
-  .object({
-    labId: objectIdSchema,
-    testId: objectIdSchema,
-    collectionType: z.enum(['lab_visit', 'home_collection']),
-    scheduledAt: z.string().datetime({ offset: true }),
-    collectionAddress: z.string().trim().min(5).max(500).optional(),
-    priority: z.enum(['routine', 'urgent']).optional(),
-  })
-  .superRefine((booking, context) => {
-    if (new Date(booking.scheduledAt).getTime() <= Date.now()) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['scheduledAt'],
-        message: 'scheduledAt must be in the future',
-      });
-    }
+  assignIfDefined(data, 'labId', validateObjectId(raw.labId, 'labId', errors));
+  assignIfDefined(data, 'testId', validateObjectId(raw.testId, 'testId', errors));
+  assignIfDefined(data, 'collectionType', requireEnum(raw, 'collectionType', ['lab_visit', 'home_collection'], errors));
+  assignIfDefined(data, 'scheduledAt', requireString(raw, 'scheduledAt', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'collectionAddress', optionalString(raw, 'collectionAddress', errors, { min: 5, max: 500 }));
+  assignIfDefined(data, 'priority', validateEnum(raw.priority, 'priority', ['routine', 'urgent'], errors));
 
-    if (booking.collectionType === 'home_collection' && !booking.collectionAddress) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['collectionAddress'],
-        message: 'collectionAddress is required for home collection',
-      });
-    }
-  });
+  if (data.scheduledAt && new Date(data.scheduledAt).getTime() <= Date.now()) {
+    addError(errors, 'scheduledAt', 'scheduledAt must be in the future');
+  }
+  if (data.collectionType === 'home_collection' && !data.collectionAddress) {
+    addError(errors, 'collectionAddress', 'collectionAddress is required for home collection');
+  }
 
-export const cancelLabBookingSchema = z.object({
-  reason: z.string().trim().max(500).optional(),
-});
+  return finishValidation(errors, data);
+}
 
-export const updateLabBookingStatusSchema = z.object({
-  status: z.enum(['confirmed', 'sample_collected', 'processing', 'completed']),
-});
+export function cancelLabBookingSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { max: 500 }));
+
+  return finishValidation(errors, data);
+}
+
+export function updateLabBookingStatusSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(
+    data,
+    'status',
+    requireEnum(raw, 'status', ['confirmed', 'sample_collected', 'processing', 'completed'], errors)
+  );
+
+  return finishValidation(errors, data);
+}

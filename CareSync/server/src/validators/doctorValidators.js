@@ -1,53 +1,128 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalNumber,
+  optionalString,
+  requireString,
+  validateBoolean,
+  validateStringArray,
+} from '../utils/validation.js';
 
-const slotSchema = z.object({
-  startTime: z.string().datetime({ offset: true }),
-  endTime: z.string().datetime({ offset: true }),
-}).refine((slot) => new Date(slot.endTime) > new Date(slot.startTime), {
-  message: 'endTime must be after startTime',
-  path: ['endTime'],
-});
+function validateSingleSlot(rawSlot, fieldPrefix, errors) {
+  if (!isPlainObject(rawSlot)) {
+    addError(errors, fieldPrefix, 'Slot must be an object');
+    return undefined;
+  }
 
-const profileFields = {
-  specialty: z.string().trim().min(2).max(100),
-  qualifications: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
-  experience: z.number().min(0).max(80).optional(),
-  bio: z.string().trim().max(1000).optional(),
-  consultationFee: z.number().min(0).max(1000000).optional(),
-  languages: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
-};
+  const startTime = requireString(rawSlot, 'startTime', errors, { trim: false, datetime: true });
+  const endTime = requireString(rawSlot, 'endTime', errors, { trim: false, datetime: true });
 
-export const createDoctorProfileSchema = z.object({
-  ...profileFields,
-  firstName: z.string().trim().min(2).max(50).optional(),
-  lastName: z.string().trim().min(2).max(50).optional(),
-  phone: z.string().trim().max(15).optional(),
-});
+  if (startTime && endTime && !(new Date(endTime) > new Date(startTime))) {
+    addError(errors, fieldPrefix ? `${fieldPrefix}.endTime` : 'endTime', 'endTime must be after startTime');
+  }
 
-export const createDoctorSlotsSchema = z.object({
-  slots: z.array(slotSchema).min(1).max(50),
-});
+  return { startTime, endTime };
+}
 
-export const updateDoctorSlotSchema = slotSchema;
+export function createDoctorProfileSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const updateDoctorProfileSchema = z.object({
-  firstName: z.string().trim().min(2).max(50).optional(),
-  lastName: z.string().trim().min(2).max(50).optional(),
-  phone: z.string().trim().max(15).optional(),
-  specialty: z.string().trim().min(2).max(100).optional(),
-  qualifications: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
-  experience: z.number().min(0).max(80).optional(),
-  bio: z.string().trim().max(1000).optional(),
-  consultationFee: z.number().min(0).max(1000000).optional(),
-  languages: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
-  acceptingPatients: z.boolean().optional(),
-}).refine((profile) => Object.keys(profile).length > 0, {
-  message: 'At least one profile field is required',
-});
+  assignIfDefined(data, 'specialty', requireString(raw, 'specialty', errors, { min: 2, max: 100 }));
+  data.qualifications = validateStringArray(raw.qualifications, 'qualifications', errors, {
+    maxItems: 20,
+    maxLen: 100,
+    defaultValue: [],
+  });
+  assignIfDefined(data, 'experience', optionalNumber(raw, 'experience', errors, { min: 0, max: 80 }));
+  assignIfDefined(data, 'bio', optionalString(raw, 'bio', errors, { max: 1000 }));
+  assignIfDefined(data, 'consultationFee', optionalNumber(raw, 'consultationFee', errors, { min: 0, max: 1000000 }));
+  data.languages = validateStringArray(raw.languages, 'languages', errors, {
+    maxItems: 20,
+    maxLen: 50,
+    defaultValue: [],
+  });
+  assignIfDefined(data, 'firstName', optionalString(raw, 'firstName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'lastName', optionalString(raw, 'lastName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 15 }));
 
-export const doctorSlotsQuerySchema = z.object({
-  from: z.string().datetime({ offset: true }).optional(),
-  to: z.string().datetime({ offset: true }).optional(),
-}).refine(({ from, to }) => !from || !to || new Date(to) > new Date(from), {
-  message: 'to must be after from',
-});
+  return finishValidation(errors, data);
+}
+
+export function createDoctorSlotsSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+
+  if (!Array.isArray(raw.slots)) {
+    addError(errors, 'slots', 'slots must be an array');
+    return finishValidation(errors, {});
+  }
+  if (raw.slots.length < 1 || raw.slots.length > 50) {
+    addError(errors, 'slots', 'slots must contain between 1 and 50 items');
+    return finishValidation(errors, {});
+  }
+
+  const slots = [];
+  for (let i = 0; i < raw.slots.length; i += 1) {
+    const slot = validateSingleSlot(raw.slots[i], `slots.${i}`, errors);
+    if (slot) slots.push(slot);
+  }
+
+  return finishValidation(errors, { slots });
+}
+
+export function updateDoctorSlotSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const slot = validateSingleSlot(raw, '', errors);
+  return finishValidation(errors, slot || {});
+}
+
+export function updateDoctorProfileSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'firstName', optionalString(raw, 'firstName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'lastName', optionalString(raw, 'lastName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 15 }));
+  assignIfDefined(data, 'specialty', optionalString(raw, 'specialty', errors, { min: 2, max: 100 }));
+  assignIfDefined(
+    data,
+    'qualifications',
+    validateStringArray(raw.qualifications, 'qualifications', errors, { maxItems: 20, maxLen: 100 })
+  );
+  assignIfDefined(data, 'experience', optionalNumber(raw, 'experience', errors, { min: 0, max: 80 }));
+  assignIfDefined(data, 'bio', optionalString(raw, 'bio', errors, { max: 1000 }));
+  assignIfDefined(data, 'consultationFee', optionalNumber(raw, 'consultationFee', errors, { min: 0, max: 1000000 }));
+  assignIfDefined(
+    data,
+    'languages',
+    validateStringArray(raw.languages, 'languages', errors, { maxItems: 20, maxLen: 50 })
+  );
+  assignIfDefined(data, 'acceptingPatients', validateBoolean(raw.acceptingPatients, 'acceptingPatients', errors));
+
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one profile field is required');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function doctorSlotsQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false, datetime: true }));
+
+  if (data.from && data.to && !(new Date(data.to) > new Date(data.from))) {
+    addError(errors, '', 'to must be after from');
+  }
+
+  return finishValidation(errors, data);
+}

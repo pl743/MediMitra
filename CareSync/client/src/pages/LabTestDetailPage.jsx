@@ -32,13 +32,13 @@ export function LabTestDetailPage() {
   }, [testId, attempt, requestKey]);
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><LoadingState label="Loading diagnostic test" /></div>;
+    return <div className="container-page"><LoadingState label="Loading diagnostic test" /></div>;
   }
   if (result.error) {
     return (
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+      <div className="container-page">
         <ErrorState message={result.error} onRetry={() => setAttempt((value) => value + 1)} />
-        <Link className="quiet-link mt-5 inline-flex" to="/lab-tests"><ArrowLeft aria-hidden="true" size={15} /> Back to tests and labs</Link>
+        <Link className="quiet-link cs-back-link cs-back-link--spaced" to="/lab-tests"><ArrowLeft aria-hidden="true" size={15} /> Back to tests and labs</Link>
       </div>
     );
   }
@@ -48,26 +48,26 @@ export function LabTestDetailPage() {
 
   const { test } = result;
   return (
-    <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
-      <Link className="quiet-link inline-flex items-center gap-2 text-sm" to="/lab-tests">
+    <div className="cs-container-narrow-4">
+      <Link className="quiet-link cs-back-link" to="/lab-tests">
         <ArrowLeft aria-hidden="true" size={15} /> Back to tests and labs
       </Link>
-      <article className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#eff2fb] text-indigo-800">
+      <article className="cs-detail-card cs-detail-card--spaced">
+        <span className="cs-icon-tile-indigo cs-icon-tile-indigo--lg">
           <Microscope aria-hidden="true" size={24} />
         </span>
-        <p className="eyebrow mt-5">Diagnostic test · {test.category}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink">{test.name}</h1>
-        {test.description && <p className="mt-4 leading-7 text-slate-600">{test.description}</p>}
-        <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
-          {test.sampleType && <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sample type</dt><dd className="mt-1 font-medium text-slate-800">{test.sampleType}</dd></div>}
-          {test.preparations && <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Preparation</dt><dd className="mt-1 font-medium text-slate-800">{test.preparations}</dd></div>}
-          {test.reportTurnaround && <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Report turnaround</dt><dd className="mt-1 font-medium text-slate-800">{test.reportTurnaround}</dd></div>}
+        <p className="eyebrow cs-detail-eyebrow-mt">Diagnostic test · {test.category}</p>
+        <h1 className="cs-detail-title--lg">{test.name}</h1>
+        {test.description && <p className="cs-detail-lead--mt4">{test.description}</p>}
+        <dl className="cs-detail-dl">
+          {test.sampleType && <div><dt>Sample type</dt><dd className="cs-detail-dd-medium">{test.sampleType}</dd></div>}
+          {test.preparations && <div><dt>Preparation</dt><dd className="cs-detail-dd-medium">{test.preparations}</dd></div>}
+          {test.reportTurnaround && <div><dt>Report turnaround</dt><dd className="cs-detail-dd-medium">{test.reportTurnaround}</dd></div>}
         </dl>
-        <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+        <p className="cs-alert-warn cs-alert-warn--lg">
           This is the platform-wide test catalog. Lab-specific test offerings, prices, and appointment availability are not configured in the current API. Contact a verified lab or submit a request that the lab can confirm.
         </p>
-        <Link className="btn-primary mt-5" to="/lab-tests">Find a laboratory</Link>
+        <Link className="btn-primary cs-mt-5" to="/lab-tests">Find a laboratory</Link>
       </article>
     </div>
   );

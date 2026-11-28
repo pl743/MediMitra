@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -52,11 +52,11 @@ function formatShortDate(value) {
 }
 
 function orderBadgeStyle(status) {
-  if (status === 'dispensed') return 'bg-teal-50 text-teal-800';
-  if (status === 'accepted') return 'bg-sky-50 text-sky-800';
-  if (status === 'processing' || status === 'partially_dispensed') return 'bg-blue-50 text-blue-800';
-  if (status === 'rejected' || status === 'cancelled') return 'bg-rose-50 text-rose-800';
-  return 'bg-amber-50 text-amber-800';
+  if (status === 'dispensed') return 'cs-tone-teal';
+  if (status === 'accepted') return 'cs-tone-sky';
+  if (status === 'processing' || status === 'partially_dispensed') return 'cs-tone-blue';
+  if (status === 'rejected' || status === 'cancelled') return 'cs-tone-rose';
+  return 'cs-tone-amber';
 }
 
 function formatActionLabel(action = '') {
@@ -89,24 +89,19 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
     };
   }, [reloadKey, refreshSignal]);
 
-  const orderStatusData = useMemo(() => {
-    const overview = dashboard?.orderStatusOverview || {};
-    return [
-      { name: 'Pending', value: overview.pending || 0 },
-      {
-        name: 'Processing',
-        value: (overview.processing || 0) + (overview.partially_dispensed || 0),
-      },
-      { name: 'Ready for dispensing', value: overview.accepted || 0 },
-      { name: 'Dispensed', value: overview.dispensed || 0 },
-      { name: 'Rejected', value: overview.rejected || 0 },
-    ];
-  }, [dashboard]);
+  const overview = dashboard?.orderStatusOverview || {};
+  const orderStatusData = [
+    { name: 'Pending', value: overview.pending || 0 },
+    {
+      name: 'Processing',
+      value: (overview.processing || 0) + (overview.partially_dispensed || 0),
+    },
+    { name: 'Ready for dispensing', value: overview.accepted || 0 },
+    { name: 'Dispensed', value: overview.dispensed || 0 },
+    { name: 'Rejected', value: overview.rejected || 0 },
+  ];
 
-  const totalOrdersCount = useMemo(
-    () => orderStatusData.reduce((sum, item) => sum + item.value, 0),
-    [orderStatusData]
-  );
+  const totalOrdersCount = orderStatusData.reduce((sum, item) => sum + item.value, 0);
 
   if (loading && !dashboard) return <SkeletonCards count={7} />;
   if (error && !dashboard) {
@@ -123,9 +118,9 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
 
   if (!dashboard?.pharmacy) {
     return (
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-        <h1 className="text-lg font-bold text-amber-950">No pharmacy is assigned to this account</h1>
-        <p className="mt-2 text-sm leading-6 text-amber-900">
+      <section className="cs-alert-amber">
+        <h1 className="cs-alert-amber-title">No pharmacy is assigned to this account</h1>
+        <p className="cs-alert-amber-body">
           Ask an administrator to assign your Pharmacy Staff account to a verified pharmacy before managing inventory and prescription orders.
         </p>
       </section>
@@ -142,7 +137,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.totalMedicines ?? 0,
       description: 'Active catalog items in inventory',
       icon: Pill,
-      tone: 'bg-teal-50 text-teal-800',
+      tone: 'cs-tone-teal',
       to: '/pharmacy/inventory',
     },
     {
@@ -150,7 +145,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.totalAvailableStock ?? 0,
       description: 'Unreserved units ready to dispense',
       icon: Boxes,
-      tone: 'bg-blue-50 text-blue-800',
+      tone: 'cs-tone-blue',
       to: '/pharmacy/stock',
     },
     {
@@ -158,7 +153,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.pendingOrders ?? 0,
       description: 'Awaiting pharmacist acceptance',
       icon: Clock3,
-      tone: 'bg-amber-50 text-amber-800',
+      tone: 'cs-tone-amber',
       to: '/pharmacy/orders',
     },
     {
@@ -166,7 +161,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.processingOrders ?? 0,
       description: 'Accepted or partially dispensed',
       icon: PackageCheck,
-      tone: 'bg-indigo-50 text-indigo-800',
+      tone: 'cs-tone-indigo',
       to: '/pharmacy/orders',
     },
     {
@@ -174,7 +169,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.dispensedOrders ?? 0,
       description: 'Completed prescription fulfillments',
       icon: CheckCircle2,
-      tone: 'bg-emerald-50 text-emerald-800',
+      tone: 'cs-tone-emerald',
       to: '/pharmacy/dispensing',
     },
     {
@@ -182,7 +177,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.lowStockMedicines ?? 0,
       description: 'At or below minimum stock level',
       icon: AlertTriangle,
-      tone: 'bg-orange-50 text-orange-800',
+      tone: 'cs-tone-orange-800',
       to: '/pharmacy/low-stock',
     },
     {
@@ -190,24 +185,24 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       value: stats.expiringSoonMedicines ?? 0,
       description: `Within 30 days · ${stats.expiredBatches || 0} expired batch(es)`,
       icon: CalendarClock,
-      tone: 'bg-rose-50 text-rose-800',
+      tone: 'cs-tone-rose',
       to: '/pharmacy/batches',
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-center">
+        <div className="cs-page-actions">
+          <span className="cs-pill-chip cs-tone-teal">
             {dashboard.pharmacy.name}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+          <span className="cs-pill-chip cs-tone-slate">
             {stats.pendingPurchaseRequests || 0} pending purchase request(s)
           </span>
         </div>
         <button
-          className="btn-secondary px-4 py-2 text-xs"
+          className="btn-secondary cs-btn-xs-pad"
           onClick={() => {
             setLoading(true);
             setReloadKey((k) => k + 1);
@@ -219,63 +214,63 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       </div>
 
       {/* Top Statistic Cards — Doctor Dashboard Style */}
-      <section aria-label="Pharmacy statistics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <section aria-label="Pharmacy statistics" className="cs-stat-grid-4 cs-stat-grid-4--lg3">
         {statCards.map(({ label, value, description, icon: Icon, tone, to }) => (
           <Link
-            className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.05)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg"
+            className="cs-stat-card"
             key={label}
             to={to}
           >
-            <div className="flex items-start justify-between">
-              <span className={`grid h-11 w-11 place-items-center rounded-xl ${tone}`}>
+            <div className="cs-stat-card-top">
+              <span className={`cs-stat-tile ${tone}`}>
                 <Icon aria-hidden="true" size={20} />
               </span>
-              <span className="text-slate-300 transition group-hover:text-teal-700">
+              <span className="cs-stat-arrow">
                 <ArrowRight aria-hidden="true" size={18} />
               </span>
             </div>
-            <p className="mt-5 text-sm font-medium text-slate-500">{label}</p>
-            <p className="mt-1 text-3xl font-bold tracking-tight text-[#102a43]">{value}</p>
-            <p className="mt-2 text-xs leading-5 text-slate-400">{description}</p>
+            <p className="cs-stat-label">{label}</p>
+            <p className="cs-stat-value">{value}</p>
+            <p className="cs-stat-desc">{description}</p>
           </Link>
         ))}
       </section>
 
       {/* Two-Column Analytics Section (Recharts) */}
-      <section aria-label="Pharmacy analytics" className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <section aria-label="Pharmacy analytics" className="cs-split-2">
         {/* LEFT: Medicine Inventory Trends */}
-        <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <article className="cs-panel-sm cs-min-w-0">
+          <div className="cs-flex-between-start">
             <div>
-              <h2 className="font-bold text-[#102a43]">Medicine Inventory Trends</h2>
-              <p className="mt-1 text-xs text-slate-500">Available stock units by medicine category</p>
+              <h2 className="cs-card-title-navy">Medicine Inventory Trends</h2>
+              <p className="cs-subcopy-xs">Available stock units by medicine category</p>
             </div>
-            <Link className="quiet-link inline-flex items-center gap-1 text-xs" to="/pharmacy/inventory">
+            <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/inventory">
               Inventory <ArrowRight aria-hidden="true" size={14} />
             </Link>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+          <div className="cs-ph-stock-summary">
             <div>
-              <p className="text-xs text-slate-500">In Stock</p>
-              <p className="text-lg font-bold text-teal-800">{stockSummary.inStock}</p>
+              <p className="cs-ph-stock-label">In Stock</p>
+              <p className="cs-ph-stock-val cs-ph-stock-val--teal">{stockSummary.inStock}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Low Stock</p>
-              <p className="text-lg font-bold text-amber-700">{stockSummary.lowStock}</p>
+              <p className="cs-ph-stock-label">Low Stock</p>
+              <p className="cs-ph-stock-val cs-ph-stock-val--amber">{stockSummary.lowStock}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Out of Stock</p>
-              <p className="text-lg font-bold text-rose-700">{stockSummary.outOfStock}</p>
+              <p className="cs-ph-stock-label">Out of Stock</p>
+              <p className="cs-ph-stock-val cs-ph-stock-val--rose">{stockSummary.outOfStock}</p>
             </div>
           </div>
 
           {categoryData.length === 0 ? (
-            <div className="mt-4 grid h-56 place-items-center rounded-xl bg-slate-50 text-center text-sm text-slate-500">
+            <div className="cs-chart-empty cs-chart-empty--sm">
               No category stock data available yet.
             </div>
           ) : (
-            <div aria-label="Bar chart of available stock by category" className="mt-4 h-56">
+            <div aria-label="Bar chart of available stock by category" className="cs-chart-wrap-56">
               <ResponsiveContainer height="100%" width="100%">
                 <BarChart data={categoryData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                   <CartesianGrid stroke="#eef2f6" vertical={false} />
@@ -297,24 +292,24 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
         </article>
 
         {/* RIGHT: Prescription Order Status */}
-        <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <article className="cs-panel-sm cs-min-w-0">
+          <div className="cs-flex-between-start">
             <div>
-              <h2 className="font-bold text-[#102a43]">Prescription Order Status</h2>
-              <p className="mt-1 text-xs text-slate-500">Current distribution across fulfillment stages</p>
+              <h2 className="cs-card-title-navy">Prescription Order Status</h2>
+              <p className="cs-subcopy-xs">Current distribution across fulfillment stages</p>
             </div>
-            <Link className="quiet-link inline-flex items-center gap-1 text-xs" to="/pharmacy/orders">
+            <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/orders">
               Manage orders <ArrowRight aria-hidden="true" size={14} />
             </Link>
           </div>
 
           {totalOrdersCount === 0 ? (
-            <div className="mt-4 grid h-64 place-items-center rounded-xl bg-slate-50 text-sm text-slate-500">
+            <div className="cs-chart-empty">
               No prescription order status data yet.
             </div>
           ) : (
-            <div className="mt-4 flex min-h-64 flex-col items-center gap-4 sm:flex-row">
-              <div aria-label="Donut chart of prescription order statuses" className="h-56 w-full sm:w-1/2">
+            <div className="cs-ph-donut-layout">
+              <div aria-label="Donut chart of prescription order statuses" className="cs-doctor-donut-chart">
                 <ResponsiveContainer height="100%" width="100%">
                   <PieChart>
                     <Pie
@@ -333,17 +328,17 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <ul className="grid w-full grid-cols-1 gap-y-2.5 sm:w-1/2">
+              <ul className="cs-ph-donut-legend">
                 {orderStatusData.map((item, index) => (
-                  <li className="flex items-center justify-between gap-2 text-xs sm:text-sm" key={item.name}>
-                    <span className="flex items-center gap-2 text-slate-600">
+                  <li className="cs-doctor-donut-row" key={item.name}>
+                    <span className="cs-doctor-donut-label">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        className="cs-doctor-donut-dot"
                         style={{ background: orderStatusColors[index] }}
                       />
                       {item.name}
                     </span>
-                    <strong className="text-[#102a43]">{item.value}</strong>
+                    <strong className="cs-doctor-donut-val">{item.value}</strong>
                   </li>
                 ))}
               </ul>
@@ -353,72 +348,72 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       </section>
 
       {/* Recent Prescription Orders Table */}
-      <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center justify-between gap-3">
+      <article className="cs-panel-sm cs-min-w-0">
+        <div className="cs-widget-head">
           <div>
-            <h2 className="font-bold text-[#102a43]">Recent Prescription Orders</h2>
-            <p className="mt-1 text-xs text-slate-500">Latest authorized prescription orders assigned to your pharmacy</p>
+            <h2 className="cs-card-title-navy">Recent Prescription Orders</h2>
+            <p className="cs-subcopy-xs">Latest authorized prescription orders assigned to your pharmacy</p>
           </div>
-          <Link className="quiet-link inline-flex items-center gap-1 text-sm" to="/pharmacy/orders">
+          <Link className="quiet-link cs-lab-report-link" to="/pharmacy/orders">
             View all <ArrowRight aria-hidden="true" size={15} />
           </Link>
         </div>
 
         {!dashboard.recentOrders?.length ? (
-          <div className="mt-4">
+          <div className="cs-mt-4">
             <EmptyState title="No prescription orders yet" message="Assigned prescription orders will appear here." />
           </div>
         ) : (
           <>
-            <div className="mt-4 hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+            <div className="cs-ph-table-wrap cs-ph-table-wrap--mt">
+              <table className="cs-ph-table cs-ph-table--plain cs-ph-table--orders">
+                <thead>
                   <tr>
-                    <th className="pb-3 font-semibold">Order ID</th>
-                    <th className="pb-3 font-semibold">Patient</th>
-                    <th className="pb-3 font-semibold">Prescription Date</th>
-                    <th className="pb-3 font-semibold">Medicines</th>
-                    <th className="pb-3 font-semibold">Status</th>
-                    <th className="pb-3 text-right font-semibold">Action</th>
+                    <th>Order ID</th>
+                    <th>Patient</th>
+                    <th>Prescription Date</th>
+                    <th>Medicines</th>
+                    <th>Status</th>
+                    <th className="cs-ph-th-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {dashboard.recentOrders.map((order) => (
-                    <tr className="hover:bg-slate-50/70" key={order._id}>
-                      <td className="py-3 pr-4 font-mono text-xs font-semibold text-slate-700">
+                    <tr key={order._id}>
+                      <td className="cs-ph-mono-id">
                         #{String(order._id).slice(-6).toUpperCase()}
                       </td>
-                      <td className="py-3 pr-4">
-                        <p className="font-semibold text-[#102a43]">
+                      <td>
+                        <p className="cs-card-title-navy">
                           {order.patientId?.firstName} {order.patientId?.lastName}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="cs-record-meta">
                           Dr. {order.doctorId?.firstName} {order.doctorId?.lastName}
                         </p>
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">
+                      <td className="cs-ph-td-muted">
                         {formatShortDate(order.prescriptionId?.issuedAt || order.createdAt)}
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">
-                        <span className="line-clamp-1">
+                      <td className="cs-ph-td-muted">
+                        <span className="cs-ph-line-clamp-1">
                           {(order.items || []).map((i) => i.prescribedMedicineName).join(', ')}
                         </span>
                       </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${orderBadgeStyle(order.status)}`}>
+                      <td>
+                        <div className="cs-consent-title-row">
+                          <span className={`cs-pill cs-pill--lg ${orderBadgeStyle(order.status)}`}>
                             {orderStatusLabels[order.status] || order.status}
                           </span>
                           {order.priority === 'urgent' && (
-                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-800">
+                            <span className="cs-pill-urgent-xs">
                               Urgent
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="cs-ph-td-right">
                         <Link
-                          className="font-semibold text-teal-800 hover:text-teal-950"
+                          className="cs-lab-link-teal"
                           to={`/pharmacy/orders?orderId=${order._id}`}
                         >
                           Review
@@ -430,27 +425,27 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
               </table>
             </div>
 
-            <div className="mt-4 space-y-2 md:hidden">
+            <div className="cs-ph-mobile-stack">
               {dashboard.recentOrders.map((order) => (
-                <article className="rounded-xl border border-slate-100 bg-slate-50/70 p-4" key={order._id}>
-                  <div className="flex items-start justify-between gap-2">
+                <article className="cs-ph-mobile-card" key={order._id}>
+                  <div className="cs-doctor-mobile-top">
                     <div>
-                      <p className="text-xs font-mono font-semibold text-slate-500">
+                      <p className="cs-ph-mono-id cs-m-0">
                         #{String(order._id).slice(-6).toUpperCase()}
                       </p>
-                      <p className="font-semibold text-[#102a43]">
+                      <p className="cs-card-title-navy">
                         {order.patientId?.firstName} {order.patientId?.lastName}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="cs-record-meta cs-mt-1">
                         {formatShortDate(order.prescriptionId?.issuedAt || order.createdAt)} · {(order.items || []).length} item(s)
                       </p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${orderBadgeStyle(order.status)}`}>
+                    <span className={`cs-pill cs-pill--xs ${orderBadgeStyle(order.status)}`}>
                       {orderStatusLabels[order.status] || order.status}
                     </span>
                   </div>
                   <Link
-                    className="mt-3 inline-block text-xs font-semibold text-teal-800"
+                    className="cs-ph-link-inline"
                     to={`/pharmacy/orders?orderId=${order._id}`}
                   >
                     Review & dispense
@@ -463,32 +458,32 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       </article>
 
       {/* Low Stock Alerts & Expiry Alerts */}
-      <section className="grid min-w-0 gap-4 xl:grid-cols-2">
-        <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center justify-between gap-3">
+      <section className="cs-split-2">
+        <article className="cs-panel-sm cs-min-w-0">
+          <div className="cs-widget-head">
             <div>
-              <h2 className="font-bold text-[#102a43]">Low Stock Alerts</h2>
-              <p className="mt-1 text-xs text-slate-500">Medicines at or below minimum stock threshold</p>
+              <h2 className="cs-card-title-navy">Low Stock Alerts</h2>
+              <p className="cs-subcopy-xs">Medicines at or below minimum stock threshold</p>
             </div>
-            <Link className="quiet-link text-xs" to="/pharmacy/low-stock">Manage alerts</Link>
+            <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/low-stock">Manage alerts</Link>
           </div>
           {!dashboard.lowStockAlerts?.length ? (
-            <div className="mt-4">
+            <div className="cs-mt-4">
               <EmptyState title="Stock levels healthy" message="No medicines are currently below threshold." />
             </div>
           ) : (
-            <ul className="mt-4 divide-y divide-slate-100">
+            <ul className="cs-divide-list">
               {dashboard.lowStockAlerts.map((item) => (
-                <li className="flex items-center justify-between gap-3 py-3" key={item._id}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#102a43]">{item.medicineId?.brandName}</p>
-                    <p className="text-xs text-slate-500">
+                <li className="cs-divide-item cs-divide-row-item" key={item._id}>
+                  <div className="cs-min-w-0">
+                    <p className="cs-doctor-recent-name">{item.medicineId?.brandName}</p>
+                    <p className="cs-record-meta">
                       Available: <strong>{item.availableQuantity}</strong> · Min: {item.lowStockThreshold ?? 10}
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      item.availableQuantity <= 0 ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'
+                    className={`cs-pill cs-pill--lg cs-shrink-0 ${
+                      item.availableQuantity <= 0 ? 'cs-tone-rose' : 'cs-tone-amber'
                     }`}
                   >
                     {item.availableQuantity <= 0 ? 'Out of stock' : 'Low stock'}
@@ -499,36 +494,36 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
           )}
         </article>
 
-        <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center justify-between gap-3">
+        <article className="cs-panel-sm cs-min-w-0">
+          <div className="cs-widget-head">
             <div>
-              <h2 className="font-bold text-[#102a43]">Expiry Alerts</h2>
-              <p className="mt-1 text-xs text-slate-500">Batches expired or approaching expiry within 30 days</p>
+              <h2 className="cs-card-title-navy">Expiry Alerts</h2>
+              <p className="cs-subcopy-xs">Batches expired or approaching expiry within 30 days</p>
             </div>
-            <Link className="quiet-link text-xs" to="/pharmacy/batches">Inspect batches</Link>
+            <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/batches">Inspect batches</Link>
           </div>
           {!dashboard.expiryAlerts?.length ? (
-            <div className="mt-4">
+            <div className="cs-mt-4">
               <EmptyState title="No expiry alerts" message="No batches are expired or expiring within 30 days." />
             </div>
           ) : (
-            <ul className="mt-4 divide-y divide-slate-100">
+            <ul className="cs-divide-list">
               {dashboard.expiryAlerts.map((batch) => {
                 const isExpired = batch.status === 'expired' || new Date(batch.expiryDate).getTime() <= nowMs;
                 const daysLeft = Math.ceil((new Date(batch.expiryDate).getTime() - nowMs) / (24 * 60 * 60 * 1000));
                 return (
-                  <li className="flex items-center justify-between gap-3 py-3" key={batch._id}>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#102a43]">
+                  <li className="cs-divide-item cs-divide-row-item" key={batch._id}>
+                    <div className="cs-min-w-0">
+                      <p className="cs-doctor-recent-name">
                         {batch.medicineId?.brandName} · Batch {batch.batchNumber}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="cs-record-meta">
                         {batch.quantity} units · Exp: {formatShortDate(batch.expiryDate)}
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        isExpired ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'
+                      className={`cs-pill cs-pill--lg cs-shrink-0 ${
+                        isExpired ? 'cs-tone-rose' : 'cs-tone-amber'
                       }`}
                     >
                       {isExpired ? 'Expired' : `Expiring in ${Math.max(1, daysLeft)}d`}
@@ -542,33 +537,33 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       </section>
 
       {/* Recent Pharmacy Activities */}
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center justify-between gap-3">
+      <article className="cs-panel-sm">
+        <div className="cs-widget-head">
           <div>
-            <h2 className="font-bold text-[#102a43]">Recent Pharmacy Activities</h2>
-            <p className="mt-1 text-xs text-slate-500">Recent stock updates, medicine dispensing, and purchase requests</p>
+            <h2 className="cs-card-title-navy">Recent Pharmacy Activities</h2>
+            <p className="cs-subcopy-xs">Recent stock updates, medicine dispensing, and purchase requests</p>
           </div>
-          <Link className="quiet-link inline-flex items-center gap-1 text-xs" to="/pharmacy/activity">
+          <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/activity">
             Full activity log <ArrowRight aria-hidden="true" size={14} />
           </Link>
         </div>
 
         {!dashboard.recentActivities?.length && !dashboard.recentDispensing?.length ? (
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="cs-lab-wait-note cs-mt-4">
             Actions you perform across inventory, batches, dispensing, and purchase requests will appear here.
           </p>
         ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="cs-ph-activity-grid">
             {(dashboard.recentActivities || []).slice(0, 6).map((act) => (
-              <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5" key={act._id}>
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-800">
+              <div className="cs-ph-activity-tile" key={act._id}>
+                <span className="cs-lab-activity-icon">
                   <Activity aria-hidden="true" size={15} />
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold capitalize text-[#102a43]">
+                <div className="cs-min-w-0">
+                  <p className="cs-doctor-recent-name cs-caps">
                     {formatActionLabel(act.action)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="cs-record-meta cs-mt-1">
                     {formatDate(act.createdAt)} · {act.resourceType}
                   </p>
                 </div>
@@ -579,7 +574,7 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
       </article>
 
       {/* Quick Actions Row — Matching Doctor Dashboard */}
-      <section aria-label="Quick actions" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Quick actions" className="cs-stat-grid-4">
         {[
           {
             label: 'Prescription Orders',
@@ -607,18 +602,18 @@ export function PharmacyOverviewSection({ refreshSignal = 0 }) {
           },
         ].map(({ label, description, icon: Icon, to }) => (
           <Link
-            className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-200 hover:bg-teal-50/30 hover:shadow-md"
+            className="cs-quick-action-card"
             key={to}
             to={to}
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <span className="cs-quick-action-icon">
               <Icon aria-hidden="true" size={18} />
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-[#102a43]">{label}</span>
-              <span className="mt-1 block text-xs leading-5 text-slate-500">{description}</span>
+            <span className="cs-quick-action-body">
+              <span className="cs-quick-action-title">{label}</span>
+              <span className="cs-quick-action-desc">{description}</span>
             </span>
-            <ArrowRight aria-hidden="true" className="shrink-0 text-slate-300 transition group-hover:text-teal-800" size={16} />
+            <ArrowRight aria-hidden="true" className="cs-quick-action-arrow" size={16} />
           </Link>
         ))}
       </section>

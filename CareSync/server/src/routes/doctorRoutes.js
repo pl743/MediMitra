@@ -24,6 +24,8 @@ const router = Router();
 
 // Public routes — no auth needed
 router.get('/', doctorController.getDoctors);
+router.get('/filters', doctorController.getDoctorFilterOptions);
+router.get('/clinics', doctorController.getClinics);
 router.get('/profile', authenticate, authorize('doctor'), doctorController.getMyProfile);
 router.get('/slots/my', authenticate, authorize('doctor'), validateQuery(doctorSlotsQuerySchema), doctorController.getMySlots);
 router.get('/:id', doctorController.getDoctorById);

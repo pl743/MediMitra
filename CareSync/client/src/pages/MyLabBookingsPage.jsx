@@ -38,13 +38,13 @@ function formatScheduledAt(value) {
 }
 
 function statusStyle(status) {
-  if (status === 'report_ready' || status === 'completed') return 'bg-emerald-50 text-emerald-800';
-  if (status === 'cancelled' || status === 'rejected') return 'bg-slate-100 text-slate-600';
-  if (status === 'awaiting_verification') return 'bg-violet-50 text-violet-800';
+  if (status === 'report_ready' || status === 'completed') return 'cs-tone-emerald';
+  if (status === 'cancelled' || status === 'rejected') return 'cs-tone-slate';
+  if (status === 'awaiting_verification') return 'cs-tone-violet';
   if (status === 'confirmed' || status === 'sample_collected' || status === 'processing') {
-    return 'bg-blue-50 text-blue-800';
+    return 'cs-tone-blue';
   }
-  return 'bg-amber-50 text-amber-800';
+  return 'cs-tone-amber';
 }
 
 export function MyLabBookingsPage() {
@@ -134,28 +134,24 @@ export function MyLabBookingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="cs-page-stack">
+      <div className="cs-page-top">
         <div>
-          <p className="text-sm font-semibold text-teal-700">Lab Tests &amp; Bookings</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="cs-page-kicker">Lab Tests &amp; Bookings</p>
+          <p className="cs-page-desc">
             Track diagnostic test requests, laboratory status, and download your published PDF reports.
           </p>
         </div>
-        <Link className="btn-primary px-4 py-2.5 text-sm" to="/lab-tests">
+        <Link className="btn-primary cs-btn-pad" to="/lab-tests">
           <Plus aria-hidden="true" size={16} /> Browse &amp; Book Lab Tests
         </Link>
       </div>
 
       {/* Status Filter */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="cs-tab-bar">
         {statusTabs.map(([value, label]) => (
           <button
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              statusFilter === value
-                ? 'bg-teal-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            className={`cs-tab-btn${statusFilter === value ? ' cs-tab-btn--active' : ''}`}
             key={value || 'all'}
             onClick={() => {
               setStatusFilter(value);
@@ -169,12 +165,12 @@ export function MyLabBookingsPage() {
       </div>
 
       {actionError && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="cs-error-inline" role="alert">
           {actionError}
         </p>
       )}
       {actionNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+        <p className="cs-notice-inline" role="status">
           {actionNotice}
         </p>
       )}
@@ -190,37 +186,37 @@ export function MyLabBookingsPage() {
 
       {!loading && !error && bookings.length > 0 && (
         <>
-          <div className="space-y-3">
+          <div className="cs-stack-sm">
             {bookings.map((booking) => {
               const reportReady = booking.status === 'report_ready' && booking.reportId;
               return (
                 <article
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)] transition hover:border-teal-200"
+                  className="cs-panel-card--soft cs-panel-card--hover"
                   key={booking._id}
                 >
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-teal-800">
+                  <div className="cs-list-item-row">
+                    <div className="cs-list-item-left">
+                      <div className="cs-list-item-title-row">
+                        <span className="cs-booking-tile">
                           <Microscope aria-hidden="true" size={18} />
                         </span>
                         <div>
-                          <h2 className="text-base font-bold text-[#102a43]">
+                          <h2 className="cs-card-title-navy">
                             {booking.testId?.name || booking.bookingDetails?.testName || 'Diagnostic Test'}
                           </h2>
-                          <p className="text-xs text-slate-400">Booking ID: {booking._id}</p>
+                          <p className="cs-booking-id">Booking ID: {booking._id}</p>
                         </div>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusStyle(
+                          className={`cs-pill cs-caps ${statusStyle(
                             booking.status
                           )}`}
                         >
                           {booking.status.replaceAll('_', ' ')}
                         </span>
-                        {booking.priority === 'urgent' && <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">Urgent</span>}
+                        {booking.priority === 'urgent' && <span className="cs-pill cs-tone-rose">Urgent</span>}
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            reportReady ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                          className={`cs-pill ${
+                            reportReady ? 'cs-tone-emerald' : 'cs-tone-slate'
                           }`}
                         >
                           {reportReady
@@ -233,25 +229,25 @@ export function MyLabBookingsPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin aria-hidden="true" className="text-teal-700" size={15} />
+                      <div className="cs-list-item-meta">
+                        <span className="cs-list-meta-item">
+                          <MapPin aria-hidden="true" className="cs-icon-teal" size={15} />
                           {booking.labId?.name || booking.bookingDetails?.labName || 'Laboratory'}
                         </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock3 aria-hidden="true" className="text-teal-700" size={15} />
+                        <span className="cs-list-meta-item">
+                          <Clock3 aria-hidden="true" className="cs-icon-teal" size={15} />
                           {formatScheduledAt(booking.scheduledAt)}
                         </span>
-                        <span className="capitalize text-slate-500">
+                        <span className="cs-caps-muted">
                           {booking.collectionType?.replace('_', ' ')}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cs-page-actions">
                       {reportReady && (
                         <button
-                          className="btn-primary px-3.5 py-2 text-xs"
+                          className="btn-primary cs-btn-sm-pad"
                           disabled={downloadingId === booking._id}
                           onClick={() => downloadReport(booking)}
                           type="button"
@@ -262,7 +258,7 @@ export function MyLabBookingsPage() {
                       )}
                       {booking.status === 'requested' && (
                         <button
-                          className="btn-secondary border-rose-200 px-3.5 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                          className="btn-secondary cs-btn-danger-outline cs-btn-sm-pad"
                           disabled={cancellingId === booking._id}
                           onClick={() => cancelBooking(booking)}
                           type="button"
@@ -278,20 +274,20 @@ export function MyLabBookingsPage() {
           </div>
 
           {totalPages > 1 && (
-            <nav aria-label="Lab bookings pagination" className="flex items-center justify-between pt-2">
+            <nav aria-label="Lab bookings pagination" className="cs-portal-pagination">
               <button
-                className="btn-secondary px-4 py-2 text-xs"
+                className="btn-secondary cs-btn-xs-pad"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 type="button"
               >
                 <ArrowLeft aria-hidden="true" size={14} /> Previous
               </button>
-              <span className="text-xs font-semibold text-slate-600">
+              <span className="cs-portal-pagination-label">
                 Page {page} of {totalPages}
               </span>
               <button
-                className="btn-secondary px-4 py-2 text-xs"
+                className="btn-secondary cs-btn-xs-pad"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
                 type="button"

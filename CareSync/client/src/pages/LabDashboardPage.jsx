@@ -214,22 +214,22 @@ export function LabDashboardPage() {
     const reportId = booking.reportId?._id || booking.reportId;
 
     return (
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={booking._id}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <article className="cs-panel-sm" key={booking._id}>
+        <div className="cs-lab-booking-head">
           <div>
-            <h3 className="font-bold text-ink">{booking.testId?.name || booking.bookingDetails?.testName || 'Diagnostic test'}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <h3 className="cs-card-title-ink">{booking.testId?.name || booking.bookingDetails?.testName || 'Diagnostic test'}</h3>
+            <p className="cs-copy-slate">
               {[booking.patientId?.firstName, booking.patientId?.lastName].filter(Boolean).join(' ') || 'Patient'} · {booking.labId?.name || booking.bookingDetails?.labName}
             </p>
-            <p className="mt-1 text-sm text-slate-600">{formatDate(booking.scheduledAt)}</p>
-            <p className="mt-1 text-xs capitalize text-slate-500">{booking.collectionType?.replaceAll('_', ' ')}</p>
+            <p className="cs-copy-slate">{formatDate(booking.scheduledAt)}</p>
+            <p className="cs-lab-test-meta">{booking.collectionType?.replaceAll('_', ' ')}</p>
           </div>
-          <span className="self-start rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900">{statusLabels[status] || status}</span>
+          <span className="cs-pill cs-pill--lg cs-tone-teal-dark cs-self-start">{statusLabels[status] || status}</span>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
+        <div className="cs-lab-card-actions">
           {reportId && (
-            <button className="quiet-link inline-flex items-center gap-1.5 text-sm" onClick={async () => {
+            <button className="quiet-link cs-lab-report-link" onClick={async () => {
               setActionError('');
               try {
                 await downloadAuthorizedPdf(`/reports/${reportId}/download`, `lab-report-${reportId}.pdf`);
@@ -248,129 +248,129 @@ export function LabDashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="cs-lab-dashboard-container">
+      <div className="cs-flex-between-start">
         <div>
           <p className="eyebrow">Laboratory workspace</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Lab staff dashboard</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+          <h1 className="cs-lab-dashboard-h1">Lab staff dashboard</h1>
+          <p className="cs-lab-dashboard-lead">
             Manage bookings and reports only for laboratories assigned to your staff account.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="cs-page-actions">
           <Link className="btn-primary" to="/lab-dashboard"><Microscope aria-hidden="true" size={16} /> Open lab workflow</Link>
           <Link className="btn-secondary" to="/notifications"><Bell aria-hidden="true" size={16} /> Notifications</Link>
         </div>
       </div>
 
-      {actionError && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
-      {notice && <p className="mt-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">{notice}</p>}
+      {actionError && <p className="cs-error-inline cs-mt-5" role="alert">{actionError}</p>}
+      {notice && <p className="cs-notice-inline cs-mt-5" role="status">{notice}</p>}
 
       {loading && (
-        <div className="mt-8"><LoadingState label="Loading laboratory bookings" /></div>
+        <div className="cs-mt-8"><LoadingState label="Loading laboratory bookings" /></div>
       )}
       {!loading && error && (
-        <div className="mt-8"><ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /></div>
+        <div className="cs-mt-8"><ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} /></div>
       )}
       {!loading && !error && !dashboard.labs.length && (
-        <section className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6">
-          <h2 className="font-bold text-amber-950">No laboratory is assigned to this account</h2>
-          <p className="mt-2 text-sm leading-6 text-amber-900">Ask an administrator to assign your account as the manager of a laboratory before managing bookings or reports.</p>
+        <section className="cs-alert-amber cs-mt-8">
+          <h2 className="cs-alert-amber-title">No laboratory is assigned to this account</h2>
+          <p className="cs-alert-amber-body">Ask an administrator to assign your account as the manager of a laboratory before managing bookings or reports.</p>
         </section>
       )}
       {!loading && !error && dashboard.labs.length > 0 && (
         <>
-          <section aria-label="Lab booking statistics" className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Lab booking statistics" className="cs-stat-grid-4 cs-mt-8">
             {[
               ['All bookings', statistics.total, ClipboardList],
               ['Pending tests', statistics.pending, Clock3],
               ['Completed tests', statistics.completed, CheckCircle2],
               ["Today's bookings", statistics.today, Microscope],
             ].map(([label, value, Icon]) => (
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={label}>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-slate-600">{label}</p>
-                  <Icon aria-hidden="true" className="text-teal-800" size={18} />
+              <article className="cs-panel-sm" key={label}>
+                <div className="cs-lab-stat-head">
+                  <p className="cs-lab-stat-label">{label}</p>
+                  <Icon aria-hidden="true" className="cs-lab-icon-teal" size={18} />
                 </div>
-                <p className="mt-3 text-3xl font-bold text-ink">{value}</p>
+                <p className="cs-lab-stat-value">{value}</p>
               </article>
             ))}
           </section>
 
-          <section aria-label="Lab test catalog" className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <section aria-label="Lab test catalog" className="cs-panel-sm cs-mt-8">
+            <div className="cs-lab-catalog-head">
               <div>
                 <p className="eyebrow">Assigned laboratory</p>
-                <h2 className="mt-2 text-xl font-bold text-ink">Test catalog</h2>
-                <p className="mt-1 text-sm text-slate-600">Manage diagnostic tests offered by your assigned lab.</p>
+                <h2 className="cs-heading-xl-ink">Test catalog</h2>
+                <p className="cs-copy-slate">Manage diagnostic tests offered by your assigned lab.</p>
               </div>
               {dashboard.labs.length > 1 && (
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Laboratory
-                  <select className="form-control mt-1.5 min-w-56" onChange={(event) => setSelectedLabId(event.target.value)} value={selectedLabId}>
+                  <select className="form-control cs-form-control-mt cs-lab-catalog-select" onChange={(event) => setSelectedLabId(event.target.value)} value={selectedLabId}>
                     {dashboard.labs.map((lab) => <option key={lab._id} value={lab._id}>{lab.name}</option>)}
                   </select>
                 </label>
               )}
             </div>
-            <form className="mt-5 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={saveTest}>
-              <label className="text-sm font-semibold text-slate-700">Test name
-                <input className="form-control mt-1.5" maxLength={120} minLength={2} onChange={(event) => setTestDraft((current) => ({ ...current, name: event.target.value }))} required value={testDraft.name} />
+            <form className="cs-lab-catalog-form" onSubmit={saveTest}>
+              <label className="cs-form-label">Test name
+                <input className="form-control cs-form-control-mt" maxLength={120} minLength={2} onChange={(event) => setTestDraft((current) => ({ ...current, name: event.target.value }))} required value={testDraft.name} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Category
-                <select className="form-control mt-1.5" onChange={(event) => setTestDraft((current) => ({ ...current, category: event.target.value }))} value={testDraft.category}>
+              <label className="cs-form-label">Category
+                <select className="form-control cs-form-control-mt" onChange={(event) => setTestDraft((current) => ({ ...current, category: event.target.value }))} value={testDraft.category}>
                   {['blood', 'urine', 'imaging', 'pathology', 'cardiology', 'neurology', 'other'].map((category) => <option key={category} value={category}>{category}</option>)}
                 </select>
               </label>
-              <label className="text-sm font-semibold text-slate-700">Sample type
-                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, sampleType: event.target.value }))} value={testDraft.sampleType} />
+              <label className="cs-form-label">Sample type
+                <input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, sampleType: event.target.value }))} value={testDraft.sampleType} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Description
-                <input className="form-control mt-1.5" maxLength={1000} onChange={(event) => setTestDraft((current) => ({ ...current, description: event.target.value }))} value={testDraft.description} />
+              <label className="cs-form-label">Description
+                <input className="form-control cs-form-control-mt" maxLength={1000} onChange={(event) => setTestDraft((current) => ({ ...current, description: event.target.value }))} value={testDraft.description} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Preparation instructions
-                <input className="form-control mt-1.5" maxLength={500} onChange={(event) => setTestDraft((current) => ({ ...current, preparations: event.target.value }))} value={testDraft.preparations} />
+              <label className="cs-form-label">Preparation instructions
+                <input className="form-control cs-form-control-mt" maxLength={500} onChange={(event) => setTestDraft((current) => ({ ...current, preparations: event.target.value }))} value={testDraft.preparations} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Report turnaround
-                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, reportTurnaround: event.target.value }))} value={testDraft.reportTurnaround} />
+              <label className="cs-form-label">Report turnaround
+                <input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, reportTurnaround: event.target.value }))} value={testDraft.reportTurnaround} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Result format
-                <select className="form-control mt-1.5" onChange={(event) => setTestDraft((current) => ({ ...current, resultType: event.target.value }))} value={testDraft.resultType}>
+              <label className="cs-form-label">Result format
+                <select className="form-control cs-form-control-mt" onChange={(event) => setTestDraft((current) => ({ ...current, resultType: event.target.value }))} value={testDraft.resultType}>
                   <option value="text">Text</option>
                   <option value="numeric">Numeric</option>
                 </select>
               </label>
-              <label className="text-sm font-semibold text-slate-700">Result unit
-                <input className="form-control mt-1.5" maxLength={50} onChange={(event) => setTestDraft((current) => ({ ...current, resultUnit: event.target.value }))} value={testDraft.resultUnit} />
+              <label className="cs-form-label">Result unit
+                <input className="form-control cs-form-control-mt" maxLength={50} onChange={(event) => setTestDraft((current) => ({ ...current, resultUnit: event.target.value }))} value={testDraft.resultUnit} />
               </label>
-              <label className="text-sm font-semibold text-slate-700">Reference range
-                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, referenceRange: event.target.value }))} value={testDraft.referenceRange} />
+              <label className="cs-form-label">Reference range
+                <input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, referenceRange: event.target.value }))} value={testDraft.referenceRange} />
               </label>
-              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-3">
+              <div className="cs-lab-catalog-actions cs-col-span-full-sm cs-col-span-full-xl">
                 <button className="btn-primary" disabled={testSaving || testsLoading} type="submit">
                   <Plus aria-hidden="true" size={16} /> {testSaving ? 'Saving…' : editingTest ? 'Save test changes' : 'Add lab test'}
                 </button>
                 {editingTest && <button className="btn-secondary" onClick={() => { setEditingTest(null); setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '', resultType: 'text', resultUnit: '', referenceRange: '' }); }} type="button">Cancel edit</button>}
               </div>
             </form>
-            <div className="mt-5">
-              <h3 className="font-semibold text-ink">Your lab tests</h3>
-              {testsLoading ? <p className="mt-3 text-sm text-slate-500">Loading lab tests…</p> : testsError ? (
-                <div className="mt-3"><ErrorState message={testsError} onRetry={() => setReloadKey((key) => key + 1)} /></div>
+            <div className="cs-mt-5">
+              <h3 className="cs-title-semibold-ink">Your lab tests</h3>
+              {testsLoading ? <p className="cs-lab-wait-note cs-mt-3">Loading lab tests…</p> : testsError ? (
+                <div className="cs-mt-3"><ErrorState message={testsError} onRetry={() => setReloadKey((key) => key + 1)} /></div>
               ) : labTests.length === 0 ? (
-                <div className="mt-3"><EmptyState title="No lab tests yet" message="Add the tests offered by this laboratory using the form above." /></div>
+                <div className="cs-mt-3"><EmptyState title="No lab tests yet" message="Add the tests offered by this laboratory using the form above." /></div>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
+                <ul className="cs-lab-catalog-list">
                   {labTests.map((test) => (
-                    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={test._id}>
+                    <li className="cs-lab-catalog-row" key={test._id}>
                       <div>
-                        <div className="flex items-center gap-2"><p className="font-semibold text-slate-800">{test.name}</p><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${test.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{test.isActive ? 'Active' : 'Inactive'}</span></div>
-                        <p className="mt-1 text-xs capitalize text-slate-500">{test.category} · {test.sampleType || 'Sample unspecified'} · {test.resultType || 'text'} result{test.resultUnit ? ` · ${test.resultUnit}` : ''}{test.referenceRange ? ` · Ref: ${test.referenceRange}` : ''} · {test.reportTurnaround || 'Turnaround unspecified'}</p>
-                        {test.description && <p className="mt-1 text-sm text-slate-600">{test.description}</p>}
+                        <div className="cs-consent-title-row"><p className="cs-lab-test-name">{test.name}</p><span className={`cs-pill cs-pill--xs ${test.isActive ? 'cs-tone-emerald-700' : 'cs-tone-slate'}`}>{test.isActive ? 'Active' : 'Inactive'}</span></div>
+                        <p className="cs-lab-test-meta">{test.category} · {test.sampleType || 'Sample unspecified'} · {test.resultType || 'text'} result{test.resultUnit ? ` · ${test.resultUnit}` : ''}{test.referenceRange ? ` · Ref: ${test.referenceRange}` : ''} · {test.reportTurnaround || 'Turnaround unspecified'}</p>
+                        {test.description && <p className="cs-copy-slate">{test.description}</p>}
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button className="btn-secondary px-3 py-2 text-xs" disabled={testSaving} onClick={() => editTest(test)} type="button"><Pencil size={14} /> Edit</button>
-                        <button className="btn-secondary px-3 py-2 text-xs" disabled={testSaving} onClick={() => setTestActive(test, !test.isActive)} type="button">{test.isActive ? 'Deactivate' : 'Activate'}</button>
+                      <div className="cs-page-actions">
+                        <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={testSaving} onClick={() => editTest(test)} type="button"><Pencil size={14} /> Edit</button>
+                        <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={testSaving} onClick={() => setTestActive(test, !test.isActive)} type="button">{test.isActive ? 'Deactivate' : 'Activate'}</button>
                       </div>
                     </li>
                   ))}
@@ -379,38 +379,38 @@ export function LabDashboardPage() {
             </div>
           </section>
 
-          <section className="mt-8" id="bookings">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+          <section className="cs-mt-8" id="bookings">
+            <div className="cs-flex-between-end">
               <div>
                 <p className="eyebrow">Scheduled today</p>
-                <h2 className="mt-2 text-xl font-bold text-ink">Today’s bookings</h2>
+                <h2 className="cs-heading-xl-ink">Today’s bookings</h2>
               </div>
-              <p className="text-sm text-slate-600">Showing {bookings.length} of {statistics.today} bookings</p>
+              <p className="cs-pagination-copy">Showing {bookings.length} of {statistics.today} bookings</p>
             </div>
 
             {bookings.length === 0 && (
-              <div className="mt-4"><EmptyState title="No bookings scheduled today" message="New bookings for your assigned lab will appear here." /></div>
+              <div className="cs-mt-4"><EmptyState title="No bookings scheduled today" message="New bookings for your assigned lab will appear here." /></div>
             )}
             {bookings.length > 0 && (
-              <div className="mt-4 space-y-4">{bookings.map(renderBooking)}</div>
+              <div className="cs-stack-md cs-mt-4">{bookings.map(renderBooking)}</div>
             )}
           </section>
 
-          <section aria-label="All managed lab bookings" className="mt-10">
+          <section aria-label="All managed lab bookings" className="cs-mt-10">
             <p className="eyebrow">Manage bookings</p>
-            <h2 className="mt-2 text-xl font-bold text-ink">Booking management</h2>
+            <h2 className="cs-heading-xl-ink">Booking management</h2>
             {managedBookings.length === 0 && (
-              <div className="mt-4"><EmptyState title="No lab bookings" message="Bookings assigned to your laboratory will appear here." /></div>
+              <div className="cs-mt-4"><EmptyState title="No lab bookings" message="Bookings assigned to your laboratory will appear here." /></div>
             )}
             {managedBookings.length > 0 && (
-              <div className="mt-4 space-y-4">{managedBookings.map(renderBooking)}</div>
+              <div className="cs-stack-md cs-mt-4">{managedBookings.map(renderBooking)}</div>
             )}
             {bookingPagination?.pages > 1 && (
-              <nav aria-label="Lab booking pages" className="mt-5 flex items-center justify-between border-t border-slate-200 pt-4">
+              <nav aria-label="Lab booking pages" className="cs-border-pagination cs-border-pagination--mt5">
                 <button className="btn-secondary" disabled={bookingPage <= 1} onClick={() => setBookingPage((page) => page - 1)} type="button">
                   <ArrowLeft aria-hidden="true" size={16} /> Previous
                 </button>
-                <p className="text-sm text-slate-600">Page {bookingPagination.page} of {bookingPagination.pages} · {bookingPagination.total} bookings</p>
+                <p className="cs-pagination-copy">Page {bookingPagination.page} of {bookingPagination.pages} · {bookingPagination.total} bookings</p>
                 <button className="btn-secondary" disabled={bookingPage >= bookingPagination.pages} onClick={() => setBookingPage((page) => page + 1)} type="button">
                   Next <ArrowRight aria-hidden="true" size={16} />
                 </button>
@@ -419,53 +419,53 @@ export function LabDashboardPage() {
           </section>
 
           {profileDraft && (
-            <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section className="cs-panel-sm cs-mt-10">
               <div>
                 <p className="eyebrow">Laboratory details</p>
-                <h2 className="mt-2 text-xl font-bold text-ink">{dashboard.labs[0].name} profile</h2>
+                <h2 className="cs-heading-xl-ink">{dashboard.labs[0].name} profile</h2>
               </div>
-              <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={saveLabProfile}>
-                <label className="text-sm font-semibold text-slate-700">
+              <form className="cs-doctor-form-grid-2 cs-mt-5" onSubmit={saveLabProfile}>
+                <label className="cs-form-label">
                   Laboratory name
-                  <input className="form-control mt-1.5" maxLength={100} minLength={2} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} required value={profileDraft.name} />
+                  <input className="form-control cs-form-control-mt" maxLength={100} minLength={2} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} required value={profileDraft.name} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Phone
-                  <input className="form-control mt-1.5" maxLength={20} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} value={profileDraft.phone} />
+                  <input className="form-control cs-form-control-mt" maxLength={20} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} value={profileDraft.phone} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Email
-                  <input className="form-control mt-1.5" onChange={(event) => setProfileDraft((current) => ({ ...current, email: event.target.value }))} type="email" value={profileDraft.email} />
+                  <input className="form-control cs-form-control-mt" onChange={(event) => setProfileDraft((current) => ({ ...current, email: event.target.value }))} type="email" value={profileDraft.email} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Website
-                  <input className="form-control mt-1.5" onChange={(event) => setProfileDraft((current) => ({ ...current, website: event.target.value }))} type="url" value={profileDraft.website} />
+                  <input className="form-control cs-form-control-mt" onChange={(event) => setProfileDraft((current) => ({ ...current, website: event.target.value }))} type="url" value={profileDraft.website} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   City
-                  <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, city: event.target.value } }))} required value={profileDraft.address.city} />
+                  <input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, city: event.target.value } }))} required value={profileDraft.address.city} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   State
-                  <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, state: event.target.value } }))} required value={profileDraft.address.state} />
+                  <input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, state: event.target.value } }))} required value={profileDraft.address.state} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Street
-                  <input className="form-control mt-1.5" maxLength={150} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, street: event.target.value } }))} value={profileDraft.address.street} />
+                  <input className="form-control cs-form-control-mt" maxLength={150} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, street: event.target.value } }))} value={profileDraft.address.street} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700">
+                <label className="cs-form-label">
                   Postal code
-                  <input className="form-control mt-1.5" maxLength={20} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, pincode: event.target.value } }))} value={profileDraft.address.pincode} />
+                  <input className="form-control cs-form-control-mt" maxLength={20} onChange={(event) => setProfileDraft((current) => ({ ...current, address: { ...current.address, pincode: event.target.value } }))} value={profileDraft.address.pincode} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+                <label className="cs-form-label cs-col-span-full-sm">
                   Description
-                  <textarea className="form-control mt-1.5" maxLength={500} onChange={(event) => setProfileDraft((current) => ({ ...current, description: event.target.value }))} rows={3} value={profileDraft.description} />
+                  <textarea className="form-control cs-form-control-mt" maxLength={500} onChange={(event) => setProfileDraft((current) => ({ ...current, description: event.target.value }))} rows={3} value={profileDraft.description} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+                <label className="cs-form-label cs-col-span-full-sm">
                   Operating hours
-                  <input className="form-control mt-1.5" maxLength={200} onChange={(event) => setProfileDraft((current) => ({ ...current, operatingHours: event.target.value }))} value={profileDraft.operatingHours} />
+                  <input className="form-control cs-form-control-mt" maxLength={200} onChange={(event) => setProfileDraft((current) => ({ ...current, operatingHours: event.target.value }))} value={profileDraft.operatingHours} />
                 </label>
-                <div className="sm:col-span-2">
+                <div className="cs-col-span-full-sm">
                   <button className="btn-primary" disabled={busyId === 'profile'} type="submit">{busyId === 'profile' ? 'Saving…' : 'Save laboratory profile'}</button>
                 </div>
               </form>

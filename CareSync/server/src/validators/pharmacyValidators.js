@@ -1,170 +1,343 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalNumber,
+  optionalString,
+  requireEnum,
+  requireNumber,
+  requireString,
+  validateAddressObject,
+  validateBoolean,
+  validateEnum,
+  validateNumber,
+  validateObjectId,
+} from '../utils/validation.js';
 
-const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID format');
+export function pharmacyInventoryQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const pharmacyInventoryQuerySchema = z.object({
-  q: z.string().trim().max(100).optional(),
-  category: z.string().trim().max(80).optional(),
-  stockStatus: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock']).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+  assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
+  assignIfDefined(data, 'category', optionalString(raw, 'category', errors, { max: 80 }));
+  assignIfDefined(
+    data,
+    'stockStatus',
+    validateEnum(raw.stockStatus, 'stockStatus', ['all', 'in_stock', 'low_stock', 'out_of_stock'], errors)
+  );
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
 
-export const addBatchSchema = z.object({
-  medicineId: objectIdSchema,
-  batchNumber: z.string().trim().min(1, 'Batch number is required').max(80),
-  manufacturingDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Valid manufacturing date is required'),
-  expiryDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Valid expiry date is required'),
-  quantity: z.coerce.number().int().min(1, 'Quantity must be at least 1').max(1000000),
-  price: z.coerce.number().min(0).optional(),
-  lowStockThreshold: z.coerce.number().int().min(0).optional(),
-  supplier: z.string().trim().max(120).optional(),
-  notes: z.string().trim().max(300).optional(),
-}).superRefine((data, ctx) => {
-  const mfg = new Date(data.manufacturingDate);
-  const exp = new Date(data.expiryDate);
-  if (exp <= mfg) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['expiryDate'],
-      message: 'Expiry date must be after manufacturing date',
-    });
+  return finishValidation(errors, data);
+}
+
+export function addBatchSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'medicineId', validateObjectId(raw.medicineId, 'medicineId', errors));
+  assignIfDefined(data, 'batchNumber', requireString(raw, 'batchNumber', errors, {
+    min: 1,
+    max: 80,
+    requiredMessage: 'Batch number is required',
+    minMessage: 'Batch number is required',
+  }));
+  assignIfDefined(data, 'manufacturingDate', requireString(raw, 'manufacturingDate', errors, {
+    trim: false,
+    validDate: true,
+    requiredMessage: 'Valid manufacturing date is required',
+    patternMessage: 'Valid manufacturing date is required',
+  }));
+  assignIfDefined(data, 'expiryDate', requireString(raw, 'expiryDate', errors, {
+    trim: false,
+    validDate: true,
+    requiredMessage: 'Valid expiry date is required',
+    patternMessage: 'Valid expiry date is required',
+  }));
+  assignIfDefined(data, 'quantity', requireNumber(raw, 'quantity', errors, {
+    coerce: true,
+    integer: true,
+    min: 1,
+    max: 1000000,
+    minMessage: 'Quantity must be at least 1',
+  }));
+  assignIfDefined(data, 'price', optionalNumber(raw, 'price', errors, { coerce: true, min: 0 }));
+  assignIfDefined(data, 'lowStockThreshold', optionalNumber(raw, 'lowStockThreshold', errors, { coerce: true, integer: true, min: 0 }));
+  assignIfDefined(data, 'supplier', optionalString(raw, 'supplier', errors, { max: 120 }));
+  assignIfDefined(data, 'notes', optionalString(raw, 'notes', errors, { max: 300 }));
+
+  if (data.manufacturingDate && data.expiryDate && new Date(data.expiryDate) <= new Date(data.manufacturingDate)) {
+    addError(errors, 'expiryDate', 'Expiry date must be after manufacturing date');
   }
-});
 
-export const batchListQuerySchema = z.object({
-  medicineId: objectIdSchema.optional(),
-  status: z.enum(['active', 'depleted', 'expired', 'unavailable']).optional(),
-  filter: z.enum(['all', 'active', 'expiring_soon', 'expired', 'unavailable']).optional(),
-  days: z.coerce.number().int().min(1).max(365).optional(),
-  q: z.string().trim().max(100).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+  return finishValidation(errors, data);
+}
 
-export const markBatchUnavailableSchema = z.object({
-  reason: z.string().trim().max(300).optional(),
-});
+export function batchListQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const adjustStockSchema = z.object({
-  action: z.enum(['increase', 'decrease']),
-  quantity: z.coerce.number().int().min(1).max(100000),
-  batchId: objectIdSchema.optional(),
-  batchNumber: z.string().trim().min(1).max(80).optional(),
-  manufacturingDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid manufacturing date').optional(),
-  expiryDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid expiry date').optional(),
-  notes: z.string().trim().max(200).optional(),
-}).superRefine((data, ctx) => {
-  if (data.manufacturingDate && data.expiryDate) {
-    if (new Date(data.expiryDate) <= new Date(data.manufacturingDate)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['expiryDate'],
-        message: 'Expiry date must be after manufacturing date',
-      });
+  assignIfDefined(data, 'medicineId', validateObjectId(raw.medicineId, 'medicineId', errors, { optional: true }));
+  assignIfDefined(data, 'status', validateEnum(raw.status, 'status', ['active', 'depleted', 'expired', 'unavailable'], errors));
+  assignIfDefined(data, 'filter', validateEnum(raw.filter, 'filter', ['all', 'active', 'expiring_soon', 'expired', 'unavailable'], errors));
+  assignIfDefined(data, 'days', optionalNumber(raw, 'days', errors, { coerce: true, integer: true, min: 1, max: 365 }));
+  assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  return finishValidation(errors, data);
+}
+
+export function markBatchUnavailableSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { max: 300 }));
+
+  return finishValidation(errors, data);
+}
+
+export function adjustStockSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'action', requireEnum(raw, 'action', ['increase', 'decrease'], errors));
+  assignIfDefined(data, 'quantity', requireNumber(raw, 'quantity', errors, { coerce: true, integer: true, min: 1, max: 100000 }));
+  assignIfDefined(data, 'batchId', validateObjectId(raw.batchId, 'batchId', errors, { optional: true }));
+  assignIfDefined(data, 'batchNumber', optionalString(raw, 'batchNumber', errors, { min: 1, max: 80 }));
+  assignIfDefined(
+    data,
+    'manufacturingDate',
+    optionalString(raw, 'manufacturingDate', errors, { trim: false, validDate: true, patternMessage: 'Invalid manufacturing date' })
+  );
+  assignIfDefined(
+    data,
+    'expiryDate',
+    optionalString(raw, 'expiryDate', errors, { trim: false, validDate: true, patternMessage: 'Invalid expiry date' })
+  );
+  assignIfDefined(data, 'notes', optionalString(raw, 'notes', errors, { max: 200 }));
+
+  if (data.manufacturingDate && data.expiryDate && new Date(data.expiryDate) <= new Date(data.manufacturingDate)) {
+    addError(errors, 'expiryDate', 'Expiry date must be after manufacturing date');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function orderListQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(
+    data,
+    'status',
+    validateEnum(raw.status, 'status', ['pending', 'accepted', 'processing', 'partially_dispensed', 'dispensed', 'rejected', 'cancelled'], errors)
+  );
+  assignIfDefined(data, 'priority', validateEnum(raw.priority, 'priority', ['normal', 'urgent'], errors));
+  assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
+  assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false }));
+  assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false }));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  return finishValidation(errors, data);
+}
+
+export function orderDecisionSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['accepted', 'rejected'], errors));
+  assignIfDefined(data, 'rejectionReason', optionalString(raw, 'rejectionReason', errors, { max: 500 }));
+
+  if (data.status === 'rejected' && (!data.rejectionReason || data.rejectionReason.trim().length < 3)) {
+    addError(errors, 'rejectionReason', 'A rejection reason (at least 3 characters) is required');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function dispenseOrderSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  if (!Array.isArray(raw.items)) {
+    addError(errors, 'items', 'items must be an array');
+  } else if (raw.items.length < 1 || raw.items.length > 30) {
+    addError(errors, 'items', 'items must contain between 1 and 30 entries');
+  } else {
+    const items = [];
+    for (let i = 0; i < raw.items.length; i += 1) {
+      const rawItem = raw.items[i];
+      if (!isPlainObject(rawItem)) {
+        addError(errors, `items.${i}`, 'Expected an object');
+        continue;
+      }
+      const item = {};
+      assignIfDefined(item, 'orderItemId', validateObjectId(rawItem.orderItemId, `items.${i}.orderItemId`, errors, { optional: true }));
+      assignIfDefined(item, 'prescribedMedicineName', optionalString(rawItem, 'prescribedMedicineName', errors, { min: 1, max: 120 }));
+      assignIfDefined(item, 'medicineId', validateObjectId(rawItem.medicineId, `items.${i}.medicineId`, errors));
+      assignIfDefined(item, 'quantity', requireNumber(rawItem, 'quantity', errors, { coerce: true, integer: true, min: 1, max: 10000 }));
+      assignIfDefined(item, 'batchId', validateObjectId(rawItem.batchId, `items.${i}.batchId`, errors, { optional: true }));
+      assignIfDefined(item, 'isSubstitution', validateBoolean(rawItem.isSubstitution, `items.${i}.isSubstitution`, errors));
+      assignIfDefined(item, 'prescriberAuthorized', validateBoolean(rawItem.prescriberAuthorized, `items.${i}.prescriberAuthorized`, errors));
+      assignIfDefined(item, 'prescriberAuthorizationNote', optionalString(rawItem, 'prescriberAuthorizationNote', errors, { max: 300 }));
+      assignIfDefined(item, 'authorizedByDoctorId', validateObjectId(rawItem.authorizedByDoctorId, `items.${i}.authorizedByDoctorId`, errors, { optional: true }));
+      items.push(item);
+    }
+    data.items = items;
+  }
+
+  assignIfDefined(data, 'notes', optionalString(raw, 'notes', errors, { max: 500 }));
+
+  return finishValidation(errors, data);
+}
+
+export function dispensingHistoryQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
+  assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false }));
+  assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false }));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  return finishValidation(errors, data);
+}
+
+export function createPurchaseRequestSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  if (!Array.isArray(raw.items)) {
+    addError(errors, 'items', 'items must be an array');
+  } else if (raw.items.length < 1 || raw.items.length > 50) {
+    addError(errors, 'items', 'items must contain between 1 and 50 entries');
+  } else {
+    const items = [];
+    for (let i = 0; i < raw.items.length; i += 1) {
+      const rawItem = raw.items[i];
+      if (!isPlainObject(rawItem)) {
+        addError(errors, `items.${i}`, 'Expected an object');
+        continue;
+      }
+      const item = {};
+      assignIfDefined(item, 'medicineId', validateObjectId(rawItem.medicineId, `items.${i}.medicineId`, errors));
+      assignIfDefined(
+        item,
+        'requestedQuantity',
+        requireNumber(rawItem, 'requestedQuantity', errors, { coerce: true, integer: true, min: 1, max: 100000 })
+      );
+      assignIfDefined(item, 'notes', optionalString(rawItem, 'notes', errors, { max: 250 }));
+      items.push(item);
+    }
+    data.items = items;
+  }
+
+  assignIfDefined(data, 'priority', validateEnum(raw.priority, 'priority', ['normal', 'urgent'], errors));
+  assignIfDefined(data, 'notes', optionalString(raw, 'notes', errors, { max: 500 }));
+
+  return finishValidation(errors, data);
+}
+
+export function purchaseRequestQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', validateEnum(raw.status, 'status', ['pending', 'approved', 'rejected'], errors));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  return finishValidation(errors, data);
+}
+
+export function reviewPurchaseRequestSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['approved', 'rejected'], errors));
+  assignIfDefined(data, 'reviewNote', optionalString(raw, 'reviewNote', errors, { max: 500 }));
+
+  if (data.status === 'rejected' && (!data.reviewNote || data.reviewNote.trim().length < 3)) {
+    addError(errors, 'reviewNote', 'A review note is required when rejecting a purchase request');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function createPrescriptionOrderSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'pharmacyId', validateObjectId(raw.pharmacyId, 'pharmacyId', errors));
+  assignIfDefined(data, 'priority', validateEnum(raw.priority, 'priority', ['normal', 'urgent'], errors));
+  assignIfDefined(data, 'patientNotes', optionalString(raw, 'patientNotes', errors, { max: 300 }));
+
+  if (raw.quantities !== undefined) {
+    if (!isPlainObject(raw.quantities)) {
+      addError(errors, 'quantities', 'quantities must be an object');
+    } else {
+      const cleanedQuantities = {};
+      for (const [key, value] of Object.entries(raw.quantities)) {
+        const qty = validateNumber(value, `quantities.${key}`, errors, {
+          coerce: true,
+          integer: true,
+          min: 1,
+          max: 1000,
+        });
+        if (qty !== undefined) cleanedQuantities[key] = qty;
+      }
+      data.quantities = cleanedQuantities;
     }
   }
-});
 
-export const orderListQuerySchema = z.object({
-  status: z.enum(['pending', 'accepted', 'processing', 'partially_dispensed', 'dispensed', 'rejected', 'cancelled']).optional(),
-  priority: z.enum(['normal', 'urgent']).optional(),
-  q: z.string().trim().max(100).optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+  return finishValidation(errors, data);
+}
 
-export const orderDecisionSchema = z.object({
-  status: z.enum(['accepted', 'rejected']),
-  rejectionReason: z.string().trim().max(500).optional(),
-}).superRefine((data, ctx) => {
-  if (data.status === 'rejected' && (!data.rejectionReason || data.rejectionReason.trim().length < 3)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['rejectionReason'],
-      message: 'A rejection reason (at least 3 characters) is required',
-    });
+export function pharmacyProfileUpdateSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 20 }));
+  assignIfDefined(data, 'email', optionalString(raw, 'email', errors, { email: true, allowEmpty: true }));
+  assignIfDefined(data, 'website', optionalString(raw, 'website', errors, { url: true, allowEmpty: true }));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 500 }));
+  assignIfDefined(data, 'operatingHours', optionalString(raw, 'operatingHours', errors, { max: 200 }));
+
+  if (raw.address !== undefined) {
+    assignIfDefined(data, 'address', validateAddressObject(raw.address, 'address', errors, { partial: true }));
   }
-});
 
-export const dispenseOrderSchema = z.object({
-  items: z.array(z.object({
-    orderItemId: objectIdSchema.optional(),
-    prescribedMedicineName: z.string().trim().min(1).max(120).optional(),
-    medicineId: objectIdSchema,
-    quantity: z.coerce.number().int().min(1).max(10000),
-    batchId: objectIdSchema.optional(),
-    isSubstitution: z.boolean().optional(),
-    prescriberAuthorized: z.boolean().optional(),
-    prescriberAuthorizationNote: z.string().trim().max(300).optional(),
-    authorizedByDoctorId: objectIdSchema.optional(),
-  })).min(1).max(30),
-  notes: z.string().trim().max(500).optional(),
-});
-
-export const dispensingHistoryQuerySchema = z.object({
-  q: z.string().trim().max(100).optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
-
-export const createPurchaseRequestSchema = z.object({
-  items: z.array(z.object({
-    medicineId: objectIdSchema,
-    requestedQuantity: z.coerce.number().int().min(1).max(100000),
-    notes: z.string().trim().max(250).optional(),
-  })).min(1).max(50),
-  priority: z.enum(['normal', 'urgent']).optional(),
-  notes: z.string().trim().max(500).optional(),
-});
-
-export const purchaseRequestQuerySchema = z.object({
-  status: z.enum(['pending', 'approved', 'rejected']).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
-
-export const reviewPurchaseRequestSchema = z.object({
-  status: z.enum(['approved', 'rejected']),
-  reviewNote: z.string().trim().max(500).optional(),
-}).superRefine((data, ctx) => {
-  if (data.status === 'rejected' && (!data.reviewNote || data.reviewNote.trim().length < 3)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['reviewNote'],
-      message: 'A review note is required when rejecting a purchase request',
-    });
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one pharmacy profile field must be provided');
   }
-});
 
-export const createPrescriptionOrderSchema = z.object({
-  pharmacyId: objectIdSchema,
-  priority: z.enum(['normal', 'urgent']).optional(),
-  patientNotes: z.string().trim().max(300).optional(),
-  quantities: z.record(z.string(), z.coerce.number().int().min(1).max(1000)).optional(),
-});
+  return finishValidation(errors, data);
+}
 
-export const pharmacyProfileUpdateSchema = z.object({
-  phone: z.string().trim().max(20).optional(),
-  email: z.union([z.string().trim().email(), z.literal('')]).optional(),
-  website: z.union([z.string().trim().url(), z.literal('')]).optional(),
-  description: z.string().trim().max(500).optional(),
-  operatingHours: z.string().trim().max(200).optional(),
-  address: z.object({
-    street: z.string().trim().max(150).optional(),
-    city: z.string().trim().min(1).max(100),
-    state: z.string().trim().min(1).max(100),
-    pincode: z.string().trim().max(20).optional(),
-  }).partial().optional(),
-}).refine((val) => Object.values(val).some((f) => f !== undefined), {
-  message: 'At least one pharmacy profile field must be provided',
-});
+export function activityQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const activityQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  return finishValidation(errors, data);
+}

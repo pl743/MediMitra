@@ -182,17 +182,17 @@ export function DoctorProfilePage() {
   }
 
   if (profileLoading) {
-    return <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8"><LoadingState label="Loading doctor profile" /></div>;
+    return <div className="container-page"><LoadingState label="Loading doctor profile" /></div>;
   }
 
   if (profileError || !doctor) {
     return (
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+      <div className="container-page">
         <ErrorState
           message={profileError || 'This doctor profile is not available.'}
           onRetry={() => setProfileAttempt((attempt) => attempt + 1)}
         />
-        <Link className="quiet-link mt-5 inline-flex items-center gap-2 text-sm" to="/doctors">
+        <Link className="quiet-link cs-back-link cs-back-link--spaced" to="/doctors">
           <ArrowLeft aria-hidden="true" size={15} /> Back to doctors
         </Link>
       </div>
@@ -203,49 +203,49 @@ export function DoctorProfilePage() {
   const isPatient = user?.role === 'patient';
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
-      <Link className="quiet-link inline-flex items-center gap-2 text-sm" to="/doctors">
+    <div className="container-page">
+      <Link className="quiet-link cs-back-link" to="/doctors">
         <ArrowLeft aria-hidden="true" size={15} /> Back to doctors
       </Link>
 
-      <section className="mt-5 grid gap-6 lg:grid-cols-[1fr_0.85fr]">
-        <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-start gap-4">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#e8f4f1] text-teal-800">
+      <section className="cs-profile-grid">
+        <article className="cs-detail-card">
+          <div className="cs-card-head">
+            <span className="cs-icon-tile-lg">
               <Stethoscope aria-hidden="true" size={26} />
             </span>
-            <div className="min-w-0">
+            <div className="cs-card-title-wrap">
               <p className="eyebrow">Doctor profile</p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">{fullName}</h1>
-              <p className="mt-2 font-semibold text-teal-800">{doctor.specialty}</p>
+              <h1 className="cs-detail-title">{fullName}</h1>
+              <p className="cs-detail-specialty">{doctor.specialty}</p>
             </div>
           </div>
           {doctor.qualifications?.length > 0 && (
-            <div className="mt-6">
-              <h2 className="text-sm font-bold text-ink">Qualifications</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-600">{doctor.qualifications.join(' · ')}</p>
+            <div className="cs-detail-subblock">
+              <h2 className="cs-detail-subhead">Qualifications</h2>
+              <p className="cs-detail-copy">{doctor.qualifications.join(' · ')}</p>
             </div>
           )}
-          {doctor.bio && <p className="mt-5 text-sm leading-7 text-slate-600">{doctor.bio}</p>}
-          <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
+          {doctor.bio && <p className="cs-detail-bio">{doctor.bio}</p>}
+          <dl className="cs-detail-dl">
             {typeof doctor.consultationFee === 'number' && (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Consultation fee</dt>
-                <dd className="mt-1 font-semibold text-ink">{doctor.consultationFee}</dd>
+                <dt>Consultation fee</dt>
+                <dd className="cs-detail-dd-strong">{doctor.consultationFee}</dd>
               </div>
             )}
             {typeof doctor.experience === 'number' && (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Experience</dt>
-                <dd className="mt-1 font-semibold text-ink">{doctor.experience} years</dd>
+                <dt>Experience</dt>
+                <dd className="cs-detail-dd-strong">{doctor.experience} years</dd>
               </div>
             )}
             {doctor.providerId?.name && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Provider</dt>
-                <dd className="mt-1 font-semibold text-ink">{doctor.providerId.name}</dd>
+              <div className="cs-detail-span-2">
+                <dt>Provider</dt>
+                <dd className="cs-detail-dd-strong">{doctor.providerId.name}</dd>
                 {doctor.providerId.address?.city && (
-                  <dd className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-600">
+                  <dd className="cs-detail-dd-location">
                     <MapPin aria-hidden="true" size={14} />
                     {[doctor.providerId.address.city, doctor.providerId.address.state].filter(Boolean).join(', ')}
                   </dd>
@@ -253,26 +253,26 @@ export function DoctorProfilePage() {
               </div>
             )}
             {doctor.languages?.length > 0 && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Languages</dt>
-                <dd className="mt-1 text-sm text-slate-700">{doctor.languages.join(', ')}</dd>
+              <div className="cs-detail-span-2">
+                <dt>Languages</dt>
+                <dd className="cs-detail-dd-text">{doctor.languages.join(', ')}</dd>
               </div>
             )}
           </dl>
         </article>
 
-        <section aria-labelledby="availability-heading" className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+        <section aria-labelledby="availability-heading" className="cs-detail-card">
+          <div className="cs-avail-head">
+            <span className="cs-avail-icon">
               <CalendarDays aria-hidden="true" size={20} />
             </span>
             <div>
-              <h2 className="text-lg font-bold text-ink" id="availability-heading">Available appointments</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-600">Open times for the next seven days. Times are shown in your local timezone.</p>
+              <h2 className="cs-avail-title" id="availability-heading">Available appointments</h2>
+              <p className="cs-detail-copy">Open times for the next seven days. Times are shown in your local timezone.</p>
             </div>
           </div>
 
-          <div className="mt-5">
+          <div className="cs-mt-5">
             {slotsLoading && (
               <LoadingState label="Checking availability" />
             )}
@@ -289,23 +289,19 @@ export function DoctorProfilePage() {
               <EmptyState title="No upcoming times available" message="Please check back later or explore another doctor." />
             )}
             {!slotsLoading && !slotsError && slots.length > 0 && (
-              <fieldset>
-                <legend className="mb-3 text-sm font-semibold text-slate-700">Choose an available time</legend>
-                <div className="grid max-h-80 gap-2 overflow-y-auto pr-1">
+              <fieldset className="cs-fieldset">
+                <legend className="cs-fieldset-legend">Choose an available time</legend>
+                <div className="cs-slot-list">
                   {slots.map((slot) => {
                     const isPast = new Date(slot.startTime).getTime() <= now;
                     return (
                       <label
-                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${
-                          selectedSlotId === slot._id
-                            ? 'border-teal-700 bg-teal-50 ring-1 ring-teal-700'
-                            : 'border-slate-200 hover:border-teal-300'
-                        } ${isPast ? 'cursor-not-allowed opacity-50' : ''}`}
+                        className={`cs-slot-option${selectedSlotId === slot._id ? ' cs-slot-option--selected' : ''}${isPast ? ' cs-slot-option--past' : ''}`}
                         key={slot._id}
                       >
                         <input
                           checked={selectedSlotId === slot._id}
-                          className="h-4 w-4 accent-teal-800"
+                          className="cs-slot-radio"
                           disabled={isPast || !isPatient}
                           name="appointment-slot"
                           onChange={() => {
@@ -322,7 +318,7 @@ export function DoctorProfilePage() {
                           type="radio"
                           value={slot._id}
                         />
-                        <Clock3 aria-hidden="true" className="shrink-0 text-teal-800" size={16} />
+                        <Clock3 aria-hidden="true" className="cs-slot-clock" size={16} />
                         <span>{formatSlotTime(slot.startTime)}</span>
                       </label>
                     );
@@ -334,11 +330,11 @@ export function DoctorProfilePage() {
 
           {!slotsLoading && !slotsError && slots.length > 0 && (
             isPatient ? (
-              <form className="mt-5 border-t border-slate-100 pt-5" onSubmit={submitBooking}>
-                <label className="block text-sm font-semibold text-slate-700" htmlFor="visit-reason">
-                  Reason for visit <span className="font-normal text-slate-500">(optional)</span>
+              <form className="cs-form-divider" onSubmit={submitBooking}>
+                <label className="cs-dir-label" htmlFor="visit-reason">
+                  Reason for visit <span className="cs-field-optional">(optional)</span>
                   <textarea
-                    className="form-control mt-1.5 min-h-24 resize-y"
+                    className="form-control cs-field-control cs-textarea"
                     id="visit-reason"
                     maxLength={500}
                     onChange={(event) => setReason(event.target.value)}
@@ -346,43 +342,43 @@ export function DoctorProfilePage() {
                     value={reason}
                   />
                 </label>
-                {bookingError && <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{bookingError}</p>}
+                {bookingError && <p className="cs-alert-error" role="alert">{bookingError}</p>}
                 <button
-                  className="btn-primary mt-4 min-h-12 w-full justify-center"
+                  className="btn-primary cs-submit-full"
                   disabled={!selectedSlotId || isBooking}
                   type="submit"
                 >
                   {isBooking ? 'Booking appointment…' : 'Book this appointment'}
                 </button>
-                <p className="mt-2 text-xs leading-5 text-slate-500">Availability is checked again by the server when you book.</p>
+                <p className="cs-helper-text">Availability is checked again by the server when you book.</p>
               </form>
             ) : user ? (
-              <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+              <p className="cs-alert-muted">
                 Appointment booking is available to patient accounts.
               </p>
             ) : (
-              <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+              <p className="cs-alert-muted">
                 <Link className="quiet-link" state={{ from: location }} to="/login">Sign in</Link> with a patient account to book an appointment.
               </p>
             )
           )}
           {isPatient && (
-            <form className="mt-5 border-t border-slate-100 pt-5" onSubmit={joinWaitlist}>
-              <h3 className="text-sm font-bold text-ink">Request another date range</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-600">If no current time works, join one active waitlist for a preferred date range. An offer is not an appointment until you accept it.</p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className="text-sm font-semibold text-slate-700" htmlFor="waitlist-start">
+            <form className="cs-form-divider" onSubmit={joinWaitlist}>
+              <h3 className="cs-detail-subhead">Request another date range</h3>
+              <p className="cs-detail-copy">If no current time works, join one active waitlist for a preferred date range. An offer is not an appointment until you accept it.</p>
+              <div className="cs-waitlist-grid">
+                <label className="cs-dir-label" htmlFor="waitlist-start">
                   From
-                  <input className="form-control mt-1.5" id="waitlist-start" onChange={(event) => setWaitlistStart(event.target.value)} type="datetime-local" value={waitlistStart} />
+                  <input className="form-control cs-field-control" id="waitlist-start" onChange={(event) => setWaitlistStart(event.target.value)} type="datetime-local" value={waitlistStart} />
                 </label>
-                <label className="text-sm font-semibold text-slate-700" htmlFor="waitlist-end">
+                <label className="cs-dir-label" htmlFor="waitlist-end">
                   Through
-                  <input className="form-control mt-1.5" id="waitlist-end" onChange={(event) => setWaitlistEnd(event.target.value)} type="datetime-local" value={waitlistEnd} />
+                  <input className="form-control cs-field-control" id="waitlist-end" onChange={(event) => setWaitlistEnd(event.target.value)} type="datetime-local" value={waitlistEnd} />
                 </label>
               </div>
-              {waitlistError && <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{waitlistError}</p>}
-              {waitlistNotice && <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{waitlistNotice}</p>}
-              <button className="btn-secondary mt-3 w-full justify-center" disabled={isJoiningWaitlist || !waitlistStart || !waitlistEnd} type="submit">
+              {waitlistError && <p className="cs-alert-error" role="alert">{waitlistError}</p>}
+              {waitlistNotice && <p className="cs-alert-success" role="status">{waitlistNotice}</p>}
+              <button className="btn-secondary cs-submit-secondary" disabled={isJoiningWaitlist || !waitlistStart || !waitlistEnd} type="submit">
                 {isJoiningWaitlist ? 'Joining waitlist…' : 'Join doctor waitlist'}
               </button>
             </form>
@@ -390,13 +386,13 @@ export function DoctorProfilePage() {
         </section>
       </section>
       {booking && (
-        <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
-          <p className="font-semibold">Appointment booked</p>
-          <p className="mt-1">
+        <div className="cs-alert-success cs-mt-5" role="status">
+          <p className="cs-alert-title">Appointment booked</p>
+          <p className="cs-alert-body">
             Your appointment with {booking.bookingDetails?.doctorName || fullName} is confirmed for{' '}
             {formatSlotTime(booking.bookingDetails?.slotStartTime)}.
           </p>
-          <Link className="quiet-link mt-2 inline-flex" to="/appointments">View my appointments</Link>
+          <Link className="quiet-link cs-alert-link" to="/appointments">View my appointments</Link>
         </div>
       )}
     </div>

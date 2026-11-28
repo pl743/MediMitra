@@ -165,17 +165,15 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
+    <div className="cs-app-shell">
+      <header className="cs-header">
+        <div className="cs-header-inner">
           <Brand />
-          <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main navigation" className="cs-desktop-nav">
             {links.map((item) => (
               <NavLink
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                    isActive ? 'bg-teal-50 text-teal-900' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'
-                  }`
+                  `cs-nav-link${isActive ? ' cs-nav-link--active' : ''}`
                 }
                 end={item.end}
                 key={item.to}
@@ -185,22 +183,22 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="cs-desktop-actions">
             {user ? (
               <>
-                <Link className="quiet-link text-sm" to={getRoleDashboardPath(user.role)}>
+                <Link className="quiet-link cs-dashboard-link" to={getRoleDashboardPath(user.role)}>
                   Dashboard
                 </Link>
-                <button className="btn-secondary px-4 py-2 text-sm" onClick={handleLogout} type="button">
+                <button className="btn-secondary btn-compact" onClick={handleLogout} type="button">
                   Log out
                 </button>
               </>
             ) : (
               <>
-                <Link className="quiet-link px-2 py-2 text-sm" to="/login">
+                <Link className="quiet-link cs-login-link" to="/login">
                   Log in
                 </Link>
-                <Link className="btn-primary px-4 py-2.5 text-sm" to="/register">
+                <Link className="btn-primary btn-header-cta" to="/register">
                   Create account
                 </Link>
               </>
@@ -209,7 +207,7 @@ export function AppShell() {
           <button
             aria-expanded={isMenuOpen}
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="focus-ring grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-700 lg:hidden"
+            className="focus-ring cs-menu-toggle"
             onClick={() => setIsMenuOpen((open) => !open)}
             type="button"
           >
@@ -217,14 +215,12 @@ export function AppShell() {
           </button>
         </div>
         {isMenuOpen && (
-          <nav aria-label="Mobile navigation" className="border-t border-slate-100 bg-white px-5 py-3 lg:hidden">
-            <div className="mx-auto flex max-w-7xl flex-col gap-1">
+          <nav aria-label="Mobile navigation" className="cs-mobile-nav">
+            <div className="cs-mobile-nav-inner">
               {links.map((item) => (
                 <NavLink
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-3 text-sm font-semibold ${
-                      isActive ? 'bg-teal-50 text-teal-900' : 'text-slate-700 hover:bg-slate-50'
-                    }`
+                    `cs-mobile-nav-link${isActive ? ' cs-mobile-nav-link--active' : ''}`
                   }
                   end={item.end}
                   key={item.to}
@@ -236,15 +232,15 @@ export function AppShell() {
               ))}
               {user ? (
                 <>
-                  <Link className="rounded-lg px-3 py-3 text-sm font-semibold text-slate-700" onClick={closeMenu} to={getRoleDashboardPath(user.role)}>
+                  <Link className="cs-mobile-nav-link" onClick={closeMenu} to={getRoleDashboardPath(user.role)}>
                     Dashboard
                   </Link>
-                  <button className="btn-secondary mt-1 w-full" onClick={handleLogout} type="button">
+                  <button className="btn-secondary cs-mobile-logout-btn" onClick={handleLogout} type="button">
                     Log out
                   </button>
                 </>
               ) : (
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                <div className="cs-mobile-auth-grid">
                   <Link className="btn-secondary" onClick={closeMenu} to="/login">
                     Log in
                   </Link>
@@ -253,24 +249,24 @@ export function AppShell() {
                   </Link>
                 </div>
               )}
-              {logoutError && <p className="px-3 pt-2 text-sm text-rose-700" role="alert">{logoutError}</p>}
+              {logoutError && <p className="cs-logout-error-mobile" role="alert">{logoutError}</p>}
             </div>
           </nav>
         )}
       </header>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row">
+      <div className="cs-workspace-body">
         {sidebarLinks.length > 0 && user?.role !== 'admin' && !(user?.role === 'doctor' && location.pathname === '/doctor') && (
-          <aside aria-label={`${user.role.replaceAll('_', ' ')} navigation`} className="border-b border-slate-200 bg-white/70 px-4 py-3 lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r lg:px-5 lg:py-8">
-            <p className="mb-3 hidden px-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 lg:block">
+          <aside aria-label={`${user.role.replaceAll('_', ' ')} navigation`} className="cs-workspace-aside">
+            <p className="cs-workspace-label">
               {user.role.replaceAll('_', ' ')} workspace
             </p>
-            <nav aria-label="Workspace navigation" className="flex gap-2 overflow-x-auto lg:flex-col">
+            <nav aria-label="Workspace navigation" className="cs-workspace-nav">
               {sidebarLinks.map((item) => (
                 <NavLink
-                  className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-                    isActive ? 'bg-teal-50 text-teal-950' : 'text-slate-600 hover:bg-slate-50 hover:text-ink'
-                  }`}
+                  className={({ isActive }) =>
+                    `cs-workspace-link${isActive ? ' cs-workspace-link--active' : ''}`
+                  }
                   end={item.to === '/dashboard' || item.to === '/doctor' || item.to === '/lab-dashboard' || item.to === '/admin'}
                   key={item.to}
                   to={item.to}
@@ -281,9 +277,9 @@ export function AppShell() {
             </nav>
           </aside>
         )}
-        <main className="page-shell min-w-0 flex-1">
+        <main className="page-shell cs-main-content">
           {logoutError && !isMenuOpen && (
-            <p className="mx-auto max-w-7xl px-5 pt-4 text-sm text-rose-700 sm:px-8" role="alert">
+            <p className="cs-logout-error-main" role="alert">
               {logoutError}
             </p>
           )}
@@ -291,20 +287,20 @@ export function AppShell() {
         </main>
       </div>
 
-      <footer className="bg-ink text-slate-300">
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-8 md:flex-row md:items-center md:justify-between">
+      <footer className="cs-footer">
+        <div className="cs-footer-inner">
           <div>
             <Brand footer />
-            <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
+            <p className="cs-footer-tagline">
               Thoughtful tools for a more connected healthcare experience.
             </p>
             {user?.isDemoAccount && (
-              <p className="mt-3 max-w-md text-xs leading-5 text-slate-400" role="note">
+              <p className="cs-footer-demo-note" role="note">
                 Demonstration account: all records shown are fictional and are not medical advice.
               </p>
             )}
           </div>
-          <p className="text-sm text-slate-400">CareSync · Smart Healthcare Coordination Platform</p>
+          <p className="cs-footer-meta">CareSync · Smart Healthcare Coordination Platform</p>
         </div>
       </footer>
     </div>

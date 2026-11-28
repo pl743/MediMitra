@@ -125,15 +125,15 @@ export function NotificationsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+    <div className="cs-container-narrow-5">
       <SearchPageHeader
         description="In-app updates for supported appointment and lab booking events. No email or SMS delivery is configured."
         eyebrow="Your updates"
         icon={Bell}
         title="Notifications"
       />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p aria-live="polite" className="text-sm font-semibold text-slate-700">
+      <div className="cs-notif-toolbar">
+        <p aria-live="polite" className="cs-notif-count">
           {unreadCount} unread
         </p>
         <button className="btn-secondary" disabled={!unreadCount || Boolean(savingId)} onClick={markAllAsRead} type="button">
@@ -141,7 +141,7 @@ export function NotificationsPage() {
           {savingId === 'all' ? 'Updating…' : 'Mark all as read'}
         </button>
       </div>
-      {actionError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
+      {actionError && <p className="cs-error-inline cs-mb-4" role="alert">{actionError}</p>}
       {loading && (
         <LoadingState label="Loading notifications" />
       )}
@@ -152,31 +152,31 @@ export function NotificationsPage() {
         <EmptyState title="You’re all caught up" message="Supported appointment and lab booking updates will appear here." />
       )}
       {!loading && !result.error && notifications.length > 0 && (
-        <div className="space-y-3">
+        <div className="cs-stack-sm">
           {notifications.map((notification) => {
             const href = user.role === 'lab_staff' && notification.relatedModel === 'LabBooking'
               ? '/lab-dashboard#bookings'
               : notificationLink(notification, user.role);
             return (
               <article
-                className={`rounded-2xl border p-5 shadow-sm ${notification.isRead ? 'border-slate-200 bg-white' : 'border-teal-200 bg-teal-50/50'}`}
+                className={`cs-notif-card${notification.isRead ? '' : ' cs-notif-card--unread'}`}
                 key={notification._id}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-start gap-3">
-                    {!notification.isRead && <span aria-label="Unread" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-teal-700" />}
+                <div className="cs-notif-row">
+                  <div className="cs-notif-left">
+                    {!notification.isRead && <span aria-label="Unread" className="cs-notif-dot" />}
                     <div>
-                      <h2 className="font-semibold text-ink">{notification.title}</h2>
-                      <p className="mt-1 text-sm leading-6 text-slate-700">{notification.message}</p>
-                      <time className="mt-2 block text-xs text-slate-500" dateTime={notification.createdAt}>
+                      <h2 className="cs-timeline-title">{notification.title}</h2>
+                      <p className="cs-notif-msg">{notification.message}</p>
+                      <time className="cs-notif-time" dateTime={notification.createdAt}>
                         {formatDate(notification.createdAt)}
                       </time>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-3 sm:justify-end">
+                  <div className="cs-notif-actions">
                     {!notification.isRead && (
                       <button
-                        className="quiet-link text-sm"
+                        className="quiet-link cs-notif-action-link"
                         disabled={Boolean(savingId)}
                         onClick={() => markAsRead(notification)}
                         type="button"
@@ -186,7 +186,7 @@ export function NotificationsPage() {
                     )}
                     {href && (
                       <Link
-                        className="quiet-link text-sm"
+                        className="quiet-link cs-notif-action-link"
                         onClick={() => markAsRead(notification)}
                         to={href}
                       >
@@ -201,11 +201,11 @@ export function NotificationsPage() {
         </div>
       )}
       {!loading && !result.error && pagination?.total > 0 && totalPages > 1 && (
-        <nav aria-label="Notification pages" className="mt-8 flex items-center justify-between border-t border-slate-200 pt-5">
+        <nav aria-label="Notification pages" className="cs-pagination">
           <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} type="button">
             <ArrowLeft aria-hidden="true" size={16} /> Previous
           </button>
-          <p aria-live="polite" className="text-sm text-slate-600">Page {pagination.page} of {totalPages}</p>
+          <p aria-live="polite" className="cs-pagination-label">Page {pagination.page} of {totalPages}</p>
           <button className="btn-secondary" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)} type="button">
             Next <ArrowRight aria-hidden="true" size={16} />
           </button>

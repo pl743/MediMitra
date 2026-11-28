@@ -62,76 +62,74 @@ export function LabStaffPortalShell({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="cs-portal-root">
       {mobileOpen && (
         <button
           aria-label="Close navigation overlay"
-          className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+          className="cs-portal-overlay"
           onClick={() => setMobileOpen(false)}
           type="button"
         />
       )}
       <aside
         aria-label="Laboratory staff navigation"
-        className={`${collapsed ? 'lg:w-[84px]' : 'lg:w-[256px]'} fixed bottom-0 left-0 top-0 z-50 flex w-[280px] -translate-x-full flex-col border-r border-slate-200 bg-[#102a43] text-white transition-all duration-200 lg:translate-x-0 ${
-          mobileOpen ? 'translate-x-0' : ''
-        }`}
+        className={`cs-sidebar${collapsed ? ' cs-sidebar--collapsed' : ''}${mobileOpen ? ' cs-sidebar--open' : ''}`}
       >
-        <div className="flex h-[76px] items-center justify-between border-b border-white/10 px-5">
-          <Link className="flex items-center gap-3" onClick={() => setMobileOpen(false)} to="/lab-dashboard">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-500 text-white">
+        <div className="cs-sidebar-brand-row">
+          <Link className="cs-sidebar-brand-link" onClick={() => setMobileOpen(false)} to="/lab-dashboard">
+            <span className="cs-sidebar-logo">
               <HeartPulse aria-hidden="true" size={21} />
             </span>
             {!collapsed && (
               <span>
-                <span className="block text-lg font-bold leading-tight">CareSync</span>
-                <span className="block text-[11px] font-medium text-slate-300">Laboratory Portal</span>
+                <span className="cs-sidebar-brand-title">CareSync</span>
+                <span className="cs-sidebar-brand-sub">Laboratory Portal</span>
               </span>
             )}
           </Link>
           <button
             aria-label="Close navigation"
-            className="text-slate-300 lg:hidden"
+            className="cs-sidebar-close-btn"
             onClick={() => setMobileOpen(false)}
             type="button"
           >
             <X size={20} />
           </button>
         </div>
-        <nav aria-label="Laboratory workspace" className="flex-1 space-y-1 overflow-y-auto p-3">
+        <nav aria-label="Laboratory workspace" className="cs-sidebar-nav">
           {navigation.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
-                className={({ isActive }) => `flex w-full items-center rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                  collapsed ? 'justify-center' : 'gap-3'
-                } ${isActive ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+                className={({ isActive }) => `cs-sidebar-link cs-sidebar-link--logout${
+                  collapsed ? ' cs-sidebar-link--collapsed' : ''
+                }${isActive ? ' cs-sidebar-link--active' : ''}`}
                 end={item.end}
                 key={item.to}
                 onClick={() => setMobileOpen(false)}
                 title={collapsed ? item.label : undefined}
                 to={item.to}
               >
-                <Icon aria-hidden="true" className="shrink-0" size={18} />
+                <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
                 {!collapsed && <span>{item.label}</span>}
               </NavLink>
             );
           })}
           <button
-            className={`flex w-full items-center rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white ${
-              collapsed ? 'justify-center' : 'gap-3'
+            className={`cs-sidebar-link cs-sidebar-link--logout${
+              collapsed ? ' cs-sidebar-link--collapsed' : ''
             }`}
             onClick={handleLogout}
             title={collapsed ? 'Log out' : undefined}
             type="button"
           >
-            <LogOut aria-hidden="true" className="shrink-0" size={18} />
+            <LogOut aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
             {!collapsed && <span>Log out</span>}
           </button>
         </nav>
         <button
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden h-12 items-center justify-center border-t border-white/10 text-slate-300 transition hover:text-white lg:flex"
+          className="cs-sidebar-collapse-btn"
           onClick={() => setCollapsed((value) => !value)}
           type="button"
         >
@@ -139,35 +137,35 @@ export function LabStaffPortalShell({ children }) {
         </button>
       </aside>
 
-      <div className={`min-h-screen transition-[padding] ${collapsed ? 'lg:pl-[84px]' : 'lg:pl-[256px]'}`}>
-        <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 xl:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+      <div className={`cs-portal-content-wrap${collapsed ? ' cs-portal-content-wrap--collapsed' : ''}`}>
+        <header className="cs-portal-header">
+          <div className="cs-portal-header-left">
             <button
               aria-label="Open navigation"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 lg:hidden"
+              className="cs-portal-menu-btn"
               onClick={() => setMobileOpen(true)}
               type="button"
             >
               <Menu size={20} />
             </button>
-            <div className="min-w-0">
-              <p className="truncate text-base font-bold text-[#102a43] sm:text-xl">{title}</p>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">
+            <div className="cs-portal-heading-wrap">
+              <p className="cs-portal-welcome">{title}</p>
+              <p className="cs-portal-subline">
                 {user?.firstName} {user?.lastName} · Assigned laboratory workspace
               </p>
             </div>
           </div>
           <Link
             aria-label="Open notifications"
-            className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-900"
+            className="cs-portal-bell"
             to="/notifications"
           >
             <Bell aria-hidden="true" size={18} />
           </Link>
         </header>
-        <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 sm:py-8 xl:px-8">
+        <main className="cs-portal-main">
           {logoutError && (
-            <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+            <p className="cs-portal-logout-err" role="alert">
               {logoutError}
             </p>
           )}

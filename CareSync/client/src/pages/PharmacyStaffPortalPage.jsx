@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ToastList } from '../components/PharmacyDialogs.jsx';
 import { PharmacyOverviewSection } from '../components/pharmacy/PharmacyOverviewSection.jsx';
@@ -17,17 +17,17 @@ export function PharmacyStaffPortalPage() {
   const [toasts, setToasts] = useState([]);
   const [refreshSignal, setRefreshSignal] = useState(0);
 
-  const pushToast = useCallback((toast) => {
+  function pushToast(toast) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, ...toast }]);
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
     }, 5000);
-  }, []);
+  }
 
-  const dismissToast = useCallback((id) => {
+  function dismissToast(id) {
     setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  }
 
   useEffect(() => {
     const socket = getSocket();
