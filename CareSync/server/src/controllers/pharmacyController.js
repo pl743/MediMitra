@@ -135,6 +135,9 @@ export async function getPharmacyDashboard(req, res, next) {
           lowStockAlerts: [],
           expiryAlerts: [],
           recentDispensing: [],
+          recentActivities: [],
+          categoryDistribution: [],
+          stockStatusSummary: { inStock: 0, lowStock: 0, outOfStock: 0 },
           orderStatusOverview: {},
         },
       });
@@ -151,6 +154,7 @@ export async function getPharmacyDashboard(req, res, next) {
       recentOrders,
       recentDispensing,
       pendingPurchaseRequests,
+      recentAuditLogs,
     ] = await Promise.all([
       Inventory.find({ pharmacyId: pharmacy._id })
         .populate('medicineId', 'brandName genericName strength form category manufacturer requiresPrescription')
@@ -167,6 +171,7 @@ export async function getPharmacyDashboard(req, res, next) {
       PrescriptionOrder.find({ pharmacyId: pharmacy._id })
         .populate('patientId', 'firstName lastName age gender')
         .populate('doctorId', 'firstName lastName')
+        .populate('prescriptionId', 'issuedAt')
         .sort({ priority: -1, createdAt: -1 })
         .limit(6)
         .lean(),
@@ -178,6 +183,14 @@ export async function getPharmacyDashboard(req, res, next) {
         .limit(6)
         .lean(),
       PurchaseRequest.countDocuments({ pharmacyId: pharmacy._id, status: 'pending' }),
+      AuditLog.find({
+        actorId: req.user.id,
+        action: { $regex: /^pharmacy\./ },
+      })
+        .select('action resourceType resourceId metadata createdAt')
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .lean(),
     ]);
 
     const totalMedicines = inventoryItems.length;
@@ -185,12 +198,33 @@ export async function getPharmacyDashboard(req, res, next) {
       (sum, item) => sum + Math.max(0, (item.quantity || 0) - (item.reservedQuantity || 0)),
       0
     );
-    const lowStockItems = inventoryItems
-      .map((item) => ({
-        ...item,
-        availableQuantity: Math.max(0, (item.quantity || 0) - (item.reservedQuantity || 0)),
-      }))
-      .filter((item) => item.availableQuantity <= (item.lowStockThreshold ?? 10));
+
+    const categoryMap = new Map();
+    let inStockCount = 0;
+    let lowStockCount = 0;
+    let outOfStockCount = 0;
+    const decoratedInventory = inventoryItems.map((item) => {
+      const availableQuantity = Math.max(0, (item.quantity || 0) - (item.reservedQuantity || 0));
+      const threshold = item.lowStockThreshold ?? 10;
+      if (availableQuantity <= 0) outOfStockCount += 1;
+      else if (availableQuantity <= threshold) lowStockCount += 1;
+      else inStockCount += 1;
+
+      const cat = item.medicineId?.category?.trim() || 'General';
+      const entry = categoryMap.get(cat) || { category: cat, medicineCount: 0, availableStock: 0 };
+      entry.medicineCount += 1;
+      entry.availableStock += availableQuantity;
+      categoryMap.set(cat, entry);
+
+      return { ...item, availableQuantity };
+    });
+
+    const lowStockItems = decoratedInventory.filter(
+      (item) => item.availableQuantity <= (item.lowStockThreshold ?? 10)
+    );
+    const categoryDistribution = [...categoryMap.values()]
+      .sort((a, b) => b.availableStock - a.availableStock)
+      .slice(0, 8);
 
     const nearExpiryBatches = batches.filter(
       (b) => b.status === 'active' && b.quantity > 0 && new Date(b.expiryDate) > now && new Date(b.expiryDate) <= nearExpiryCutoff
@@ -229,13 +263,17 @@ export async function getPharmacyDashboard(req, res, next) {
           pendingPurchaseRequests,
         },
         recentOrders,
-        inventoryOverview: inventoryItems.slice(0, 6).map((item) => ({
-          ...item,
-          availableQuantity: Math.max(0, (item.quantity || 0) - (item.reservedQuantity || 0)),
-        })),
+        inventoryOverview: decoratedInventory.slice(0, 6),
         lowStockAlerts: lowStockItems.slice(0, 6),
         expiryAlerts: [...expiredBatches, ...nearExpiryBatches].slice(0, 6),
         recentDispensing,
+        recentActivities: recentAuditLogs,
+        categoryDistribution,
+        stockStatusSummary: {
+          inStock: inStockCount,
+          lowStock: lowStockCount,
+          outOfStock: outOfStockCount,
+        },
         orderStatusOverview,
       },
     });
@@ -345,6 +383,12 @@ export async function getInventoryWithBatches(req, res, next) {
     }
 
     let decorated = items.map((item) => decorateInventoryItem(item, batchStatsMap, now, nearExpiryCutoff));
+    const summary = {
+      totalItems: decorated.length,
+      inStockCount: decorated.filter((item) => item.stockStatus === 'in_stock').length,
+      lowStockCount: decorated.filter((item) => item.stockStatus === 'low_stock').length,
+      outOfStockCount: decorated.filter((item) => item.stockStatus === 'out_of_stock').length,
+    };
     if (stockStatus && stockStatus !== 'all') {
       decorated = decorated.filter((item) => item.stockStatus === stockStatus);
     }
@@ -357,6 +401,7 @@ export async function getInventoryWithBatches(req, res, next) {
       success: true,
       data: {
         items: paged,
+        summary,
         pagination: {
           page: safePage,
           limit: safeLimit,

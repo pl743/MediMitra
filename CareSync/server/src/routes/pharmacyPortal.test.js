@@ -326,6 +326,7 @@ describe('Pharmacy Staff Portal API, RBAC, FEFO dispensing, and audit logging', 
     mockOrderFind.mockReturnValue(chainable([]));
     mockDispensingFind.mockReturnValue(chainable([]));
     mockPurchaseRequestCountDocuments.mockResolvedValue(1);
+    mockAuditLogFind.mockReturnValue(chainable([]));
 
     const res = await request(createApp())
       .get('/api/v1/pharmacy/dashboard')
@@ -340,6 +341,12 @@ describe('Pharmacy Staff Portal API, RBAC, FEFO dispensing, and audit logging', 
       dispensedOrders: 3,
       lowStockMedicines: 1,
       expiringSoonMedicines: 1,
+    });
+    expect(res.body.data.categoryDistribution).toBeDefined();
+    expect(res.body.data.stockStatusSummary).toEqual({
+      inStock: 1,
+      lowStock: 1,
+      outOfStock: 0,
     });
   });
 

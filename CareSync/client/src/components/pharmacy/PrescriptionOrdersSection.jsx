@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../PageStates.jsx';
 import { ConfirmDialog } from '../PharmacyDialogs.jsx';
 import { api, getApiErrorMessage, withAuthRefresh } from '../../services/api.js';
@@ -37,6 +38,7 @@ function formatDate(value) {
 }
 
 export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -121,36 +123,63 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
     };
   }, []);
 
-  async function openOrderDetail(orderId) {
+  const hydrateOrderModal = useCallback((order) => {
+    setSelectedOrder(order);
+    setDispenseNotes('');
+    setDispenseItems(
+      (order.items || []).map((item) => ({
+        orderItemId: item._id,
+        prescribedMedicineName: item.prescribedMedicineName,
+        remainingToDispense: item.remainingToDispense,
+        medicineId: item.matchedMedicine?._id || '',
+        quantity: Math.min(
+          item.remainingToDispense || 0,
+          item.availability?.availableQuantity || item.remainingToDispense || 1
+        ),
+        batchId: '',
+        isSubstitution: false,
+        prescriberAuthorized: false,
+        prescriberAuthorizationNote: '',
+        include: item.remainingToDispense > 0 && Boolean(item.availability?.isAvailable),
+      }))
+    );
+  }, []);
+
+  const openOrderDetail = useCallback(async (orderId) => {
     setDetailLoading(true);
     try {
       const { data } = await withAuthRefresh(() => api.get(`/pharmacy/orders/${orderId}`));
-      const order = data.data.order;
-      setSelectedOrder(order);
-      setDispenseNotes('');
-      setDispenseItems(
-        (order.items || []).map((item) => ({
-          orderItemId: item._id,
-          prescribedMedicineName: item.prescribedMedicineName,
-          remainingToDispense: item.remainingToDispense,
-          medicineId: item.matchedMedicine?._id || '',
-          quantity: Math.min(
-            item.remainingToDispense || 0,
-            item.availability?.availableQuantity || item.remainingToDispense || 1
-          ),
-          batchId: '',
-          isSubstitution: false,
-          prescriberAuthorized: false,
-          prescriberAuthorizationNote: '',
-          include: item.remainingToDispense > 0 && Boolean(item.availability?.isAvailable),
-        }))
-      );
+      hydrateOrderModal(data.data.order);
     } catch (err) {
       onToast({ type: 'error', message: getApiErrorMessage(err, 'Could not load prescription order details.') });
     } finally {
       setDetailLoading(false);
     }
-  }
+  }, [hydrateOrderModal, onToast]);
+
+  const orderIdParam = searchParams.get('orderId');
+  useEffect(() => {
+    if (!orderIdParam) return undefined;
+    let active = true;
+    withAuthRefresh(() => api.get(`/pharmacy/orders/${orderIdParam}`))
+      .then(({ data }) => {
+        if (!active) return;
+        hydrateOrderModal(data.data.order);
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('orderId');
+          return next;
+        }, { replace: true });
+      })
+      .catch((err) => {
+        if (active) {
+          onToast({ type: 'error', message: getApiErrorMessage(err, 'Could not load prescription order details.') });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [orderIdParam, hydrateOrderModal, onToast, setSearchParams]);
 
   async function confirmAccept() {
     if (!acceptTarget) return;
