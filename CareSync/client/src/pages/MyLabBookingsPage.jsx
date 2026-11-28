@@ -11,7 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const statusTabs = [
   ['', 'All'],
@@ -122,16 +122,12 @@ export function MyLabBookingsPage() {
     setDownloadingId(booking._id);
     setActionError('');
     try {
-      const { data } = await withAuthRefresh(() => api.get(`/reports/${reportId}/download`, { responseType: 'blob' }));
-      const fileUrl = URL.createObjectURL(data);
-      const anchor = document.createElement('a');
-      anchor.href = fileUrl;
-      anchor.download = booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+      const fallbackName = booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`;
+      await downloadAuthorizedPdf(`/reports/${reportId}/download`, fallbackName);
+      setActionNotice('Lab report PDF downloaded.');
     } catch (requestError) {
       if (requestError.response?.status === 401) setUser(null);
-      setActionError(getApiErrorMessage(requestError, 'The report could not be downloaded.'));
+      setActionError(await extractApiErrorMessage(requestError, 'The report could not be downloaded.'));
     } finally {
       setDownloadingId('');
     }

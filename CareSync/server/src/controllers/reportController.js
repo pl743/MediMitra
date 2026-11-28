@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { LabReport } from '../models/LabReport.js';
@@ -14,8 +16,31 @@ import { writeAuditLog } from '../utils/audit.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 
+const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
 function reportDirectory() {
-  return path.resolve(process.cwd(), env.REPORT_STORAGE_DIR);
+  return path.isAbsolute(env.REPORT_STORAGE_DIR)
+    ? env.REPORT_STORAGE_DIR
+    : path.resolve(SERVER_ROOT, env.REPORT_STORAGE_DIR);
+}
+
+async function resolveReadableReportPath(storedFilename) {
+  const primaryPath = path.join(reportDirectory(), storedFilename);
+  try {
+    await access(primaryPath, constants.R_OK);
+    return primaryPath;
+  } catch (primaryError) {
+    const cwdPath = path.resolve(process.cwd(), env.REPORT_STORAGE_DIR, storedFilename);
+    if (cwdPath !== primaryPath) {
+      try {
+        await access(cwdPath, constants.R_OK);
+        return cwdPath;
+      } catch {
+        // Fall through and report primary error
+      }
+    }
+    return primaryPath;
+  }
 }
 
 async function removeStoredFile(filePath) {
@@ -363,6 +388,10 @@ export async function getMyReports(req, res, next) {
     const reports = await LabReport.find({
       patientId: req.user.id,
       labBookingId: { $in: publishedBookings },
+      $or: [
+        { verificationStatus: 'approved' },
+        { verificationStatus: { $exists: false } },
+      ],
     })
       .select('_id labBookingId originalFilename mimeType fileSize summary uploadedAt')
       .sort({ uploadedAt: -1 })
@@ -390,7 +419,7 @@ export async function downloadReport(req, res, next) {
       && (!report.verificationStatus || report.verificationStatus === 'approved');
     const isPatientOwner = report.patientId.toString() === req.user.id;
     const isPatient = isPatientOwner && isPublished;
-    const consent = !isPatientOwner && isPublished && req.user.role === 'doctor'
+    let consent = !isPatientOwner && isPublished && req.user.role === 'doctor'
       ? await findActiveConsent({
         recipientId: req.user.id,
         patientId: report.patientId.toString(),
@@ -419,10 +448,17 @@ export async function downloadReport(req, res, next) {
     if (!allowed) throw new AppError('Access denied', 403);
 
     if (!/^(?:demo-)?[\da-f-]+\.pdf$/i.test(report.storedFilename || '')) throw new AppError('Report file not found', 404);
-    const storedPath = path.join(reportDirectory(), report.storedFilename);
-    res.type('application/pdf').set('Content-Disposition', `attachment; filename="lab-report-${report._id}.pdf"`);
+    const storedPath = await resolveReadableReportPath(report.storedFilename);
+    res
+      .type('application/pdf')
+      .set('Content-Disposition', `attachment; filename="lab-report-${report._id}.pdf"`)
+      .set('Cache-Control', 'private, no-store')
+      .set('X-Content-Type-Options', 'nosniff');
     res.sendFile(storedPath, (error) => {
-      if (error && !res.headersSent) next(new AppError('Report file could not be retrieved', error.code === 'ENOENT' ? 404 : 500));
+      if (error && !res.headersSent) {
+        res.type('application/json');
+        next(new AppError('Report file could not be retrieved', error.code === 'ENOENT' ? 404 : 500));
+      }
     });
   } catch (error) {
     next(error);

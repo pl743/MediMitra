@@ -637,6 +637,8 @@ async function seedDemoData() {
           mimeType: 'application/pdf',
           fileSize: demoPdf.length,
           summary: 'DEMONSTRATION DATA - fictional private placeholder; no clinical result or medical advice.',
+          verificationStatus: 'approved',
+          verifiedAt: now,
         },
         ['labBookingId', 'storedFilename'],
         { labBookingId: booking._id },

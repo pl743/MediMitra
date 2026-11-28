@@ -12,7 +12,7 @@ import {
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 export function MedicalRecordsPage() {
   const { setUser } = useAuth();
@@ -22,6 +22,7 @@ export function MedicalRecordsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [downloadingId, setDownloadingId] = useState('');
   const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
 
   const loading = recordsResult?.requestKey !== reloadKey;
   const records = loading ? { reports: [], prescriptions: [], consultations: [] } : recordsResult.records;
@@ -64,17 +65,16 @@ export function MedicalRecordsPage() {
     if (downloadingId) return;
     setDownloadingId(report._id);
     setActionError('');
+    setActionNotice('');
     try {
-      const { data } = await withAuthRefresh(() => api.get(`/reports/${report._id}/download`, { responseType: 'blob' }));
-      const fileUrl = URL.createObjectURL(data);
-      const anchor = document.createElement('a');
-      anchor.href = fileUrl;
-      anchor.download = report.originalFilename || `lab-report-${report._id}.pdf`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+      await downloadAuthorizedPdf(
+        `/reports/${report._id}/download`,
+        report.originalFilename || `lab-report-${report._id}.pdf`
+      );
+      setActionNotice('Lab report PDF downloaded.');
     } catch (requestError) {
       if (requestError.response?.status === 401) setUser(null);
-      setActionError(getApiErrorMessage(requestError, 'The lab report could not be downloaded.'));
+      setActionError(await extractApiErrorMessage(requestError, 'The lab report could not be downloaded.'));
     } finally {
       setDownloadingId('');
     }
@@ -172,6 +172,11 @@ export function MedicalRecordsPage() {
       {actionError && (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
           {actionError}
+        </p>
+      )}
+      {actionNotice && (
+        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+          {actionNotice}
         </p>
       )}
 

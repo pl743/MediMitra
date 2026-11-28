@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 
 const navigation = [
@@ -140,6 +140,7 @@ export function DoctorDashboardPage() {
   const [sharedRecordsReloadKey, setSharedRecordsReloadKey] = useState(0);
   const [sharedRecordActionId, setSharedRecordActionId] = useState('');
   const [sharedRecordActionError, setSharedRecordActionError] = useState('');
+  const [sharedRecordActionNotice, setSharedRecordActionNotice] = useState('');
   const [sharedAppointmentDetails, setSharedAppointmentDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
@@ -429,22 +430,19 @@ export function DoctorDashboardPage() {
 
   async function downloadSharedReport(record) {
     setSharedRecordActionError('');
+    setSharedRecordActionNotice('');
     setSharedRecordActionId(record.recordId);
     try {
-      const response = await withAuthRefresh(() => api.get(`/reports/${record.recordId}/download`, {
-        responseType: 'blob',
-      }));
-      const objectUrl = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = `lab-report-${record.recordId}.pdf`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      await downloadAuthorizedPdf(
+        `/reports/${record.recordId}/download`,
+        record.recordName || `lab-report-${record.recordId}.pdf`
+      );
+      setSharedRecordActionNotice('Shared lab report PDF downloaded.');
     } catch (error) {
       if (error.response?.status === 401) setUser(null);
-      setSharedRecordActionError(getApiErrorMessage(error, 'This shared lab report is no longer available.'));
+      setSharedRecordActionError(
+        await extractApiErrorMessage(error, 'This shared lab report is no longer available.')
+      );
     } finally {
       setSharedRecordActionId('');
     }
@@ -1197,6 +1195,7 @@ export function DoctorDashboardPage() {
               </aside>
 
               {sharedRecordActionError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{sharedRecordActionError}</p>}
+              {sharedRecordActionNotice && <p className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{sharedRecordActionNotice}</p>}
               {sharedRecordsLoading ? (
                 <div className="mt-5"><LoadingState label="Loading patient-shared records" /></div>
               ) : sharedRecordsError ? (

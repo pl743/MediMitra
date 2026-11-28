@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Micro
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const statusLabels = {
   requested: 'Pending confirmation',
@@ -229,20 +229,14 @@ export function LabDashboardPage() {
 
         <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
           {reportId && (
-            <button className="quiet-link inline-flex items-center gap-1.5 text-sm" onClick={() => {
-              withAuthRefresh(() => api.get(`/reports/${reportId}/download`, { responseType: 'blob' }))
-                .then(({ data }) => {
-                  const fileUrl = URL.createObjectURL(data);
-                  const anchor = document.createElement('a');
-                  anchor.href = fileUrl;
-                  anchor.download = `lab-report-${reportId}.pdf`;
-                  anchor.click();
-                  window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-                })
-                .catch((requestError) => {
-                  if (requestError.response?.status === 401) setUser(null);
-                  setActionError(getApiErrorMessage(requestError, 'The report could not be downloaded.'));
-                });
+            <button className="quiet-link inline-flex items-center gap-1.5 text-sm" onClick={async () => {
+              setActionError('');
+              try {
+                await downloadAuthorizedPdf(`/reports/${reportId}/download`, `lab-report-${reportId}.pdf`);
+              } catch (requestError) {
+                if (requestError.response?.status === 401) setUser(null);
+                setActionError(await extractApiErrorMessage(requestError, 'The report could not be downloaded.'));
+              }
             }} type="button">
               View uploaded report <ArrowRight aria-hidden="true" size={14} />
             </button>
