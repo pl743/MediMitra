@@ -30,6 +30,7 @@ import { useAuth } from './context/useAuth.js';
 import { getRoleDashboardPath } from './utils/roleNavigation.js';
 import { LabDashboardPage } from './pages/LabDashboardPage.jsx';
 import { AccountProfilePage } from './pages/AccountProfilePage.jsx';
+import { MedicalRecordsPage } from './pages/MedicalRecordsPage.jsx';
 
 function RoleDashboardPage() {
   const { user } = useAuth();
@@ -51,6 +52,14 @@ function App() {
           <Route path="lab-tests/:testId" element={<LabTestDetailPage />} />
           <Route path="labs/:labId" element={<LabDetailsPage />} />
           <Route path="medicines" element={<MedicinesPage />} />
+          <Route
+            path="medical-records"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <MedicalRecordsPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="care-journey"
             element={

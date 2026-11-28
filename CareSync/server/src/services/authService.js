@@ -137,7 +137,7 @@ export async function getCurrentUser(userId) {
 
 export async function updateUserProfile(userId, profileData) {
   const user = await getCurrentUser(userId);
-  for (const field of ['firstName', 'lastName', 'phone']) {
+  for (const field of ['firstName', 'lastName', 'phone', 'age', 'gender', 'city', 'state']) {
     if (profileData[field] !== undefined) user[field] = profileData[field];
   }
   await user.save();

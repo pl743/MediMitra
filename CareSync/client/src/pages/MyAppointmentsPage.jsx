@@ -1,11 +1,28 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3, MapPin } from 'lucide-react';
-import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
-import { SearchPageHeader } from '../components/SearchPageHeader.jsx';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Clock3,
+  Eye,
+  MapPin,
+  Search,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const cancellableStatuses = new Set(['booked', 'confirmed']);
+
+const statusTabs = [
+  ['', 'All'],
+  ['booked', 'Pending / Booked'],
+  ['confirmed', 'Confirmed'],
+  ['completed', 'Completed'],
+  ['cancelled', 'Cancelled'],
+];
 
 function doctorName(appointment) {
   const doctor = appointment.doctorId;
@@ -21,26 +38,32 @@ function formatAppointmentTime(value) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    timeZoneName: 'short',
   }).format(new Date(value));
 }
 
 function statusStyle(status) {
-  if (status === 'completed') return 'bg-emerald-50 text-emerald-800';
-  if (status === 'cancelled' || status === 'no_show') return 'bg-slate-100 text-slate-700';
+  if (status === 'completed') return 'bg-teal-50 text-teal-800';
+  if (status === 'cancelled' || status === 'no_show') return 'bg-slate-100 text-slate-600';
   if (status === 'confirmed') return 'bg-blue-50 text-blue-800';
-  return 'bg-amber-50 text-amber-900';
+  return 'bg-amber-50 text-amber-800';
 }
 
 export function MyAppointmentsPage() {
   const { setUser } = useAuth();
   const [appointmentResult, setAppointmentResult] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
   const [cancellingId, setCancellingId] = useState('');
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const requestKey = `${page}:${reloadKey}`;
+  const requestKey = `${page}:${statusFilter}:${appliedSearch}:${dateFrom}:${dateTo}:${reloadKey}`;
   const isLoading = appointmentResult?.requestKey !== requestKey;
   const appointments = isLoading ? [] : appointmentResult.appointments;
   const error = isLoading ? '' : appointmentResult.error;
@@ -49,7 +72,13 @@ export function MyAppointmentsPage() {
 
   useEffect(() => {
     let active = true;
-    withAuthRefresh(() => api.get('/appointments/my', { params: { page, limit: 10 } }))
+    const params = { page, limit: 10 };
+    if (statusFilter) params.status = statusFilter;
+    if (appliedSearch) params.q = appliedSearch;
+    if (dateFrom) params.from = dateFrom;
+    if (dateTo) params.to = dateTo;
+
+    withAuthRefresh(() => api.get('/appointments/my', { params }))
       .then(({ data }) => {
         if (active) {
           setAppointmentResult({
@@ -78,16 +107,34 @@ export function MyAppointmentsPage() {
     return () => {
       active = false;
     };
-  }, [page, reloadKey, requestKey, setUser]);
+  }, [appliedSearch, dateFrom, dateTo, page, reloadKey, requestKey, setUser, statusFilter]);
+
+  function handleSearchSubmit(event) {
+    event.preventDefault();
+    setPage(1);
+    setAppliedSearch(searchInput.trim());
+  }
+
+  function clearFilters() {
+    setStatusFilter('');
+    setSearchInput('');
+    setAppliedSearch('');
+    setDateFrom('');
+    setDateTo('');
+    setPage(1);
+  }
 
   async function cancelAppointment(appointment) {
     if (!cancellableStatuses.has(appointment.status) || cancellingId) return;
-    if (!window.confirm('Cancel this appointment? The time will be released if cancellation succeeds.')) return;
+    if (!window.confirm('Cancel this appointment? The time slot will be released.')) return;
 
     setCancellingId(appointment._id);
     setActionError('');
+    setActionNotice('');
     try {
       await withAuthRefresh(() => api.patch(`/appointments/${appointment._id}/cancel`, {}));
+      setActionNotice('Appointment cancelled and slot released.');
+      setSelectedAppointment(null);
       setReloadKey((key) => key + 1);
     } catch (requestError) {
       if (requestError.response?.status === 401) setUser(null);
@@ -103,125 +150,283 @@ export function MyAppointmentsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
-      <SearchPageHeader
-        description="Review appointments linked to your patient account. Only you can access this list."
-        eyebrow="Your care"
-        icon={CalendarDays}
-        title="My appointments"
-      />
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-sm font-semibold text-teal-700">My Appointments</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Track upcoming consultations, review past visits, and cancel eligible bookings.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link className="btn-secondary px-4 py-2.5 text-sm" to="/waitlist">
+            My Waitlist
+          </Link>
+          <Link className="btn-primary px-4 py-2.5 text-sm" to="/doctors">
+            <Stethoscope aria-hidden="true" size={16} /> Book Appointment
+          </Link>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap gap-1.5">
+          {statusTabs.map(([value, label]) => (
+            <button
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                statusFilter === value
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+              key={value || 'all'}
+              onClick={() => {
+                setStatusFilter(value);
+                setPage(1);
+              }}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <form className="grid gap-3 md:grid-cols-4" onSubmit={handleSearchSubmit}>
+          <div className="relative md:col-span-2">
+            <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <input
+              aria-label="Search by doctor or reason"
+              className="form-control py-2.5 pl-10 text-sm"
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search doctor name or reason..."
+              type="search"
+              value={searchInput}
+            />
+          </div>
+          <input
+            aria-label="From date"
+            className="form-control py-2.5 text-sm"
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+            type="date"
+            value={dateFrom}
+          />
+          <div className="flex gap-2">
+            <input
+              aria-label="To date"
+              className="form-control py-2.5 text-sm"
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              type="date"
+              value={dateTo}
+            />
+            <button className="btn-primary shrink-0 px-4 py-2.5 text-xs" type="submit">
+              Search
+            </button>
+          </div>
+        </form>
+
+        {(statusFilter || appliedSearch || dateFrom || dateTo) && (
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span>Filters active</span>
+            <button className="font-semibold text-teal-700 hover:underline" onClick={clearFilters} type="button">
+              Clear all filters
+            </button>
+          </div>
+        )}
+      </div>
+
       {actionError && (
-        <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
           {actionError}
         </p>
       )}
-      {isLoading && (
-        <LoadingState label="Loading your appointments" />
+      {actionNotice && (
+        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+          {actionNotice}
+        </p>
       )}
-      {!isLoading && error && (
-        <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
-      )}
+
+      {isLoading && <SkeletonList count={4} />}
+      {!isLoading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
       {!isLoading && !error && appointments.length === 0 && (
         <EmptyState
-          message="When you book an appointment, it will appear here."
-          title="You have no appointments yet"
+          message="No appointments match your current filter. Browse verified doctors to book a new visit."
+          title="No appointments found"
         />
       )}
+
       {!isLoading && !error && appointments.length > 0 && (
-        <div className="space-y-4">
-          {appointments.map((appointment) => {
-            const startTime = appointment.bookingDetails?.slotStartTime;
-            const provider = appointment.providerId;
-            const canCancel = cancellableStatuses.has(appointment.status);
+        <>
+          <div className="space-y-3">
+            {appointments.map((appointment) => {
+              const canCancel = cancellableStatuses.has(appointment.status);
+              return (
+                <article
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)] transition hover:border-teal-200"
+                  key={appointment._id}
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="text-base font-bold text-[#102a43]">{doctorName(appointment)}</h2>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusStyle(
+                            appointment.status
+                          )}`}
+                        >
+                          {appointment.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock3 aria-hidden="true" className="text-teal-700" size={15} />
+                          {formatAppointmentTime(appointment.bookingDetails?.slotStartTime)}
+                        </span>
+                        {appointment.providerId?.name && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin aria-hidden="true" className="text-teal-700" size={15} />
+                            {appointment.providerId.name}
+                          </span>
+                        )}
+                      </div>
+                      {appointment.reasonForVisit && (
+                        <p className="text-sm text-slate-500">Reason: {appointment.reasonForVisit}</p>
+                      )}
+                    </div>
 
-            return (
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={appointment._id}>
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-start gap-4">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-800">
-                      <CalendarDays aria-hidden="true" size={22} />
-                    </span>
-                    <div>
-                      <h2 className="font-bold text-ink">{doctorName(appointment)}</h2>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {provider?.name || appointment.bookingDetails?.providerName || 'Healthcare provider'}
-                      </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="btn-secondary px-3.5 py-2 text-xs"
+                        onClick={() => setSelectedAppointment(appointment)}
+                        type="button"
+                      >
+                        <Eye aria-hidden="true" size={14} /> Details
+                      </button>
+                      {canCancel && (
+                        <button
+                          className="btn-secondary border-rose-200 px-3.5 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                          disabled={cancellingId === appointment._id}
+                          onClick={() => cancelAppointment(appointment)}
+                          type="button"
+                        >
+                          {cancellingId === appointment._id ? 'Cancelling...' : 'Cancel'}
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <span className={`self-start rounded-full px-3 py-1 text-xs font-bold capitalize ${statusStyle(appointment.status)}`}>
-                    {appointment.status.replaceAll('_', ' ')}
-                  </span>
-                </div>
+                </article>
+              );
+            })}
+          </div>
 
-                <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <div>
-                    <dt className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <Clock3 aria-hidden="true" size={14} /> Appointment time
-                    </dt>
-                    <dd className="mt-1 text-sm font-medium text-slate-800">{formatAppointmentTime(startTime)}</dd>
-                  </div>
-                  {provider?.address?.city && (
-                    <div>
-                      <dt className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <MapPin aria-hidden="true" size={14} /> Location
-                      </dt>
-                      <dd className="mt-1 text-sm font-medium text-slate-800">
-                        {[provider.address.city, provider.address.state].filter(Boolean).join(', ')}
-                      </dd>
-                    </div>
-                  )}
-                  {typeof appointment.bookingDetails?.consultationFee === 'number' && (
-                    <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Consultation fee</dt>
-                      <dd className="mt-1 text-sm font-medium text-slate-800">{appointment.bookingDetails.consultationFee}</dd>
-                    </div>
-                  )}
-                  {appointment.reasonForVisit && (
-                    <div className="sm:col-span-2 lg:col-span-3">
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Reason for visit</dt>
-                      <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{appointment.reasonForVisit}</dd>
-                    </div>
-                  )}
-                </dl>
-                {canCancel && (
-                  <div className="mt-5 border-t border-slate-100 pt-4">
-                    <button
-                      className="btn-secondary border-rose-200 text-rose-800 hover:border-rose-300 hover:bg-rose-50"
-                      disabled={Boolean(cancellingId)}
-                      onClick={() => cancelAppointment(appointment)}
-                      type="button"
-                    >
-                      {cancellingId === appointment._id ? 'Cancelling…' : 'Cancel appointment'}
-                    </button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+          {totalPages > 1 && (
+            <nav aria-label="Appointments pagination" className="flex items-center justify-between pt-2">
+              <button
+                className="btn-secondary px-4 py-2 text-xs"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                type="button"
+              >
+                <ArrowLeft aria-hidden="true" size={14} /> Previous
+              </button>
+              <span className="text-xs font-semibold text-slate-600">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                className="btn-secondary px-4 py-2 text-xs"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                type="button"
+              >
+                Next <ArrowRight aria-hidden="true" size={14} />
+              </button>
+            </nav>
+          )}
+        </>
       )}
-      {!isLoading && !error && pagination?.total > 0 && totalPages > 1 && (
-        <nav aria-label="Appointment history pages" className="mt-8 flex items-center justify-between border-t border-slate-200 pt-5">
-          <button
-            className="btn-secondary"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-            type="button"
-          >
-            <ArrowLeft aria-hidden="true" size={16} /> Previous
-          </button>
-          <p className="text-sm text-slate-600" aria-live="polite">
-            Page {pagination.page} of {totalPages} · {pagination.total} appointments
-          </p>
-          <button
-            className="btn-secondary"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-            type="button"
-          >
-            Next <ArrowRight aria-hidden="true" size={16} />
-          </button>
-        </nav>
+
+      {selectedAppointment && (
+        <div
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+          role="dialog"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Appointment Details</p>
+                <h3 className="mt-1 text-lg font-bold text-[#102a43]">{doctorName(selectedAppointment)}</h3>
+              </div>
+              <button
+                aria-label="Close details"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                onClick={() => setSelectedAppointment(null)}
+                type="button"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <dl className="mt-4 space-y-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Status</dt>
+                <dd className="font-semibold capitalize text-[#102a43]">
+                  {selectedAppointment.status.replace('_', ' ')}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Scheduled Time</dt>
+                <dd className="font-medium text-[#102a43]">
+                  {formatAppointmentTime(selectedAppointment.bookingDetails?.slotStartTime)}
+                </dd>
+              </div>
+              {selectedAppointment.providerId?.name && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Clinic / Hospital</dt>
+                  <dd className="font-medium text-[#102a43]">{selectedAppointment.providerId.name}</dd>
+                </div>
+              )}
+              {selectedAppointment.bookingDetails?.consultationFee != null && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Consultation Fee</dt>
+                  <dd className="font-medium text-[#102a43]">
+                    ₹{selectedAppointment.bookingDetails.consultationFee}
+                  </dd>
+                </div>
+              )}
+              {selectedAppointment.reasonForVisit && (
+                <div>
+                  <dt className="text-slate-500">Reason for Visit</dt>
+                  <dd className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
+                    {selectedAppointment.reasonForVisit}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+              {cancellableStatuses.has(selectedAppointment.status) && (
+                <button
+                  className="btn-secondary border-rose-200 px-4 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                  disabled={cancellingId === selectedAppointment._id}
+                  onClick={() => cancelAppointment(selectedAppointment)}
+                  type="button"
+                >
+                  {cancellingId === selectedAppointment._id ? 'Cancelling...' : 'Cancel Appointment'}
+                </button>
+              )}
+              <button
+                className="btn-primary px-4 py-2 text-xs"
+                onClick={() => setSelectedAppointment(null)}
+                type="button"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

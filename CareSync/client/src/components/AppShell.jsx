@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
+import { PatientPortalShell } from './PatientPortalShell.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
@@ -102,6 +103,35 @@ export function AppShell() {
   }
 
   const closeMenu = () => setIsMenuOpen(false);
+
+  const patientPortalPrefixes = [
+    '/dashboard',
+    '/doctors',
+    '/appointments',
+    '/lab-tests',
+    '/lab-bookings',
+    '/labs',
+    '/medical-records',
+    '/prescriptions',
+    '/medicines',
+    '/reservations',
+    '/care-journey',
+    '/consents',
+    '/notifications',
+    '/profile',
+    '/waitlist',
+  ];
+
+  if (
+    user?.role === 'patient' &&
+    patientPortalPrefixes.some((prefix) => location.pathname.startsWith(prefix))
+  ) {
+    return (
+      <PatientPortalShell>
+        <Outlet />
+      </PatientPortalShell>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">

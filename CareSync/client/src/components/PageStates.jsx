@@ -35,3 +35,39 @@ export function EmptyState({ title, message }) {
     </div>
   );
 }
+
+export function SkeletonCards({ count = 6 }) {
+  return (
+    <div aria-busy="true" aria-label="Loading statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }, (_, index) => (
+        <div className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5" key={index}>
+          <div className="flex items-center justify-between">
+            <div className="h-11 w-11 rounded-xl bg-slate-100" />
+            <div className="h-4 w-4 rounded bg-slate-100" />
+          </div>
+          <div className="mt-5 h-3.5 w-32 rounded bg-slate-100" />
+          <div className="mt-2.5 h-8 w-16 rounded bg-slate-200" />
+          <div className="mt-3 h-3 w-44 rounded bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonList({ count = 4 }) {
+  return (
+    <div aria-busy="true" aria-label="Loading records" className="space-y-3">
+      {Array.from({ length: count }, (_, index) => (
+        <div className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5" key={index}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2.5">
+              <div className="h-4 w-48 rounded bg-slate-200" />
+              <div className="h-3.5 w-64 rounded bg-slate-100" />
+            </div>
+            <div className="h-9 w-28 rounded-xl bg-slate-100" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

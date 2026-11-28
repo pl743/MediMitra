@@ -130,12 +130,46 @@ export async function bookAppointment(req, res, next) {
 
 export async function getMyAppointments(req, res, next) {
   try {
-    const { status, page = 1, limit = 10 } = req.query;
+    const { status, q, from, to, page = 1, limit = 10 } = req.query;
     const filter = { patientId: req.user.id };
-    if (status) filter.status = status;
+    if (status) {
+      const allowedStatuses = ['booked', 'confirmed', 'completed', 'cancelled', 'no_show'];
+      if (!allowedStatuses.includes(status)) {
+        throw new AppError('Invalid appointment status filter', 400);
+      }
+      filter.status = status;
+    }
 
-    const pageNum = Math.max(1, parseInt(page));
-    const limitNum = Math.min(50, parseInt(limit));
+    if (typeof q === 'string' && q.trim()) {
+      const escaped = q.trim().slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filter.$or = [
+        { 'bookingDetails.doctorName': regex },
+        { 'bookingDetails.providerName': regex },
+        { reasonForVisit: regex },
+      ];
+    }
+
+    if (from || to) {
+      const dateRange = {};
+      if (from) {
+        const fromDate = new Date(from);
+        if (!Number.isNaN(fromDate.getTime())) dateRange.$gte = fromDate;
+      }
+      if (to) {
+        const toDate = new Date(to);
+        if (!Number.isNaN(toDate.getTime())) {
+          toDate.setHours(23, 59, 59, 999);
+          dateRange.$lte = toDate;
+        }
+      }
+      if (Object.keys(dateRange).length > 0) {
+        filter['bookingDetails.slotStartTime'] = dateRange;
+      }
+    }
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
 
     const [appointments, total] = await Promise.all([
       Appointment.find(filter)

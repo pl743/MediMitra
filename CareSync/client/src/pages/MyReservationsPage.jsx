@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Clock3, PackageCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, PackageCheck, Pill } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { SearchPageHeader } from '../components/SearchPageHeader.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -82,6 +83,11 @@ export function MyReservationsPage() {
         icon={PackageCheck}
         title="My reservations"
       />
+      <div className="mb-6 flex flex-wrap gap-2">
+        <Link className="btn-primary px-4 py-2 text-xs" to="/medicines">
+          <Pill aria-hidden="true" size={14} /> Search &amp; Reserve Medicines
+        </Link>
+      </div>
       {actionError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
       {loading && (
         <LoadingState label="Loading your reservations" />

@@ -3,11 +3,13 @@ import { ArrowLeft, ArrowRight, MapPin, Microscope } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { SearchPageHeader, SearchBox } from '../components/SearchPageHeader.jsx';
+import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage } from '../services/api.js';
 
 const categories = ['blood', 'urine', 'imaging', 'pathology', 'cardiology', 'neurology', 'other'];
 
 export function LabTestsPage() {
+  const { user } = useAuth();
   const [testName, setTestName] = useState('');
   const [appliedTestName, setAppliedTestName] = useState('');
   const [category, setCategory] = useState('');
@@ -128,6 +130,13 @@ export function LabTestsPage() {
       />
 
       <section aria-labelledby="test-search-title">
+        {user?.role === 'patient' && (
+          <div className="mb-6 flex flex-wrap gap-2">
+            <Link className="btn-secondary px-4 py-2 text-xs" to="/lab-bookings">
+              View My Lab Bookings <ArrowRight aria-hidden="true" size={14} />
+            </Link>
+          </div>
+        )}
         <h2 className="text-xl font-bold text-ink" id="test-search-title">Search the test catalog</h2>
         <div aria-label="Search lab tests" className="card-shadow mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="grid gap-4 lg:grid-cols-[1fr_240px]">
