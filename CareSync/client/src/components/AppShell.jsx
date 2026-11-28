@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Brand } from './Brand.jsx';
 import { PatientPortalShell } from './PatientPortalShell.jsx';
 import { LabStaffPortalShell } from './LabStaffPortalShell.jsx';
+import { PharmacyStaffPortalShell } from './PharmacyStaffPortalShell.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
@@ -57,9 +58,11 @@ const roleNavigation = {
     { to: '/profile', label: 'Account profile' },
   ],
   pharmacist: [
-    { to: '/pharmacy/inventory', label: 'Pharmacy inventory' },
+    { to: '/pharmacy', label: 'Overview' },
+    { to: '/pharmacy/orders', label: 'Prescription orders' },
+    { to: '/pharmacy/inventory', label: 'Medicine inventory' },
     { to: '/notifications', label: 'Notifications' },
-    { to: '/profile', label: 'Account profile' },
+    { to: '/profile', label: 'My profile' },
   ],
 };
 
@@ -86,7 +89,7 @@ export function AppShell() {
       : user?.role === 'admin'
         ? adminNavigation
         : user?.role === 'pharmacist'
-      ? [...navigation, { to: '/pharmacy/inventory', label: 'Pharmacy inventory' }, { to: '/notifications', label: 'Notifications' }]
+      ? [{ to: '/pharmacy', label: 'Pharmacy portal' }, { to: '/notifications', label: 'Notifications' }]
       : user
         ? [...navigation, { to: '/notifications', label: 'Notifications' }]
     : navigation;
@@ -135,6 +138,18 @@ export function AppShell() {
       <LabStaffPortalShell>
         <Outlet />
       </LabStaffPortalShell>
+    );
+  }
+
+  if (
+    user?.role === 'pharmacist' &&
+    !location.pathname.startsWith('/login') &&
+    !location.pathname.startsWith('/register')
+  ) {
+    return (
+      <PharmacyStaffPortalShell>
+        <Outlet />
+      </PharmacyStaffPortalShell>
     );
   }
 

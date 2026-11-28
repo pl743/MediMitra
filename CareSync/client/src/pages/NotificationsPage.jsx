@@ -6,7 +6,15 @@ import { SearchPageHeader } from '../components/SearchPageHeader.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
-function notificationLink(notification) {
+function notificationLink(notification, role) {
+  if (role === 'pharmacist') {
+    if (notification.relatedModel === 'PrescriptionOrder') return '/pharmacy/orders';
+    if (notification.relatedModel === 'Inventory') return '/pharmacy/low-stock';
+    if (notification.relatedModel === 'MedicineBatch') return '/pharmacy/batches';
+    if (notification.relatedModel === 'PurchaseRequest') return '/pharmacy/purchase-requests';
+    if (notification.relatedModel === 'Reservation') return '/pharmacy/orders';
+    return null;
+  }
   if (
     notification.relatedId &&
     (notification.relatedModel === 'Appointment' || notification.relatedModel === 'LabBooking')
@@ -14,6 +22,7 @@ function notificationLink(notification) {
     const refId = encodeURIComponent(notification.relatedId);
     return `/care-journey?refModel=${notification.relatedModel}&refId=${refId}`;
   }
+  if (notification.relatedModel === 'PrescriptionOrder') return '/prescriptions';
   if (notification.relatedModel === 'Reservation') return '/reservations/my';
   if (notification.relatedModel === 'Waitlist') return '/waitlist';
   if (notification.relatedModel === 'CareJourney') return '/care-journey';
@@ -147,7 +156,7 @@ export function NotificationsPage() {
           {notifications.map((notification) => {
             const href = user.role === 'lab_staff' && notification.relatedModel === 'LabBooking'
               ? '/lab-dashboard#bookings'
-              : notificationLink(notification);
+              : notificationLink(notification, user.role);
             return (
               <article
                 className={`rounded-2xl border p-5 shadow-sm ${notification.isRead ? 'border-slate-200 bg-white' : 'border-teal-200 bg-teal-50/50'}`}

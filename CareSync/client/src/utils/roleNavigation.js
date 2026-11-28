@@ -7,7 +7,7 @@ export function getRoleDashboardPath(role) {
     case 'admin':
       return '/admin/dashboard';
     case 'pharmacist':
-      return '/pharmacy/inventory';
+      return '/pharmacy';
     case 'patient':
     default:
       return '/dashboard';

@@ -32,6 +32,7 @@ const initialData = {
   medicines: [],
   inventory: [],
   patients: [],
+  purchaseRequests: [],
 };
 
 const adminSections = [
@@ -192,6 +193,7 @@ export function AdminDashboardPage() {
           medicines,
           inventory,
           labProvidersResponse,
+          purchaseRequestsResponse,
         ] = await Promise.all([
           withAuthRefresh(() => api.get('/admin/analytics')),
           withAuthRefresh(() => api.get('/admin/providers', {
@@ -219,6 +221,7 @@ export function AdminDashboardPage() {
           withAuthRefresh(() => api.get('/admin/providers', {
             params: { type: 'laboratory', page: 1, limit: 100 },
           })),
+          withAuthRefresh(() => api.get('/admin/purchase-requests', { params: { page: 1, limit: 50 } })),
         ]);
 
         if (!active) return;
@@ -254,6 +257,7 @@ export function AdminDashboardPage() {
           medicines,
           inventory,
           patients: patientsResponse.data.data.users,
+          purchaseRequests: purchaseRequestsResponse.data.data.requests || [],
         });
         setError('');
       } catch (requestError) {
@@ -282,6 +286,29 @@ export function AdminDashboardPage() {
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'Provider status could not be updated.'));
       setLoading(false);
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function reviewPurchaseRequest(requestId, status) {
+    setBusyId(requestId);
+    setActionError('');
+    setActionNotice('');
+    try {
+      const reviewNote = status === 'rejected'
+        ? (window.prompt('Enter rejection note for pharmacy staff:') || '').trim()
+        : 'Approved for replenishment';
+      if (status === 'rejected' && reviewNote.length < 3) {
+        setActionError('A rejection note of at least 3 characters is required.');
+        setBusyId('');
+        return;
+      }
+      await withAuthRefresh(() => api.patch(`/admin/purchase-requests/${requestId}/review`, { status, reviewNote }));
+      setActionNotice(`Purchase request ${status}.`);
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      setActionError(getApiErrorMessage(requestError, 'Could not review purchase request.'));
     } finally {
       setBusyId('');
     }
@@ -916,6 +943,26 @@ export function AdminDashboardPage() {
                   <p className="mt-1 text-sm text-slate-700">Review inventory history and reservation activity across registered pharmacies. Only Pharmacy Staff can modify stock or respond to reservations.</p>
                   <Link className="btn-primary mt-4" to="/pharmacy/inventory">Open monitoring workspace</Link>
                 </div>
+                <h3 className="mt-8 font-bold text-ink">Pharmacy purchase requests</h3>
+                {data.purchaseRequests.length === 0 ? <p className="mt-3 text-sm text-slate-600">No pharmacy purchase requests submitted yet.</p> : (
+                  <ul className="mt-3 space-y-3">
+                    {data.purchaseRequests.map((reqItem) => (
+                      <li className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between" key={reqItem._id}>
+                        <div>
+                          <p className="font-semibold text-ink">{reqItem.pharmacyId?.name || 'Pharmacy'} · {reqItem.items?.length || 0} item(s) · <span className="capitalize">{reqItem.status}</span></p>
+                          <p className="text-xs text-slate-600">{(reqItem.items || []).map((i) => `${i.medicineName} (${i.requestedQuantity})`).join(', ')}</p>
+                          {reqItem.notes && <p className="mt-1 text-xs text-slate-500">Note: {reqItem.notes}</p>}
+                        </div>
+                        {reqItem.status === 'pending' && (
+                          <div className="flex flex-wrap gap-2">
+                            <button className="btn-primary px-3 py-1.5 text-xs" disabled={busyId === reqItem._id} onClick={() => reviewPurchaseRequest(reqItem._id, 'approved')} type="button">Approve</button>
+                            <button className="btn-secondary border-rose-200 px-3 py-1.5 text-xs text-rose-800" disabled={busyId === reqItem._id} onClick={() => reviewPurchaseRequest(reqItem._id, 'rejected')} type="button">Reject</button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             )}
 

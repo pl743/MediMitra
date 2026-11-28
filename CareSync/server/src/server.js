@@ -10,8 +10,10 @@
  * in tests without accidentally starting the server.
  */
 
+import http from 'node:http';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { initSocket } from './config/socket.js';
 import { logger } from './utils/logger.js';
 import app from './app.js';
 import { startReservationExpiryJob } from './services/reservationExpiryService.js';
@@ -34,7 +36,10 @@ async function startServer() {
   waitlistExpiryTimer = startWaitlistExpiryJob();
   emailOutboxTimer = startEmailOutboxWorker();
 
-  const server = app.listen(PORT, () => {
+  const httpServer = http.createServer(app);
+  initSocket(httpServer);
+
+  const server = httpServer.listen(PORT, () => {
     logger.info(`CareSync server running on port ${PORT} in ${env.NODE_ENV} mode`);
     logger.info(`Health check: http://localhost:${PORT}/api/v1/health`);
   });

@@ -5,6 +5,7 @@
 import { Medicine } from '../models/Medicine.js';
 import { getAssignedPharmacyId } from '../services/pharmacyAccessService.js';
 import { AppError } from '../utils/AppError.js';
+import { safeWriteAuditLog } from '../utils/audit.js';
 
 function validateId(id) {
   if (!/^[a-f\d]{24}$/i.test(id)) throw new AppError('Invalid ID format', 400);
@@ -77,6 +78,12 @@ export async function createMedicine(req, res, next) {
   try {
     const pharmacyId = await getAssignedPharmacyId(req.user);
     const medicine = await Medicine.create({ ...req.validatedData, pharmacyId });
+    await safeWriteAuditLog(req, {
+      action: 'pharmacy.medicine.added',
+      resourceType: 'Medicine',
+      resourceId: medicine._id,
+      metadata: { brandName: medicine.brandName, genericName: medicine.genericName },
+    });
     res.status(201).json({ success: true, data: { medicine } });
   } catch (error) {
     next(error);
@@ -93,6 +100,12 @@ export async function updateMedicine(req, res, next) {
       { new: true, runValidators: true }
     );
     if (!medicine) throw new AppError('Medicine not found', 404);
+    await safeWriteAuditLog(req, {
+      action: 'pharmacy.medicine.updated',
+      resourceType: 'Medicine',
+      resourceId: medicine._id,
+      metadata: { fields: Object.keys(req.validatedData) },
+    });
     res.status(200).json({ success: true, data: { medicine } });
   } catch (error) {
     next(error);
