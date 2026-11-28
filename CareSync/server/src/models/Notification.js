@@ -29,6 +29,9 @@ const notificationSchema = new mongoose.Schema(
         'lab_booking_created',
         'lab_booking_confirmed',
         'lab_booking_updated',
+        'lab_request_urgent',
+        'lab_verification_rejected',
+        'lab_report_approved',
         'report_ready',
         'reservation_confirmed',
         'reservation_rejected',
@@ -46,7 +49,7 @@ const notificationSchema = new mongoose.Schema(
     // Link to the related record for deep-linking
     relatedModel: {
       type: String,
-      enum: ['Appointment', 'LabBooking', 'Reservation', 'Waitlist', 'CareJourney', null],
+      enum: ['Appointment', 'LabBooking', 'LabReport', 'Reservation', 'Waitlist', 'CareJourney', null],
     },
     relatedId: { type: mongoose.Schema.Types.ObjectId },
   },

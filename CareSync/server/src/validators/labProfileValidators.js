@@ -20,3 +20,16 @@ export const labProfileUpdateSchema = z.object({
 export const reportUploadSchema = z.object({
   summary: z.string().trim().max(2000).optional(),
 });
+
+export const reportVerificationSchema = z.object({
+  status: z.enum(['approved', 'rejected']),
+  reason: z.string().trim().max(500).optional(),
+}).superRefine((value, context) => {
+  if (value.status === 'rejected' && !value.reason) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['reason'],
+      message: 'A reason is required when rejecting a report',
+    });
+  }
+});

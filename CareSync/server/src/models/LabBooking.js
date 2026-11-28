@@ -2,8 +2,9 @@
  * LabBooking.js — Patient booking for a diagnostic test at a lab.
  *
  * Status flow:
- *   requested → confirmed → sample_collected → processing → report_ready
- *            → cancelled
+ *   requested → confirmed → sample_collected → processing → completed
+ *            → awaiting_verification → report_ready
+ *            → rejected / cancelled
  */
 
 import mongoose from 'mongoose';
@@ -38,8 +39,50 @@ const labBookingSchema = new mongoose.Schema(
     scheduledAt: { type: Date, required: true },
     status: {
       type: String,
-      enum: ['requested', 'confirmed', 'sample_collected', 'processing', 'report_ready', 'cancelled'],
+      enum: [
+        'requested',
+        'confirmed',
+        'rejected',
+        'sample_collected',
+        'processing',
+        'completed',
+        'awaiting_verification',
+        'report_ready',
+        'cancelled',
+      ],
       default: 'requested',
+    },
+    priority: {
+      type: String,
+      enum: ['routine', 'urgent'],
+      default: 'routine',
+    },
+    rejectionReason: { type: String, maxlength: 500 },
+    sample: {
+      status: { type: String, enum: ['pending', 'collected', 'not_collected'], default: 'pending' },
+      type: { type: String, trim: true, maxlength: 100 },
+      collectedAt: Date,
+      collectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      notCollectedAt: Date,
+      recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      notes: { type: String, maxlength: 1000 },
+      notCollectedReason: { type: String, maxlength: 500 },
+    },
+    processing: {
+      startedAt: Date,
+      completedAt: Date,
+      startedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      notes: { type: String, maxlength: 1000 },
+    },
+    testResult: {
+      value: mongoose.Schema.Types.Mixed,
+      unit: { type: String, trim: true, maxlength: 50 },
+      referenceRange: { type: String, trim: true, maxlength: 100 },
+      observations: { type: String, trim: true, maxlength: 2000 },
+      status: { type: String, enum: ['draft', 'submitted'] },
+      enteredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      updatedAt: Date,
+      submittedAt: Date,
     },
     // Snapshot of the price at time of booking
     bookingDetails: {
@@ -60,5 +103,6 @@ const labBookingSchema = new mongoose.Schema(
 
 labBookingSchema.index({ patientId: 1, status: 1, createdAt: -1 });
 labBookingSchema.index({ labId: 1, status: 1, scheduledAt: 1 });
+labBookingSchema.index({ labId: 1, priority: 1, status: 1 });
 
 export const LabBooking = mongoose.model('LabBooking', labBookingSchema);

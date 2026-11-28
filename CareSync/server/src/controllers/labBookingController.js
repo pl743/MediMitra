@@ -18,8 +18,11 @@ import {
 const bookingStatuses = [
   'requested',
   'confirmed',
+  'rejected',
   'sample_collected',
   'processing',
+  'completed',
+  'awaiting_verification',
   'report_ready',
   'cancelled',
 ];
@@ -62,6 +65,7 @@ async function canManageLab(user, labId) {
     _id: labId,
     type: 'laboratory',
     managedBy: user.id,
+    isActive: true,
   }));
 }
 
@@ -73,6 +77,7 @@ export async function createLabBooking(req, res, next) {
       collectionType,
       scheduledAt,
       collectionAddress,
+      priority,
     } = req.validatedData;
 
     const [lab, test] = await Promise.all([
@@ -107,6 +112,7 @@ export async function createLabBooking(req, res, next) {
       collectionType,
       scheduledAt: scheduledDate,
       status: 'requested',
+      priority: priority || 'routine',
       bookingDetails: {
         testName: test.name,
         labName: lab.name,
@@ -127,9 +133,11 @@ export async function createLabBooking(req, res, next) {
       try {
         await createNotification({
           userId: lab.managedBy,
-          type: 'general',
-          title: 'New laboratory booking',
-          message: `A patient requested ${test.name} at ${lab.name}.`,
+          type: booking.priority === 'urgent' ? 'lab_request_urgent' : 'lab_booking_created',
+          title: booking.priority === 'urgent' ? 'Urgent lab request' : 'New laboratory booking',
+          message: booking.priority === 'urgent'
+            ? 'An urgent test request is waiting for your laboratory.'
+            : 'A new test request is waiting for your laboratory.',
           relatedModel: 'LabBooking',
           relatedId: booking._id,
           dedupeKey: `lab_booking_assigned:${booking._id}`,
@@ -176,7 +184,7 @@ export async function getMyLabBookings(req, res, next) {
       LabBooking.find(filter)
         .populate('labId', 'name address phone')
         .populate('testId', 'name category sampleType reportTurnaround')
-        .populate('reportId', '_id originalFilename uploadedAt')
+        .populate('reportId', '_id originalFilename uploadedAt verificationStatus')
         .sort({ scheduledAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -201,6 +209,7 @@ export async function getLabQueue(req, res, next) {
       const managedLabs = await Provider.find({
         type: 'laboratory',
         managedBy: req.user.id,
+        isActive: true,
       }).distinct('_id');
       filter.labId = { $in: managedLabs };
     }
@@ -230,16 +239,29 @@ export async function getLabBookingById(req, res, next) {
   try {
     validateId(req.params.id);
     const booking = await LabBooking.findById(req.params.id)
+      .select('patientId labId testId collectionType scheduledAt status priority rejectionReason bookingDetails reportId sample processing testResult createdAt updatedAt')
+      .populate('patientId', 'firstName lastName')
       .populate('labId', 'name address phone')
-      .populate('testId', 'name category sampleType reportTurnaround');
+      .populate('testId', 'name category sampleType reportTurnaround resultType resultUnit referenceRange');
     if (!booking) throw new AppError('Lab booking not found', 404);
 
-    const isOwner = booking.patientId.toString() === req.user.id;
+    const patientId = booking.patientId?._id || booking.patientId;
+    const isOwner = patientId.toString() === req.user.id;
     if (!isOwner && !(await canManageLab(req.user, booking.labId._id || booking.labId))) {
       throw new AppError('Access denied', 403);
     }
 
-    res.status(200).json({ success: true, data: { booking } });
+    const responseBooking = booking.toObject();
+    if (req.user.role === 'lab_staff') {
+      responseBooking.bookingDetails = {
+        testName: booking.bookingDetails?.testName,
+        labName: booking.bookingDetails?.labName,
+        ...(booking.collectionType === 'home_collection'
+          ? { collectionAddress: booking.bookingDetails?.collectionAddress }
+          : {}),
+      };
+    }
+    res.status(200).json({ success: true, data: { booking: responseBooking } });
   } catch (error) {
     next(error);
   }

@@ -1,23 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Microscope, Pencil, Plus, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Microscope, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
-
-const nextStatus = {
-  requested: 'confirmed',
-  confirmed: 'sample_collected',
-  sample_collected: 'processing',
-  processing: 'report_ready',
-};
 
 const statusLabels = {
   requested: 'Pending confirmation',
   confirmed: 'Confirmed',
   sample_collected: 'Sample collected',
   processing: 'Processing',
-  report_ready: 'Completed',
+  completed: 'Completed',
+  awaiting_verification: 'Awaiting verification',
+  report_ready: 'Published',
+  rejected: 'Rejected',
   cancelled: 'Cancelled',
 };
 
@@ -39,6 +35,9 @@ export function LabDashboardPage() {
     sampleType: '',
     preparations: '',
     reportTurnaround: '',
+    resultType: 'text',
+    resultUnit: '',
+    referenceRange: '',
   });
   const [editingTest, setEditingTest] = useState(null);
   const [testSaving, setTestSaving] = useState(false);
@@ -125,45 +124,6 @@ export function LabDashboardPage() {
     };
   }, [selectedLabId, reloadKey]);
 
-  async function updateBookingStatus(booking, status) {
-    setBusyId(booking._id);
-    setActionError('');
-    setNotice('');
-    try {
-      await withAuthRefresh(() => api.patch(`/lab-bookings/${booking._id}/status`, { status }));
-      setNotice(`Booking status updated to ${statusLabels[status].toLowerCase()}.`);
-      setReloadKey((key) => key + 1);
-    } catch (requestError) {
-      if (requestError.response?.status === 401) setUser(null);
-      setActionError(getApiErrorMessage(requestError, 'The booking status could not be updated.'));
-    } finally {
-      setBusyId('');
-    }
-  }
-
-  async function uploadReport(event, booking) {
-    event.preventDefault();
-    const file = event.currentTarget.elements.report.files[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append('report', file);
-    setBusyId(booking._id);
-    setActionError('');
-    setNotice('');
-    try {
-      await withAuthRefresh(() => api.post(`/reports/upload/${booking._id}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      }));
-      setNotice('The report was uploaded securely. Review it and publish it when ready.');
-      setReloadKey((key) => key + 1);
-    } catch (requestError) {
-      if (requestError.response?.status === 401) setUser(null);
-      setActionError(getApiErrorMessage(requestError, 'The report could not be uploaded.'));
-    } finally {
-      setBusyId('');
-    }
-  }
-
   async function saveLabProfile(event) {
     event.preventDefault();
     if (!profileDraft) return;
@@ -201,7 +161,7 @@ export function LabDashboardPage() {
         setNotice('Lab test added to your laboratory catalog.');
       }
       setEditingTest(null);
-      setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '' });
+      setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '', resultType: 'text', resultUnit: '', referenceRange: '' });
       setReloadKey((key) => key + 1);
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'The lab test could not be saved.'));
@@ -219,6 +179,9 @@ export function LabDashboardPage() {
       sampleType: test.sampleType || '',
       preparations: test.preparations || '',
       reportTurnaround: test.reportTurnaround || '',
+      resultType: test.resultType || 'text',
+      resultUnit: test.resultUnit || '',
+      referenceRange: test.referenceRange || '',
     });
   }
 
@@ -248,14 +211,7 @@ export function LabDashboardPage() {
 
   function renderBooking(booking) {
     const status = booking.status;
-    const next = nextStatus[status];
     const reportId = booking.reportId?._id || booking.reportId;
-    let nextActionLabel = '';
-    if (next === 'report_ready') {
-      nextActionLabel = 'Publish report';
-    } else if (next) {
-      nextActionLabel = `Mark ${statusLabels[next].toLowerCase()}`;
-    }
 
     return (
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={booking._id}>
@@ -270,18 +226,6 @@ export function LabDashboardPage() {
           </div>
           <span className="self-start rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900">{statusLabels[status] || status}</span>
         </div>
-
-        {status === 'processing' && !reportId && (
-          <form className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-end" onSubmit={(event) => uploadReport(event, booking)}>
-            <label className="flex-1 text-sm font-semibold text-slate-700">
-              Upload report (PDF)
-              <input accept="application/pdf,.pdf" className="form-control mt-1.5" name="report" required type="file" />
-            </label>
-            <button className="btn-primary" disabled={busyId === booking._id} type="submit">
-              <Upload aria-hidden="true" size={16} /> {busyId === booking._id ? 'Uploading…' : 'Upload report'}
-            </button>
-          </form>
-        )}
 
         <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
           {reportId && (
@@ -303,16 +247,7 @@ export function LabDashboardPage() {
               View uploaded report <ArrowRight aria-hidden="true" size={14} />
             </button>
           )}
-          {next && (
-            <button
-              className="btn-secondary"
-              disabled={busyId === booking._id || (next === 'report_ready' && !reportId)}
-              onClick={() => updateBookingStatus(booking, next)}
-              type="button"
-            >
-              {busyId === booking._id ? 'Updating…' : nextActionLabel}
-            </button>
-          )}
+          <Link className="btn-secondary" to="/lab-dashboard/requests">Open workflow</Link>
         </div>
       </article>
     );
@@ -328,7 +263,10 @@ export function LabDashboardPage() {
             Manage bookings and reports only for laboratories assigned to your staff account.
           </p>
         </div>
-        <Link className="btn-secondary" to="/notifications"><Bell aria-hidden="true" size={16} /> Notifications</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link className="btn-primary" to="/lab-dashboard"><Microscope aria-hidden="true" size={16} /> Open lab workflow</Link>
+          <Link className="btn-secondary" to="/notifications"><Bell aria-hidden="true" size={16} /> Notifications</Link>
+        </div>
       </div>
 
       {actionError && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
@@ -402,11 +340,23 @@ export function LabDashboardPage() {
               <label className="text-sm font-semibold text-slate-700">Report turnaround
                 <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, reportTurnaround: event.target.value }))} value={testDraft.reportTurnaround} />
               </label>
+              <label className="text-sm font-semibold text-slate-700">Result format
+                <select className="form-control mt-1.5" onChange={(event) => setTestDraft((current) => ({ ...current, resultType: event.target.value }))} value={testDraft.resultType}>
+                  <option value="text">Text</option>
+                  <option value="numeric">Numeric</option>
+                </select>
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Result unit
+                <input className="form-control mt-1.5" maxLength={50} onChange={(event) => setTestDraft((current) => ({ ...current, resultUnit: event.target.value }))} value={testDraft.resultUnit} />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Reference range
+                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, referenceRange: event.target.value }))} value={testDraft.referenceRange} />
+              </label>
               <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-3">
                 <button className="btn-primary" disabled={testSaving || testsLoading} type="submit">
                   <Plus aria-hidden="true" size={16} /> {testSaving ? 'Saving…' : editingTest ? 'Save test changes' : 'Add lab test'}
                 </button>
-                {editingTest && <button className="btn-secondary" onClick={() => { setEditingTest(null); setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '' }); }} type="button">Cancel edit</button>}
+                {editingTest && <button className="btn-secondary" onClick={() => { setEditingTest(null); setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '', resultType: 'text', resultUnit: '', referenceRange: '' }); }} type="button">Cancel edit</button>}
               </div>
             </form>
             <div className="mt-5">
@@ -421,7 +371,7 @@ export function LabDashboardPage() {
                     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={test._id}>
                       <div>
                         <div className="flex items-center gap-2"><p className="font-semibold text-slate-800">{test.name}</p><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${test.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{test.isActive ? 'Active' : 'Inactive'}</span></div>
-                        <p className="mt-1 text-xs capitalize text-slate-500">{test.category} · {test.sampleType || 'Sample unspecified'} · {test.reportTurnaround || 'Turnaround unspecified'}</p>
+                        <p className="mt-1 text-xs capitalize text-slate-500">{test.category} · {test.sampleType || 'Sample unspecified'} · {test.resultType || 'text'} result{test.resultUnit ? ` · ${test.resultUnit}` : ''}{test.referenceRange ? ` · Ref: ${test.referenceRange}` : ''} · {test.reportTurnaround || 'Turnaround unspecified'}</p>
                         {test.description && <p className="mt-1 text-sm text-slate-600">{test.description}</p>}
                       </div>
                       <div className="flex flex-wrap gap-2">

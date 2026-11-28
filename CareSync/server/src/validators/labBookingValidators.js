@@ -9,6 +9,7 @@ export const createLabBookingSchema = z
     collectionType: z.enum(['lab_visit', 'home_collection']),
     scheduledAt: z.string().datetime({ offset: true }),
     collectionAddress: z.string().trim().min(5).max(500).optional(),
+    priority: z.enum(['routine', 'urgent']).optional(),
   })
   .superRefine((booking, context) => {
     if (new Date(booking.scheduledAt).getTime() <= Date.now()) {
@@ -33,5 +34,5 @@ export const cancelLabBookingSchema = z.object({
 });
 
 export const updateLabBookingStatusSchema = z.object({
-  status: z.enum(['confirmed', 'sample_collected', 'processing', 'report_ready', 'cancelled']),
+  status: z.enum(['confirmed', 'sample_collected', 'processing', 'completed']),
 });
