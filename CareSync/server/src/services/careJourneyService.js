@@ -18,11 +18,11 @@ const appointmentEventStatuses = {
 };
 
 const labEventStatuses = {
-  lab_booking_created: ['requested', 'confirmed', 'cancelled', 'sample_collected', 'processing', 'report_ready'],
-  lab_booking_confirmed: ['confirmed', 'sample_collected', 'processing', 'report_ready'],
+  lab_booking_created: ['requested', 'confirmed', 'rejected', 'cancelled', 'sample_collected', 'processing', 'completed', 'awaiting_verification', 'report_ready'],
+  lab_booking_confirmed: ['confirmed', 'sample_collected', 'processing', 'completed', 'awaiting_verification', 'report_ready'],
   lab_booking_cancelled: ['cancelled'],
-  sample_collected: ['sample_collected', 'processing', 'report_ready'],
-  lab_processing: ['processing', 'report_ready'],
+  sample_collected: ['sample_collected', 'processing', 'completed', 'awaiting_verification', 'report_ready'],
+  lab_processing: ['processing', 'completed', 'awaiting_verification', 'report_ready'],
   report_ready: ['report_ready'],
 };
 

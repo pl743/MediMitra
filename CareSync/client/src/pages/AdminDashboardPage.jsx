@@ -9,6 +9,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { ErrorState, LoadingState } from '../components/PageStates.jsx';
+import { LabReportVerificationPanel } from '../components/LabReportVerificationPanel.jsx';
 import { Link } from 'react-router-dom';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
@@ -40,6 +41,7 @@ const adminSections = [
   ['appointments', 'Appointments', CalendarDays],
   ['labs', 'Lab Management', Building2],
   ['labbookings', 'Lab Bookings', ClipboardCheck],
+  ['labreports', 'Lab Report Verification', BadgeCheck],
   ['providers', 'Pharmacy Management', Building2],
   ['medicines', 'Medicine Inventory', Pill],
   ['reports', 'Reports & Analytics', Activity],
@@ -856,6 +858,8 @@ export function AdminDashboardPage() {
                 </ul>}
               </section>
             )}
+
+            {section === 'labreports' && <LabReportVerificationPanel />}
 
             {section === 'medicines' && (
               <section>

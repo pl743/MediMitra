@@ -19,7 +19,10 @@ const statusTabs = [
   ['confirmed', 'Confirmed'],
   ['sample_collected', 'Sample Collected'],
   ['processing', 'Processing'],
+  ['completed', 'Completed'],
+  ['awaiting_verification', 'Awaiting Verification'],
   ['report_ready', 'Report Ready'],
+  ['rejected', 'Rejected'],
   ['cancelled', 'Cancelled'],
 ];
 
@@ -35,8 +38,9 @@ function formatScheduledAt(value) {
 }
 
 function statusStyle(status) {
-  if (status === 'report_ready') return 'bg-emerald-50 text-emerald-800';
-  if (status === 'cancelled') return 'bg-slate-100 text-slate-600';
+  if (status === 'report_ready' || status === 'completed') return 'bg-emerald-50 text-emerald-800';
+  if (status === 'cancelled' || status === 'rejected') return 'bg-slate-100 text-slate-600';
+  if (status === 'awaiting_verification') return 'bg-violet-50 text-violet-800';
   if (status === 'confirmed' || status === 'sample_collected' || status === 'processing') {
     return 'bg-blue-50 text-blue-800';
   }
@@ -215,14 +219,21 @@ export function MyLabBookingsPage() {
                             booking.status
                           )}`}
                         >
-                          {booking.status.replace('_', ' ')}
+                          {booking.status.replaceAll('_', ' ')}
                         </span>
+                        {booking.priority === 'urgent' && <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">Urgent</span>}
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             reportReady ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {reportReady ? 'Report Published' : 'Report Pending'}
+                          {reportReady
+                            ? 'Report Published'
+                            : booking.reportId?.verificationStatus === 'pending_verification'
+                              ? 'Under Verification'
+                              : booking.reportId?.verificationStatus === 'rejected'
+                                ? 'Revision Requested'
+                                : 'Report Pending'}
                         </span>
                       </div>
 

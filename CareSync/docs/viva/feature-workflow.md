@@ -25,10 +25,11 @@ The slot update uses a condition such as `isBooked: false`. If another request h
 2. The patient chooses a lab, a catalog test, a collection type, and a preferred time.
 3. The server checks that the lab and test are active and that the patient does not already have a non-cancelled request for the same lab, test, and time.
 4. The server creates a `LabBooking` with status `requested`. It is a request, not a reserved appointment time; the laboratory must confirm it.
-5. The patient can cancel while it is still `requested`. Assigned lab staff can move it through confirmed, sample-collected, and processing states.
-6. Lab staff or an admin uploads a PDF while the booking is processing. The server checks the PDF, stores it under a generated filename in private storage, and links report metadata to the booking.
-7. The booking can become `report_ready` only after a linked report exists.
-8. A patient, an authorized lab manager, an admin, or a doctor with active record-specific consent can download the report, according to the backend checks.
+5. Assigned lab staff can accept or reject a pending request, record sample collection details, start processing, and complete the test. Each action is checked against the staff member's assigned, active laboratory.
+6. Staff enter a numeric or text result according to the selected catalog test, save drafts, and submit completed results for verification.
+7. Once results are submitted, assigned lab staff can upload a PDF to private storage and submit it for administrator verification. A rejected report can be replaced; an approved report cannot be modified by lab staff.
+8. Administrator approval publishes the report and moves the booking to `report_ready`. Patients, assigned lab staff, admins, and doctors with active record-specific consent can access reports only through the authenticated download route and its per-request access checks.
+9. The lab dashboard and workboard derive counts, activity, urgency, and delayed status from assigned laboratory records.
 
 The current project does not have per-lab pricing storage/API, even though the booking schema has an optional price snapshot field.
 

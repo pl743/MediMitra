@@ -40,10 +40,20 @@ const labReportSchema = new mongoose.Schema(
     // Summary text (optional)
     summary: { type: String, maxlength: 2000 },
     uploadedAt: { type: Date, default: Date.now },
+    verificationStatus: {
+      type: String,
+      enum: ['draft', 'pending_verification', 'rejected', 'approved'],
+      default: 'draft',
+    },
+    submittedAt: Date,
+    verifiedAt: Date,
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    verificationReason: { type: String, maxlength: 500 },
   },
   { timestamps: true }
 );
 
 labReportSchema.index({ patientId: 1 });
+labReportSchema.index({ labId: 1, verificationStatus: 1, uploadedAt: -1 });
 
 export const LabReport = mongoose.model('LabReport', labReportSchema);

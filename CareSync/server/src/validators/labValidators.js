@@ -7,6 +7,9 @@ const testFields = {
   sampleType: z.string().trim().max(100).optional(),
   preparations: z.string().trim().max(500).optional(),
   reportTurnaround: z.string().trim().max(100).optional(),
+  resultType: z.enum(['numeric', 'text']).optional(),
+  resultUnit: z.string().trim().max(50).optional(),
+  referenceRange: z.string().trim().max(100).optional(),
 };
 
 export const createTestCatalogSchema = z.object(testFields).strict();

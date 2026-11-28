@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
 import { PatientPortalShell } from './PatientPortalShell.jsx';
+import { LabStaffPortalShell } from './LabStaffPortalShell.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
@@ -121,6 +122,21 @@ export function AppShell() {
     '/profile',
     '/waitlist',
   ];
+
+  if (
+    user?.role === 'lab_staff' &&
+    (
+      location.pathname.startsWith('/lab-dashboard') ||
+      location.pathname === '/notifications' ||
+      location.pathname === '/profile'
+    )
+  ) {
+    return (
+      <LabStaffPortalShell>
+        <Outlet />
+      </LabStaffPortalShell>
+    );
+  }
 
   if (
     user?.role === 'patient' &&

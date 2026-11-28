@@ -29,6 +29,8 @@ import { MyPrescriptionsPage } from './pages/MyPrescriptionsPage.jsx';
 import { useAuth } from './context/useAuth.js';
 import { getRoleDashboardPath } from './utils/roleNavigation.js';
 import { LabDashboardPage } from './pages/LabDashboardPage.jsx';
+import { LabStaffPortalPage } from './pages/LabStaffPortalPage.jsx';
+import { LabStaffProfilePage } from './pages/LabStaffProfilePage.jsx';
 import { AccountProfilePage } from './pages/AccountProfilePage.jsx';
 import { MedicalRecordsPage } from './pages/MedicalRecordsPage.jsx';
 
@@ -37,6 +39,11 @@ function RoleDashboardPage() {
   const dashboardPath = getRoleDashboardPath(user?.role);
   if (dashboardPath !== '/dashboard') return <Navigate to={dashboardPath} replace />;
   return <DashboardPage />;
+}
+
+function RoleProfilePage() {
+  const { user } = useAuth();
+  return user?.role === 'lab_staff' ? <LabStaffProfilePage /> : <AccountProfilePage />;
 }
 
 function App() {
@@ -140,6 +147,25 @@ function App() {
             path="lab-dashboard"
             element={
               <ProtectedRoute allowedRoles={['lab_staff']}>
+                <LabStaffPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          {['requests', 'sample-collection', 'processing', 'results', 'reports', 'activity'].map((section) => (
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={['lab_staff']}>
+                  <LabStaffPortalPage />
+                </ProtectedRoute>
+              }
+              key={section}
+              path={`lab-dashboard/${section}`}
+            />
+          ))}
+          <Route
+            path="lab-dashboard/catalog"
+            element={
+              <ProtectedRoute allowedRoles={['lab_staff']}>
                 <LabDashboardPage />
               </ProtectedRoute>
             }
@@ -148,7 +174,7 @@ function App() {
             path="profile"
             element={
               <ProtectedRoute>
-                <AccountProfilePage />
+                <RoleProfilePage />
               </ProtectedRoute>
             }
           />

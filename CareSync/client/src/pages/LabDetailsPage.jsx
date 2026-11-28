@@ -19,6 +19,7 @@ export function LabDetailsPage() {
   const [testsResult, setTestsResult] = useState(null);
   const [testId, setTestId] = useState('');
   const [collectionType, setCollectionType] = useState('lab_visit');
+  const [priority, setPriority] = useState('routine');
   const [collectionAddress, setCollectionAddress] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [bookingError, setBookingError] = useState('');
@@ -82,6 +83,7 @@ export function LabDetailsPage() {
         labId,
         testId,
         collectionType,
+        priority,
         scheduledAt: scheduledDate.toISOString(),
         ...(collectionType === 'home_collection' ? { collectionAddress: collectionAddress.trim() } : {}),
       }));
@@ -165,6 +167,14 @@ export function LabDetailsPage() {
                 <option value="lab_visit">Visit the laboratory</option>
                 <option value="home_collection">Home collection request</option>
               </select>
+            </label>
+            <label className="block text-sm font-semibold text-slate-700" htmlFor="request-priority">
+              Request priority
+              <select className="form-control mt-1.5 min-h-12" id="request-priority" onChange={(event) => setPriority(event.target.value)} value={priority}>
+                <option value="routine">Routine</option>
+                <option value="urgent">Urgent</option>
+              </select>
+              <span className="mt-1 block font-normal text-slate-500">Urgent requests are prioritized for lab review; this is not an emergency service.</span>
             </label>
             {collectionType === 'home_collection' && (
               <label className="block text-sm font-semibold text-slate-700" htmlFor="collection-address">

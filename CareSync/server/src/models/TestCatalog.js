@@ -27,6 +27,9 @@ const testCatalogSchema = new mongoose.Schema(
     sampleType: { type: String, trim: true }, // "Blood", "Urine", "Saliva"
     preparations: { type: String, maxlength: 500 }, // "Fast for 8 hours before test"
     reportTurnaround: { type: String }, // "1-2 business days"
+    resultType: { type: String, enum: ['numeric', 'text'], default: 'text' },
+    resultUnit: { type: String, trim: true, maxlength: 50 },
+    referenceRange: { type: String, trim: true, maxlength: 100 },
     isActive: { type: Boolean, default: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
