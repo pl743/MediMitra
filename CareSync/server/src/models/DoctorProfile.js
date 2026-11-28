@@ -24,6 +24,11 @@ const doctorProfileSchema = new mongoose.Schema(
       enum: ['pending', 'verified', 'rejected'],
       default: 'pending',
     },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
     verifiedAt: Date,
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     specialty: {

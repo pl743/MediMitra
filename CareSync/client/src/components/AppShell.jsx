@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
@@ -65,6 +65,7 @@ export function AppShell() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const { user, logout } = useAuth();
+  const location = useLocation();
   const sidebarLinks = user ? (roleNavigation[user.role] || []) : [];
   const links = user?.role === 'patient'
     ? [
@@ -94,7 +95,7 @@ export function AppShell() {
     try {
       await logout();
       setIsMenuOpen(false);
-      navigate('/');
+      navigate('/', { replace: true });
     } catch {
       setLogoutError('We could not log you out. Please try again.');
     }
@@ -198,7 +199,7 @@ export function AppShell() {
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row">
-        {sidebarLinks.length > 0 && (
+        {sidebarLinks.length > 0 && user?.role !== 'admin' && !(user?.role === 'doctor' && location.pathname === '/doctor') && (
           <aside aria-label={`${user.role.replaceAll('_', ' ')} navigation`} className="border-b border-slate-200 bg-white/70 px-4 py-3 lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r lg:px-5 lg:py-8">
             <p className="mb-3 hidden px-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 lg:block">
               {user.role.replaceAll('_', ' ')} workspace
@@ -220,11 +221,6 @@ export function AppShell() {
           </aside>
         )}
         <main className="page-shell min-w-0 flex-1">
-          {user?.isDemoAccount && (
-            <p className="mx-auto max-w-7xl border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-medium text-amber-950 sm:px-8" role="status">
-              Demonstration account: all records shown are fictional and are not medical advice.
-            </p>
-          )}
           {logoutError && !isMenuOpen && (
             <p className="mx-auto max-w-7xl px-5 pt-4 text-sm text-rose-700 sm:px-8" role="alert">
               {logoutError}
@@ -241,6 +237,11 @@ export function AppShell() {
             <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
               Thoughtful tools for a more connected healthcare experience.
             </p>
+            {user?.isDemoAccount && (
+              <p className="mt-3 max-w-md text-xs leading-5 text-slate-400" role="note">
+                Demonstration account: all records shown are fictional and are not medical advice.
+              </p>
+            )}
           </div>
           <p className="text-sm text-slate-400">CareSync · Smart Healthcare Coordination Platform</p>
         </div>

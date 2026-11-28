@@ -18,7 +18,7 @@ The project has 19 Mongoose models in `server/src/models/`. A Mongoose `ObjectId
 | `TestCatalog` | Shared diagnostic test details | Referenced by `LabBooking`; it is not a per-lab inventory |
 | `LabBooking` | A patient's request for a test at a laboratory | Patient `User`, lab `Provider`, `TestCatalog`, optional referring `Appointment`, optional `LabReport` |
 | `LabReport` | Private report metadata and server-generated filename | `LabBooking`, patient `User`, lab `Provider`, uploading `User` |
-| `Medicine` | Shared medicine catalog entry | Referenced by pharmacy `Inventory` records |
+| `Medicine` | Shared or pharmacy-managed medicine catalog entry | Optional owning pharmacy `Provider`; referenced by pharmacy `Inventory` records |
 | `Inventory` | A medicine's stock and price at one pharmacy | Pharmacy `Provider`, `Medicine`, and last-updating `User` |
 | `Reservation` | Patient's request for pharmacy stock | Patient `User`, `Inventory`, pharmacy `Provider`, and `Medicine` |
 | `InventoryEvent` | History of stock changes | `Inventory`, pharmacy, medicine, user, optional reservation |

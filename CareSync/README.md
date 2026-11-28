@@ -10,8 +10,8 @@ CareSync is a healthcare coordination application built around an existing Expre
 | Patient dashboard | Implemented, automated tests added | Appointment, lab booking, prescription, care-journey, and unread-notification views use authenticated MongoDB APIs. Account editing is in a separate profile section. Browser and live MongoDB workflows remain untested. |
 | Doctor dashboard and practice management | Implemented, automated tests added | Doctor-only dashboard uses authenticated schedule, availability, profile, patient, notes, and prescription APIs. Doctors submit profiles for admin review; provider assignment and verification remain administrator-controlled. Browser and live MongoDB workflows remain untested. |
 | Doctor directory and appointments | Implemented and tested | Directory/profile/booking API/UI exist; slot booking, cancellation, and rescheduling safeguards have automated tests. No live MongoDB workflow verification. |
-| Lab staff dashboard | Implemented, automated tests added | Role-specific dashboard, today/booking statistics, sample status changes, authorized-lab assignment, lab profile editing, and staff notifications use MongoDB APIs. Lab staff can manage only their assigned laboratory's bookings and reports. No live MongoDB verification. |
-| Lab catalog and bookings | Implemented, automated tests added | Lab/test search, patient booking, admin-managed catalog, and admin booking monitoring are connected to MongoDB APIs. No live MongoDB verification. |
+| Lab staff dashboard | Implemented, automated tests added | Role-specific dashboard, assigned-lab test catalog management, booking statistics/status changes, authorized-lab assignment, lab profile editing, and reports use MongoDB APIs. Lab staff can manage only their assigned laboratory's tests, bookings, and reports. No live MongoDB verification. |
+| Lab catalog and bookings | Implemented, automated tests added | Lab/test search, patient booking, lab-staff-managed lab-specific catalogs, and read-only admin test monitoring are connected to MongoDB APIs. No live MongoDB verification. |
 | Medicine search, inventory, and reservations | Implemented, automated tests added | Search, catalog management, inventory ownership, atomic stock reservation, pharmacy response, cancellation, and expiry workflows use backend APIs. No live MongoDB concurrency verification. |
 | Smart Care Journey and notifications | Implemented and tested | Patient-owned timeline and in-app notifications/read-state have automated tests. Email/SMS delivery and scheduled reminders are not implemented. |
 | Admin dashboard and provider verification | Implemented, automated tests added | Admin-only metrics, doctor review, provider management, appointment monitoring, catalogs, user status, and audit views are connected to backend APIs. Bulk import remains unimplemented. Browser dashboard verification is untested. |
@@ -65,8 +65,10 @@ The server provides defaults for `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, rate-limit
 
 The frontend optionally reads `VITE_API_BASE_URL`; it defaults to `http://localhost:5000/api/v1`. This value is public configuration, not a secret.
 
-After login, `patient` accounts open `/dashboard`, `doctor` accounts open `/doctor`, `lab_staff` accounts open `/lab-dashboard`, and `admin` accounts open `/admin`. The backend role values are defined in `server/src/models/User.js`; account routing does not grant or change roles.
-Administrators assign lab staff to laboratory providers in Provider management. The lab dashboard remains empty until the staff account is assigned to a lab.
+After login, `patient` accounts open `/dashboard`, `doctor` accounts open `/doctor`, `lab_staff` accounts open `/lab-dashboard`, and `admin` accounts open `/admin/dashboard`. The backend role values are defined in `server/src/models/User.js`; account routing does not grant or change roles.
+Administrators assign lab staff to laboratory providers in Provider management. The lab dashboard remains empty until the staff account is assigned to a lab. Lab staff manage only tests belonging to their assigned lab; administrators can review active offerings but cannot edit test details.
+
+The test catalog now supports lab-scoped test names. Existing catalog records without a lab assignment remain available as legacy shared tests. Before deploying the schema change to a database with the former global unique `name` index, review and run `npm run db:migrate-lab-test-index` from the `server` directory against the intended database. This replaces that uniqueness rule with uniqueness per lab and does not delete catalog records.
 
 ### Development-only demo accounts
 

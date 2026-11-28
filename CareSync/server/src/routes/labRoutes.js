@@ -20,8 +20,9 @@ router.get('/my', authenticate, authorize('lab_staff'), labController.getMyLabs)
 router.put('/my/:id', authenticate, authorize('lab_staff'), validate(labProfileUpdateSchema), labController.updateMyLab);
 router.get('/:id', labController.getLabById);
 
-// The test catalog is global; only administrators can change it.
-router.post('/tests', authenticate, authorize('admin'), validate(createTestCatalogSchema), labController.createTestCatalogEntry);
-router.put('/tests/:id', authenticate, authorize('admin'), validate(updateTestCatalogSchema), labController.updateTestCatalogEntry);
+// Lab staff can manage only tests belonging to their assigned laboratory.
+router.get('/my/:id/tests', authenticate, authorize('lab_staff'), labController.getMyLabTests);
+router.post('/my/:id/tests', authenticate, authorize('lab_staff'), validate(createTestCatalogSchema), labController.createTestCatalogEntry);
+router.put('/my/:id/tests/:testId', authenticate, authorize('lab_staff'), validate(updateTestCatalogSchema), labController.updateTestCatalogEntry);
 
 export default router;

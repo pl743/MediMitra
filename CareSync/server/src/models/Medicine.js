@@ -1,5 +1,5 @@
 /**
- * Medicine.js — Master medicine catalog.
+ * Medicine.js — Shared and pharmacy-managed medicine catalog.
  *
  * Individual pharmacies have their own Inventory records pointing to this.
  * Strength, form, and manufacturer matter — similar names ≠ same medicine.
@@ -31,6 +31,10 @@ const medicineSchema = new mongoose.Schema(
     requiresPrescription: { type: Boolean, default: false },
     description: { type: String, maxlength: 500 },
     isActive: { type: Boolean, default: true },
+    pharmacyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Provider',
+    },
   },
   { timestamps: true }
 );
@@ -38,5 +42,6 @@ const medicineSchema = new mongoose.Schema(
 // Text search across brand name, generic name, and manufacturer
 medicineSchema.index({ brandName: 'text', genericName: 'text', manufacturer: 'text' });
 medicineSchema.index({ genericName: 1, form: 1, strength: 1 });
+medicineSchema.index({ pharmacyId: 1, isActive: 1 });
 
 export const Medicine = mongoose.model('Medicine', medicineSchema);

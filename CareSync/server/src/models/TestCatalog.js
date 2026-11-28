@@ -1,19 +1,22 @@
 /**
- * TestCatalog.js — Shared catalog of available diagnostic tests.
+ * TestCatalog.js — Diagnostic tests offered by a laboratory.
  *
  * LabBooking records reference a test from this catalog and the selected lab.
- * This model stores test details, not lab-specific prices.
+ * Legacy records without a labId remain readable for existing bookings.
  */
 
 import mongoose from 'mongoose';
 
 const testCatalogSchema = new mongoose.Schema(
   {
+    labId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Provider',
+    },
     name: {
       type: String,
       required: [true, 'Test name is required'],
       trim: true,
-      unique: true,
     },
     category: {
       type: String,
@@ -25,12 +28,15 @@ const testCatalogSchema = new mongoose.Schema(
     preparations: { type: String, maxlength: 500 }, // "Fast for 8 hours before test"
     reportTurnaround: { type: String }, // "1-2 business days"
     isActive: { type: Boolean, default: true },
-    // Admin manages this catalog
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );
 
 testCatalogSchema.index({ name: 'text', category: 1 });
+testCatalogSchema.index(
+  { labId: 1, name: 1 },
+  { unique: true, partialFilterExpression: { labId: { $type: 'objectId' } } }
+);
 
 export const TestCatalog = mongoose.model('TestCatalog', testCatalogSchema);

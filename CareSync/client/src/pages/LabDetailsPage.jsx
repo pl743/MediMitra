@@ -49,7 +49,7 @@ export function LabDetailsPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/labs/tests', { params: { page: 1, limit: 100 } })
+    api.get('/labs/tests', { params: { labId, page: 1, limit: 100 } })
       .then(({ data }) => {
         if (active) setTestsResult({ key: retry, tests: data.data.tests, error: '' });
       })
@@ -63,7 +63,7 @@ export function LabDetailsPage() {
     return () => {
       active = false;
     };
-  }, [retry]);
+  }, [labId, retry]);
 
   async function submitBooking(event) {
     event.preventDefault();

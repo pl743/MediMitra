@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ErrorState } from './PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
+import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
 export function ProtectedRoute({ children, allowedRoles }) {
   const { user, isLoading, sessionError, retrySession } = useAuth();
@@ -27,17 +28,9 @@ export function ProtectedRoute({ children, allowedRoles }) {
     );
   }
 
-  if (!user) return <Navigate replace state={{ from: location }} to="/login" />;
+  if (!user) return <Navigate replace state={{ from: location }} to="/" />;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return (
-      <div className="mx-auto flex min-h-[45vh] max-w-7xl flex-col items-center justify-center px-5 text-center">
-        <h1 className="text-2xl font-bold text-ink">Your account cannot access this page</h1>
-        <p className="mt-2 max-w-md text-sm leading-6 text-slate-600">
-          This area is restricted to a different account role.
-        </p>
-        <Link className="btn-secondary mt-5" to="/">Return home</Link>
-      </div>
-    );
+    return <Navigate replace to={getRoleDashboardPath(user.role)} />;
   }
   return children;
 }

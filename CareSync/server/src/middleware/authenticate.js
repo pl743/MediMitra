@@ -29,3 +29,8 @@ export async function authenticate(req, res, next) {
     return next(error);
   }
 }
+
+export function optionalAuthenticate(req, res, next) {
+  if (!req.cookies?.accessToken) return next();
+  return authenticate(req, res, next);
+}

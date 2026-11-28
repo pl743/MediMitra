@@ -24,8 +24,8 @@ router.get('/search', validateQuery(inventorySearchSchema), inventoryController.
 // Pharmacist routes
 router.use(authenticate);
 router.get('/pharmacy', authorize('pharmacist', 'admin'), validateQuery(inventoryListSchema), inventoryController.getPharmacyInventory);
-router.post('/', authorize('pharmacist', 'admin'), validate(createInventorySchema), inventoryController.addInventoryItem);
-router.put('/:id', authorize('pharmacist', 'admin'), validate(updateInventorySchema), inventoryController.updateInventoryItem);
+router.post('/', authorize('pharmacist'), validate(createInventorySchema), inventoryController.addInventoryItem);
+router.put('/:id', authorize('pharmacist'), validate(updateInventorySchema), inventoryController.updateInventoryItem);
 router.post('/:id/confirm', authorize('pharmacist'), validate(confirmStockSchema), inventoryController.confirmStock);
 router.get('/:id/history', authorize('pharmacist', 'admin'), validateQuery(inventoryHistorySchema), inventoryController.getInventoryHistory);
 

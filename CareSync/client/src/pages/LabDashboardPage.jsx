@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Microscope, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Microscope, Pencil, Plus, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -30,6 +30,18 @@ export function LabDashboardPage() {
   const { setUser } = useAuth();
   const [result, setResult] = useState(null);
   const [profileDraft, setProfileDraft] = useState(null);
+  const [selectedLabId, setSelectedLabId] = useState('');
+  const [testsResult, setTestsResult] = useState(null);
+  const [testDraft, setTestDraft] = useState({
+    name: '',
+    category: 'blood',
+    description: '',
+    sampleType: '',
+    preparations: '',
+    reportTurnaround: '',
+  });
+  const [editingTest, setEditingTest] = useState(null);
+  const [testSaving, setTestSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -38,6 +50,9 @@ export function LabDashboardPage() {
   const loading = result?.requestKey !== reloadKey;
   const dashboard = loading ? null : result.dashboard;
   const error = loading ? '' : result.error;
+  const testsLoading = Boolean(selectedLabId) && testsResult?.labId !== selectedLabId;
+  const labTests = testsResult?.labId === selectedLabId ? testsResult.tests : [];
+  const testsError = testsResult?.labId === selectedLabId ? testsResult.error : '';
 
   useEffect(() => {
     let active = true;
@@ -48,6 +63,9 @@ export function LabDashboardPage() {
       .then(([dashboardResponse, labsResponse]) => {
         if (!active) return;
         const labs = labsResponse.data.data.labs;
+        setSelectedLabId((current) => (
+          labs.some((lab) => lab._id === current) ? current : (labs[0]?._id || '')
+        ));
         setResult({
           requestKey: reloadKey,
           dashboard: {
@@ -85,6 +103,27 @@ export function LabDashboardPage() {
       active = false;
     };
   }, [bookingPage, reloadKey, setUser]);
+
+  useEffect(() => {
+    if (!selectedLabId) return undefined;
+
+    let active = true;
+    withAuthRefresh(() => api.get(`/labs/my/${selectedLabId}/tests`, { params: { page: 1, limit: 100 } }))
+      .then(({ data }) => {
+        if (active) setTestsResult({ labId: selectedLabId, tests: data.data.tests });
+      })
+      .catch((requestError) => {
+        if (active) {
+          const message = getApiErrorMessage(requestError, 'The lab test catalog could not be loaded.');
+          setTestsResult({ labId: selectedLabId, tests: [], error: message });
+          setActionError(message);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedLabId, reloadKey]);
 
   async function updateBookingStatus(booking, status) {
     setBusyId(booking._id);
@@ -141,6 +180,64 @@ export function LabDashboardPage() {
       setActionError(getApiErrorMessage(requestError, 'The laboratory profile could not be saved.'));
     } finally {
       setBusyId('');
+    }
+  }
+
+  async function saveTest(event) {
+    event.preventDefault();
+    if (!selectedLabId) return;
+    setTestSaving(true);
+    setActionError('');
+    setNotice('');
+    try {
+      if (editingTest) {
+        await withAuthRefresh(() => api.put(
+          `/labs/my/${selectedLabId}/tests/${editingTest._id}`,
+          testDraft
+        ));
+        setNotice('Lab test details updated.');
+      } else {
+        await withAuthRefresh(() => api.post(`/labs/my/${selectedLabId}/tests`, testDraft));
+        setNotice('Lab test added to your laboratory catalog.');
+      }
+      setEditingTest(null);
+      setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '' });
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      setActionError(getApiErrorMessage(requestError, 'The lab test could not be saved.'));
+    } finally {
+      setTestSaving(false);
+    }
+  }
+
+  function editTest(test) {
+    setEditingTest(test);
+    setTestDraft({
+      name: test.name || '',
+      category: test.category || 'blood',
+      description: test.description || '',
+      sampleType: test.sampleType || '',
+      preparations: test.preparations || '',
+      reportTurnaround: test.reportTurnaround || '',
+    });
+  }
+
+  async function setTestActive(test, isActive) {
+    if (!selectedLabId || (!isActive && !window.confirm(`Deactivate ${test.name}? Patients will no longer be able to book this test.`))) return;
+    setTestSaving(true);
+    setActionError('');
+    setNotice('');
+    try {
+      await withAuthRefresh(() => api.put(
+        `/labs/my/${selectedLabId}/tests/${test._id}`,
+        { isActive }
+      ));
+      setNotice(isActive ? 'Lab test reactivated.' : 'Lab test deactivated.');
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      setActionError(getApiErrorMessage(requestError, 'The lab test status could not be updated.'));
+    } finally {
+      setTestSaving(false);
     }
   }
 
@@ -266,6 +363,76 @@ export function LabDashboardPage() {
                 <p className="mt-3 text-3xl font-bold text-ink">{value}</p>
               </article>
             ))}
+          </section>
+
+          <section aria-label="Lab test catalog" className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow">Assigned laboratory</p>
+                <h2 className="mt-2 text-xl font-bold text-ink">Test catalog</h2>
+                <p className="mt-1 text-sm text-slate-600">Manage diagnostic tests offered by your assigned lab.</p>
+              </div>
+              {dashboard.labs.length > 1 && (
+                <label className="text-sm font-semibold text-slate-700">
+                  Laboratory
+                  <select className="form-control mt-1.5 min-w-56" onChange={(event) => setSelectedLabId(event.target.value)} value={selectedLabId}>
+                    {dashboard.labs.map((lab) => <option key={lab._id} value={lab._id}>{lab.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <form className="mt-5 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={saveTest}>
+              <label className="text-sm font-semibold text-slate-700">Test name
+                <input className="form-control mt-1.5" maxLength={120} minLength={2} onChange={(event) => setTestDraft((current) => ({ ...current, name: event.target.value }))} required value={testDraft.name} />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Category
+                <select className="form-control mt-1.5" onChange={(event) => setTestDraft((current) => ({ ...current, category: event.target.value }))} value={testDraft.category}>
+                  {['blood', 'urine', 'imaging', 'pathology', 'cardiology', 'neurology', 'other'].map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Sample type
+                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, sampleType: event.target.value }))} value={testDraft.sampleType} />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Description
+                <input className="form-control mt-1.5" maxLength={1000} onChange={(event) => setTestDraft((current) => ({ ...current, description: event.target.value }))} value={testDraft.description} />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Preparation instructions
+                <input className="form-control mt-1.5" maxLength={500} onChange={(event) => setTestDraft((current) => ({ ...current, preparations: event.target.value }))} value={testDraft.preparations} />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Report turnaround
+                <input className="form-control mt-1.5" maxLength={100} onChange={(event) => setTestDraft((current) => ({ ...current, reportTurnaround: event.target.value }))} value={testDraft.reportTurnaround} />
+              </label>
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-3">
+                <button className="btn-primary" disabled={testSaving || testsLoading} type="submit">
+                  <Plus aria-hidden="true" size={16} /> {testSaving ? 'Saving…' : editingTest ? 'Save test changes' : 'Add lab test'}
+                </button>
+                {editingTest && <button className="btn-secondary" onClick={() => { setEditingTest(null); setTestDraft({ name: '', category: 'blood', description: '', sampleType: '', preparations: '', reportTurnaround: '' }); }} type="button">Cancel edit</button>}
+              </div>
+            </form>
+            <div className="mt-5">
+              <h3 className="font-semibold text-ink">Your lab tests</h3>
+              {testsLoading ? <p className="mt-3 text-sm text-slate-500">Loading lab tests…</p> : testsError ? (
+                <div className="mt-3"><ErrorState message={testsError} onRetry={() => setReloadKey((key) => key + 1)} /></div>
+              ) : labTests.length === 0 ? (
+                <div className="mt-3"><EmptyState title="No lab tests yet" message="Add the tests offered by this laboratory using the form above." /></div>
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
+                  {labTests.map((test) => (
+                    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={test._id}>
+                      <div>
+                        <div className="flex items-center gap-2"><p className="font-semibold text-slate-800">{test.name}</p><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${test.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{test.isActive ? 'Active' : 'Inactive'}</span></div>
+                        <p className="mt-1 text-xs capitalize text-slate-500">{test.category} · {test.sampleType || 'Sample unspecified'} · {test.reportTurnaround || 'Turnaround unspecified'}</p>
+                        {test.description && <p className="mt-1 text-sm text-slate-600">{test.description}</p>}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button className="btn-secondary px-3 py-2 text-xs" disabled={testSaving} onClick={() => editTest(test)} type="button"><Pencil size={14} /> Edit</button>
+                        <button className="btn-secondary px-3 py-2 text-xs" disabled={testSaving} onClick={() => setTestActive(test, !test.isActive)} type="button">{test.isActive ? 'Deactivate' : 'Activate'}</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
 
           <section className="mt-8" id="bookings">

@@ -34,8 +34,8 @@ The current project does not have per-lab pricing storage/API, even though the b
 
 ## 4. Medicine search and pharmacy inventory
 
-1. The patient searches the shared `Medicine` catalog and available pharmacy `Inventory` records.
-2. A pharmacy user manages its own inventory. The admin can select a pharmacy in the inventory workspace.
+1. The patient searches the shared and pharmacy-managed `Medicine` catalog entries and available pharmacy `Inventory` records.
+2. Admins can assign active Pharmacy Staff to pharmacies. Pharmacy Staff manage only their assigned pharmacy's catalog entries and inventory; Admins have read-only inventory and reservation monitoring across registered pharmacies.
 3. Each inventory record contains total quantity and reserved quantity. Available quantity is calculated as total minus reserved.
 4. Inventory can show a warning when stock has not been confirmed recently.
 5. A patient requests a quantity. The server checks that the listing and pharmacy are available and that the stock confirmation is recent.

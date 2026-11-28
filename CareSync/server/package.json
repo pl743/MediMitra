@@ -18,6 +18,7 @@
     "seed:demo:main": "node src/seed/seedDemoData.js --confirm-main-database=test",
     "db:verify-demo": "node src/config/verifyDemoDatabase.js",
     "db:verify-demo:main": "node src/config/verifyDemoDatabase.js --confirm-main-database=test",
+    "db:migrate-lab-test-index": "node src/scripts/migrateLabTestIndex.js",
     "dev:demo": "node src/startDemo.js",
     "lint": "eslint src/"
   },

@@ -86,6 +86,16 @@ export async function getTestCatalog(req, res, next) {
     const { page: pageNum, limit: limitNum, skip } = getPagination(req.query, 20);
 
     const filter = { isActive: true };
+    if (req.query.labId !== undefined) {
+      if (typeof req.query.labId !== 'string') throw new AppError('labId must be a single ID value', 400);
+      validateId(req.query.labId);
+      const lab = await Provider.findOne({
+        _id: req.query.labId,
+        type: 'laboratory',
+      }).select('_id').lean();
+      if (!lab) throw new AppError('Laboratory not found', 404);
+      filter.$or = [{ labId: lab._id }, { labId: { $exists: false } }];
+    }
     if (category?.trim()) filter.category = { $regex: escapeRegex(category.trim()), $options: 'i' };
     if (name?.trim()) filter.name = { $regex: escapeRegex(name.trim()), $options: 'i' };
 
@@ -178,8 +188,10 @@ export async function updateMyLab(req, res, next) {
 
 export async function createTestCatalogEntry(req, res, next) {
   try {
+    const lab = await requireManagedLab(req.user.id, req.params.id);
     const test = await TestCatalog.create({
       ...req.validatedData,
+      labId: lab._id,
       createdBy: req.user.id,
     }).catch((error) => {
       if (error.code === 11000) throw new AppError('A test with this name already exists', 409);
@@ -194,8 +206,10 @@ export async function createTestCatalogEntry(req, res, next) {
 export async function updateTestCatalogEntry(req, res, next) {
   try {
     validateId(req.params.id);
-    const test = await TestCatalog.findByIdAndUpdate(
-      req.params.id,
+    validateId(req.params.testId);
+    const lab = await requireManagedLab(req.user.id, req.params.id);
+    const test = await TestCatalog.findOneAndUpdate(
+      { _id: req.params.testId, labId: lab._id },
       { $set: req.validatedData },
       { new: true, runValidators: true }
     ).catch((error) => {
@@ -207,4 +221,32 @@ export async function updateTestCatalogEntry(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+export async function getMyLabTests(req, res, next) {
+  try {
+    const lab = await requireManagedLab(req.user.id, req.params.id);
+    const { page, limit, skip } = getPagination(req.query, 50);
+    const [tests, total] = await Promise.all([
+      TestCatalog.find({ labId: lab._id }).sort({ name: 1 }).skip(skip).limit(limit).lean(),
+      TestCatalog.countDocuments({ labId: lab._id }),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: { tests, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function requireManagedLab(userId, labId) {
+  validateId(labId);
+  const lab = await Provider.findOne({
+    _id: labId,
+    type: 'laboratory',
+    managedBy: userId,
+  }).select('_id').lean();
+  if (!lab) throw new AppError('Assigned laboratory not found', 404);
+  return lab;
 }

@@ -23,6 +23,6 @@ router.get('/my', authorize('patient'), validateQuery(reservationListSchema), re
 router.get('/pharmacy', authorize('pharmacist', 'admin'), validateQuery(reservationListSchema), reservationController.getPharmacyReservations);
 router.get('/:id', reservationController.getReservationById);
 router.patch('/:id/cancel', authorize('patient'), validate(cancelReservationSchema), reservationController.cancelReservation);
-router.patch('/:id/respond', authorize('pharmacist', 'admin'), validate(respondReservationSchema), reservationController.respondToReservation);
+router.patch('/:id/respond', authorize('pharmacist'), validate(respondReservationSchema), reservationController.respondToReservation);
 
 export default router;

@@ -1,8 +1,9 @@
 /**
- * Public medicine catalog search and administrator catalog maintenance.
+ * Public medicine catalog search and pharmacy-scoped catalog maintenance.
  */
 
 import { Medicine } from '../models/Medicine.js';
+import { getAssignedPharmacyId } from '../services/pharmacyAccessService.js';
 import { AppError } from '../utils/AppError.js';
 
 function validateId(id) {
@@ -28,10 +29,24 @@ export async function searchMedicines(req, res, next) {
     if (category) filter.category = { $regex: escaped(category), $options: 'i' };
     if (strength) filter.strength = { $regex: escaped(strength), $options: 'i' };
     if (form) filter.form = form;
+    if (req.user?.role === 'pharmacist') {
+      const pharmacyId = await getAssignedPharmacyId(req.user);
+      filter.$and = [{
+        $or: [
+          { pharmacyId: { $exists: false } },
+          { pharmacyId },
+        ],
+      }];
+    }
 
     const skip = (page - 1) * limit;
     const [medicines, total] = await Promise.all([
-      Medicine.find(filter).sort({ genericName: 1, brandName: 1 }).skip(skip).limit(limit).lean(),
+      Medicine.find(filter)
+        .populate('pharmacyId', 'name')
+        .sort({ genericName: 1, brandName: 1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
       Medicine.countDocuments(filter),
     ]);
 
@@ -60,7 +75,8 @@ export async function getMedicineById(req, res, next) {
 
 export async function createMedicine(req, res, next) {
   try {
-    const medicine = await Medicine.create(req.validatedData);
+    const pharmacyId = await getAssignedPharmacyId(req.user);
+    const medicine = await Medicine.create({ ...req.validatedData, pharmacyId });
     res.status(201).json({ success: true, data: { medicine } });
   } catch (error) {
     next(error);
@@ -70,8 +86,9 @@ export async function createMedicine(req, res, next) {
 export async function updateMedicine(req, res, next) {
   try {
     validateId(req.params.id);
-    const medicine = await Medicine.findByIdAndUpdate(
-      req.params.id,
+    const pharmacyId = await getAssignedPharmacyId(req.user);
+    const medicine = await Medicine.findOneAndUpdate(
+      { _id: req.params.id, pharmacyId },
       { $set: req.validatedData },
       { new: true, runValidators: true }
     );

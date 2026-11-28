@@ -33,6 +33,16 @@ export function PharmacyInventoryPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [newItem, setNewItem] = useState({ medicineId: '', quantity: '', price: '', lowStockThreshold: '10' });
+  const [medicineDraft, setMedicineDraft] = useState({
+    brandName: '',
+    genericName: '',
+    strength: '',
+    form: 'tablet',
+    manufacturer: '',
+    category: '',
+    requiresPrescription: false,
+  });
+  const [editingMedicineId, setEditingMedicineId] = useState('');
   const inventoryRequestKey = `${reloadKey}:${appliedInventoryQuery}:${selectedPharmacyId}`;
   const reservationRequestKey = `${reloadKey}:${selectedPharmacyId}`;
   const noAdminPharmacySelected = isAdmin && !selectedPharmacyId;
@@ -63,16 +73,27 @@ export function PharmacyInventoryPage() {
     if (!isAdmin) return undefined;
     let active = true;
     withAuthRefresh(() => api.get('/admin/providers', {
-      params: { type: 'pharmacy', verificationStatus: 'verified', page: 1, limit: 100 },
+      params: { type: 'pharmacy', page: 1, limit: 100 },
     }))
-      .then(({ data }) => {
+      .then(async ({ data }) => {
+        const providerData = data.data;
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(0, providerData.pagination.pages - 1) }, (_, index) =>
+            withAuthRefresh(() => api.get('/admin/providers', {
+              params: { type: 'pharmacy', page: index + 2, limit: 100 },
+            }))
+          )
+        );
         if (active) {
-          setPharmacies(data.data.providers.filter((provider) => provider.isActive));
+          setPharmacies([
+            ...providerData.providers,
+            ...remainingPages.flatMap((response) => response.data.data.providers),
+          ]);
           setPharmacyError('');
         }
       })
       .catch((requestError) => {
-        if (active) setPharmacyError(getApiErrorMessage(requestError, 'Verified pharmacies could not be loaded.'));
+        if (active) setPharmacyError(getApiErrorMessage(requestError, 'Registered pharmacies could not be loaded.'));
       });
     return () => { active = false; };
   }, [isAdmin]);
@@ -90,8 +111,23 @@ export function PharmacyInventoryPage() {
     withAuthRefresh(() => api.get('/inventory/pharmacy', {
       params,
     }))
-      .then(({ data }) => {
-        if (active) setInventoryResult({ attempt: inventoryRequestKey, items: data.data.items, error: '' });
+      .then(async ({ data }) => {
+        const inventoryData = data.data;
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(0, inventoryData.pagination.pages - 1) }, (_, index) =>
+            withAuthRefresh(() => api.get('/inventory/pharmacy', {
+              params: { ...params, page: index + 2 },
+            }))
+          )
+        );
+        if (active) setInventoryResult({
+          attempt: inventoryRequestKey,
+          items: [
+            ...inventoryData.items,
+            ...remainingPages.flatMap((response) => response.data.data.items),
+          ],
+          error: '',
+        });
       })
       .catch((requestError) => {
         if (active) setInventoryResult({
@@ -107,9 +143,21 @@ export function PharmacyInventoryPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/medicines/search', { params: { page: 1, limit: 100 } })
-      .then(({ data }) => {
-        if (active) setMedicineResult({ items: data.data.medicines, error: '' });
+    withAuthRefresh(() => api.get('/medicines/search', { params: { page: 1, limit: 100 } }))
+      .then(async ({ data }) => {
+        const medicineData = data.data;
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(0, medicineData.pagination.pages - 1) }, (_, index) =>
+            withAuthRefresh(() => api.get('/medicines/search', { params: { page: index + 2, limit: 100 } }))
+          )
+        );
+        if (active) setMedicineResult({
+          items: [
+            ...medicineData.medicines,
+            ...remainingPages.flatMap((response) => response.data.data.medicines),
+          ],
+          error: '',
+        });
       })
       .catch((requestError) => {
         if (active) setMedicineResult({
@@ -120,19 +168,34 @@ export function PharmacyInventoryPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     let active = true;
     if (noAdminPharmacySelected) return undefined;
-    const params = { page: 1, limit: 50 };
+    const params = { page: 1, limit: 100 };
     if (isAdmin) params.pharmacyId = selectedPharmacyId;
 
     withAuthRefresh(() => api.get('/reservations/pharmacy', {
       params,
     }))
-      .then(({ data }) => {
-        if (active) setReservationResult({ attempt: reservationRequestKey, items: data.data.reservations, error: '' });
+      .then(async ({ data }) => {
+        const reservationData = data.data;
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(0, reservationData.pagination.pages - 1) }, (_, index) =>
+            withAuthRefresh(() => api.get('/reservations/pharmacy', {
+              params: { ...params, page: index + 2 },
+            }))
+          )
+        );
+        if (active) setReservationResult({
+          attempt: reservationRequestKey,
+          items: [
+            ...reservationData.reservations,
+            ...remainingPages.flatMap((response) => response.data.data.reservations),
+          ],
+          error: '',
+        });
       })
       .catch((requestError) => {
         if (active) setReservationResult({
@@ -157,8 +220,6 @@ export function PharmacyInventoryPage() {
       price: Number(newItem.price),
       lowStockThreshold: Number(newItem.lowStockThreshold),
     };
-    if (isAdmin) inventoryItem.pharmacyId = selectedPharmacyId;
-
     try {
       await withAuthRefresh(() => api.post('/inventory', inventoryItem));
       setSuccess('Inventory item added.');
@@ -171,6 +232,52 @@ export function PharmacyInventoryPage() {
     }
   }
 
+  async function saveMedicine(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      if (editingMedicineId) {
+        await withAuthRefresh(() => api.put(`/medicines/${editingMedicineId}`, medicineDraft));
+        setSuccess('Medicine details updated.');
+      } else {
+        await withAuthRefresh(() => api.post('/medicines', medicineDraft));
+        setSuccess('Medicine added to your pharmacy catalog.');
+      }
+      setMedicineDraft({
+        brandName: '',
+        genericName: '',
+        strength: '',
+        form: 'tablet',
+        manufacturer: '',
+        category: '',
+        requiresPrescription: false,
+      });
+      setEditingMedicineId('');
+      setReloadKey((value) => value + 1);
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Medicine details could not be saved.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function deactivateMedicine(medicine) {
+    setSavingId(medicine._id);
+    setError('');
+    setSuccess('');
+    try {
+      await withAuthRefresh(() => api.put(`/medicines/${medicine._id}`, { isActive: false }));
+      setSuccess(`${medicine.brandName} deactivated.`);
+      setReloadKey((value) => value + 1);
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Medicine could not be deactivated.'));
+    } finally {
+      setSavingId('');
+    }
+  }
+
   async function updateItem(item, formData) {
     setSavingId(item._id);
     setError('');
@@ -179,8 +286,6 @@ export function PharmacyInventoryPage() {
       quantity: Number(formData.get('quantity')),
       price: Number(formData.get('price')),
     };
-    if (isAdmin) inventoryChanges.pharmacyId = selectedPharmacyId;
-
     try {
       await withAuthRefresh(() => api.put(`/inventory/${item._id}`, inventoryChanges));
       setSuccess(`${item.medicineId?.brandName || 'Inventory item'} updated and stock confirmed.`);
@@ -240,10 +345,10 @@ export function PharmacyInventoryPage() {
   const pendingReservations = reservations.filter((reservation) => reservation.status === 'pending');
   const confirmedReservations = reservations.filter((reservation) => reservation.status === 'confirmed');
 
-  let description = 'Manage stock for the pharmacy linked to your account. Stock changes are checked against active reservations and recorded in inventory history.';
+  let description = 'Manage your pharmacy medicine catalog, stock, and patient reservation requests. Stock changes are checked against active reservations and recorded in inventory history.';
   let eyebrow = 'Pharmacy workspace';
   if (isAdmin) {
-    description = 'Select a verified pharmacy to manage its stock and reservation requests. Stock changes are checked against active reservations and recorded in inventory history.';
+    description = 'Review medicine availability, stock levels, reservation activity, and inventory history across registered pharmacies. This workspace is read-only for administrators.';
     eyebrow = 'Administration';
   }
 
@@ -262,15 +367,69 @@ export function PharmacyInventoryPage() {
           <label className="block text-sm font-semibold text-slate-700" htmlFor="admin-pharmacy">
             Pharmacy
             <select className="form-control mt-1.5 min-h-12" id="admin-pharmacy" onChange={(event) => setSelectedPharmacyId(event.target.value)} value={selectedPharmacyId}>
-              <option value="">Select a verified pharmacy</option>
-              {pharmacies.map((pharmacy) => <option key={pharmacy._id} value={pharmacy._id}>{pharmacy.name} · {[pharmacy.address?.city, pharmacy.address?.state].filter(Boolean).join(', ')}</option>)}
+              <option value="">Select a pharmacy</option>
+              {pharmacies.map((pharmacy) => <option key={pharmacy._id} value={pharmacy._id}>{pharmacy.name} · {[pharmacy.address?.city, pharmacy.address?.state].filter(Boolean).join(', ')}{pharmacy.isActive ? '' : ' · inactive'}</option>)}
             </select>
           </label>
           {pharmacyError && <p className="mt-2 text-sm text-rose-800" role="alert">{pharmacyError}</p>}
-          {!pharmacyError && pharmacies.length === 0 && <p className="mt-2 text-sm text-slate-600">No active verified pharmacies are available.</p>}
+          {!pharmacyError && pharmacies.length === 0 && <p className="mt-2 text-sm text-slate-600">No registered pharmacies are available.</p>}
         </section>
       )}
 
+      {isAdmin && (
+        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="text-lg font-bold text-ink">Medicine catalog</h2>
+          {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
+          {!medicineError && medicines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No active catalog medicines found.</p> : (
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {medicines.map((medicine) => (
+                <li className="rounded-xl border border-slate-200 p-4" key={medicine._id}>
+                  <p className="font-semibold text-ink">{medicine.brandName}</p>
+                  <p className="mt-1 text-sm capitalize text-slate-600">{medicine.genericName} · {medicine.strength || 'No strength'} · {medicine.form}</p>
+                  <p className="mt-1 text-xs text-slate-500">{medicine.pharmacyId?.name || 'Shared catalog entry'}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!isAdmin && (
+        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="text-lg font-bold text-ink">Medicine catalog management</h2>
+          <p className="mt-1 text-sm text-slate-600">New catalog entries and edits are scoped to your assigned pharmacy. Shared catalog entries can be stocked but not edited.</p>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={saveMedicine}>
+            <label className="text-sm font-semibold text-slate-700">Brand name<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, brandName: event.target.value }))} required value={medicineDraft.brandName} /></label>
+            <label className="text-sm font-semibold text-slate-700">Generic name<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, genericName: event.target.value }))} required value={medicineDraft.genericName} /></label>
+            <label className="text-sm font-semibold text-slate-700">Strength<input className="form-control mt-1.5" maxLength={40} onChange={(event) => setMedicineDraft((current) => ({ ...current, strength: event.target.value }))} value={medicineDraft.strength} /></label>
+            <label className="text-sm font-semibold text-slate-700">Form<select className="form-control mt-1.5" onChange={(event) => setMedicineDraft((current) => ({ ...current, form: event.target.value }))} value={medicineDraft.form}>{['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'other'].map((form) => <option key={form} value={form}>{form}</option>)}</select></label>
+            <label className="text-sm font-semibold text-slate-700">Manufacturer<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, manufacturer: event.target.value }))} value={medicineDraft.manufacturer} /></label>
+            <label className="text-sm font-semibold text-slate-700">Category<input className="form-control mt-1.5" maxLength={80} onChange={(event) => setMedicineDraft((current) => ({ ...current, category: event.target.value }))} value={medicineDraft.category} /></label>
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input checked={medicineDraft.requiresPrescription} onChange={(event) => setMedicineDraft((current) => ({ ...current, requiresPrescription: event.target.checked }))} type="checkbox" /> Prescription required</label>
+            <div className="flex items-end gap-2">
+              <button className="btn-primary" disabled={submitting} type="submit">{submitting ? 'Saving…' : editingMedicineId ? 'Save medicine' : 'Add medicine'}</button>
+              {editingMedicineId && <button className="btn-secondary" onClick={() => { setEditingMedicineId(''); setMedicineDraft({ brandName: '', genericName: '', strength: '', form: 'tablet', manufacturer: '', category: '', requiresPrescription: false }); }} type="button">Cancel</button>}
+            </div>
+          </form>
+          {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
+          <h3 className="mt-6 font-semibold text-ink">Your pharmacy-managed medicines</h3>
+          {medicines.filter((medicine) => medicine.pharmacyId).length === 0 ? <p className="mt-2 text-sm text-slate-600">No pharmacy-managed catalog entries yet.</p> : (
+            <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 px-4">
+              {medicines.filter((medicine) => medicine.pharmacyId).map((medicine) => (
+                <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={medicine._id}>
+                  <div><p className="font-semibold text-ink">{medicine.brandName} · {medicine.genericName}</p><p className="text-xs capitalize text-slate-500">{medicine.strength} · {medicine.form}</p></div>
+                  <div className="flex gap-2">
+                    <button className="btn-secondary px-3 py-2 text-xs" onClick={() => { setEditingMedicineId(medicine._id); setMedicineDraft({ brandName: medicine.brandName, genericName: medicine.genericName, strength: medicine.strength || '', form: medicine.form, manufacturer: medicine.manufacturer || '', category: medicine.category || '', requiresPrescription: medicine.requiresPrescription }); }} type="button">Edit</button>
+                    <button className="btn-secondary border-rose-200 px-3 py-2 text-xs text-rose-800" disabled={savingId === medicine._id} onClick={() => deactivateMedicine(medicine)} type="button">{savingId === medicine._id ? 'Deactivating…' : 'Deactivate'}</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!isAdmin && (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="text-lg font-bold text-ink">Add medicine stock</h2>
         {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
@@ -301,10 +460,11 @@ export function PharmacyInventoryPage() {
           </div>
         </form>
       </section>
+      )}
 
       <section className="mt-8">
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-bold text-ink">Your inventory</h2>
+          <h2 className="text-xl font-bold text-ink">{isAdmin ? 'Pharmacy inventory records' : 'Your inventory'}</h2>
           <button className="btn-secondary" onClick={() => setReloadKey((value) => value + 1)} type="button"><RefreshCw aria-hidden="true" size={15} /> Refresh</button>
         </div>
         <form
@@ -315,19 +475,19 @@ export function PharmacyInventoryPage() {
           }}
           role="search"
         >
-          <label className="sr-only" htmlFor="inventory-search">Search your inventory</label>
+          <label className="sr-only" htmlFor="inventory-search">{isAdmin ? 'Search pharmacy inventory' : 'Search your inventory'}</label>
           <input
             className="form-control min-h-11 flex-1"
             id="inventory-search"
             onChange={(event) => setInventoryQuery(event.target.value)}
-            placeholder="Search medicine name or generic name"
+            placeholder={isAdmin ? 'Search pharmacy inventory' : 'Search medicine name or generic name'}
             type="search"
             value={inventoryQuery}
           />
           <button className="btn-secondary" type="submit">Search inventory</button>
         </form>
         {noAdminPharmacySelected && (
-          <EmptyState title="Select a pharmacy" message="Choose an active verified pharmacy above to view and manage its stock." />
+          <EmptyState title="Select a pharmacy" message="Choose a registered pharmacy above to view its stock." />
         )}
         {!noAdminPharmacySelected && inventoryLoading && (
           <LoadingState label="Loading pharmacy inventory" />
@@ -336,7 +496,7 @@ export function PharmacyInventoryPage() {
           <ErrorState message={inventoryError} onRetry={() => setReloadKey((value) => value + 1)} />
         )}
         {!noAdminPharmacySelected && !inventoryLoading && !inventoryError && inventory.length === 0 && (
-          <EmptyState title="No inventory items yet" message="Add an active medicine from the catalog to begin managing stock." />
+          <EmptyState title="No inventory items yet" message={isAdmin ? 'This pharmacy has no inventory records.' : 'Add an active medicine from the catalog to begin managing stock.'} />
         )}
         {!noAdminPharmacySelected && !inventoryLoading && !inventoryError && inventory.length > 0 && (
           <div className="grid gap-4 xl:grid-cols-2">
@@ -363,7 +523,7 @@ export function PharmacyInventoryPage() {
                     </p>
                   )}
                   {item.isStale && <p className="mt-2 text-sm text-amber-900">Last confirmed: {item.confirmedAt ? new Date(item.confirmedAt).toLocaleString() : 'Not recorded'}</p>}
-                  <form
+                  {!isAdmin && <form
                     className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto]"
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -379,7 +539,7 @@ export function PharmacyInventoryPage() {
                       <input className="form-control mt-1 min-h-10" defaultValue={item.price} min="0" name="price" required step="0.01" type="number" />
                     </label>
                     <button className="btn-secondary self-end" disabled={savingId === item._id} type="submit">{savingId === item._id ? 'Saving…' : 'Save and confirm stock'}</button>
-                  </form>
+                  </form>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span className="text-slate-600">{item.availableQuantity} available of {item.quantity} ({item.reservedQuantity} reserved)</span>
                     <button
@@ -427,7 +587,7 @@ export function PharmacyInventoryPage() {
         )}
       </section>
 
-      <section className="mt-10">
+      {!isAdmin && <section className="mt-10">
         <h2 className="mb-4 text-xl font-bold text-ink">Pending reservation requests</h2>
         {reservationsLoading && (
           <LoadingState label="Loading reservation requests" />
@@ -450,16 +610,16 @@ export function PharmacyInventoryPage() {
                   </p>
                   {reservation.patientNotes && <p className="mt-1 text-sm text-slate-600">Note: {reservation.patientNotes}</p>}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                {!isAdmin && <div className="flex flex-wrap gap-2">
                   <button className="btn-primary" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'confirmed')} type="button">Confirm</button>
                   <button className="btn-secondary border-rose-200 text-rose-800" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'rejected')} type="button">Reject</button>
-                </div>
+                </div>}
               </article>
             ))}
           </div>
         )}
-      </section>
-      {confirmedReservations.length > 0 && (
+      </section>}
+      {!isAdmin && confirmedReservations.length > 0 && (
         <section className="mt-10">
           <h2 className="mb-4 text-xl font-bold text-ink">Confirmed reservations</h2>
           <div className="space-y-3">
@@ -471,12 +631,34 @@ export function PharmacyInventoryPage() {
                     Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}
                   </p>
                 </div>
-                <button className="btn-primary" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'fulfilled')} type="button">
+                {!isAdmin && <button className="btn-primary" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'fulfilled')} type="button">
                   {savingId === reservation._id ? 'Updating…' : 'Mark fulfilled'}
-                </button>
+                </button>}
               </article>
             ))}
           </div>
+        </section>
+      )}
+      {isAdmin && (
+        <section className="mt-10">
+          <h2 className="mb-4 text-xl font-bold text-ink">Recent reservations</h2>
+          {reservationsLoading && <LoadingState label="Loading reservation requests" />}
+          {!reservationsLoading && reservationsError && <ErrorState message={reservationsError} onRetry={() => setReloadKey((value) => value + 1)} />}
+          {noAdminPharmacySelected && <EmptyState title="Select a pharmacy" message="Choose a registered pharmacy above to view reservation activity." />}
+          {!noAdminPharmacySelected && !reservationsLoading && !reservationsError && reservations.length === 0 && <EmptyState title="No reservations found" message="Reservation activity for this pharmacy will appear here." />}
+          {!reservationsLoading && !reservationsError && reservations.length > 0 && (
+            <div className="space-y-3">
+              {reservations.map((reservation) => (
+                <article className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={reservation._id}>
+                  <div>
+                    <h3 className="font-semibold text-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
+                    <p className="mt-1 text-sm text-slate-600">Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}</p>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">{reservation.status}</span>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

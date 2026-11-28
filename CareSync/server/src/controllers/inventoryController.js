@@ -6,6 +6,7 @@ import { Inventory } from '../models/Inventory.js';
 import { InventoryEvent } from '../models/InventoryEvent.js';
 import { Medicine } from '../models/Medicine.js';
 import { Provider } from '../models/Provider.js';
+import { getAssignedPharmacyId } from '../services/pharmacyAccessService.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 
@@ -28,16 +29,7 @@ async function getManagedPharmacyId(user, requestedId) {
     return pharmacy._id;
   }
 
-  const pharmacy = await Provider.findOne({
-    managedBy: user.id,
-    type: 'pharmacy',
-    isActive: true,
-  }).select('_id');
-  if (!pharmacy) throw new AppError('No pharmacy is linked to this account', 404);
-  if (requestedId && pharmacy._id.toString() !== requestedId) {
-    throw new AppError('You can only manage your own pharmacy inventory', 403);
-  }
-  return pharmacy._id;
+  return getAssignedPharmacyId(user, requestedId);
 }
 
 function getPagination(query) {
@@ -180,8 +172,11 @@ export async function getPharmacyInventory(req, res, next) {
 export async function addInventoryItem(req, res, next) {
   try {
     const pharmacyId = await getManagedPharmacyId(req.user, req.validatedData.pharmacyId);
-    const medicine = await Medicine.findOne({ _id: req.validatedData.medicineId, isActive: true }).select('_id');
+    const medicine = await Medicine.findOne({ _id: req.validatedData.medicineId, isActive: true }).select('_id pharmacyId');
     if (!medicine) throw new AppError('Active medicine not found', 404);
+    if (medicine.pharmacyId && medicine.pharmacyId.toString() !== pharmacyId.toString()) {
+      throw new AppError('You can only stock medicines managed by your pharmacy', 403);
+    }
 
     const item = await Inventory.create({
       pharmacyId,

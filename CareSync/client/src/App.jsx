@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { GuestRoute } from './components/GuestRoute.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
+import { RoleAwareLandingRoute } from './components/RoleAwareRoute.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { DoctorsPage } from './pages/DoctorsPage.jsx';
 import { DoctorProfilePage } from './pages/DoctorProfilePage.jsx';
@@ -42,7 +43,8 @@ function App() {
     <AuthProvider>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<HomePage />} />
+          <Route index element={<RoleAwareLandingRoute><HomePage /></RoleAwareLandingRoute>} />
+          <Route path="home" element={<RoleAwareLandingRoute><HomePage /></RoleAwareLandingRoute>} />
           <Route path="doctors" element={<DoctorsPage />} />
           <Route path="doctors/:doctorId" element={<DoctorProfilePage />} />
           <Route path="lab-tests" element={<LabTestsPage />} />
@@ -75,6 +77,10 @@ function App() {
           />
           <Route
             path="admin"
+            element={<Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="admin/dashboard"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <AdminDashboardPage />

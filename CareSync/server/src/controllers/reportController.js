@@ -126,13 +126,18 @@ export async function downloadReport(req, res, next) {
       .select('_id patientId labId labBookingId storedFilename mimeType originalFilename');
     if (!report) throw new AppError('Report not found', 404);
 
-    const reportBooking = await LabBooking.findById(report.labBookingId).select('status');
+    const reportBooking = await LabBooking.findOne({
+      _id: report.labBookingId,
+      patientId: report.patientId,
+      reportId: report._id,
+    }).select('status');
     const isPublished = reportBooking?.status === 'report_ready';
     const isPatientOwner = report.patientId.toString() === req.user.id;
     const isPatient = isPatientOwner && isPublished;
     const consent = !isPatientOwner && isPublished && req.user.role === 'doctor'
       ? await findActiveConsent({
         recipientId: req.user.id,
+        patientId: report.patientId.toString(),
         recordType: 'LabReport',
         recordId: report._id,
       })

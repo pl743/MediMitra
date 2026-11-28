@@ -26,7 +26,7 @@ router.get('/:id', labBookingController.getLabBookingById);
 router.patch('/:id/cancel', validate(cancelLabBookingSchema), labBookingController.cancelLabBooking);
 router.patch(
   '/:id/status',
-  authorize('lab_staff', 'admin'),
+  authorize('lab_staff'),
   validate(updateLabBookingStatusSchema),
   labBookingController.updateLabBookingStatus
 );

@@ -10,9 +10,9 @@ CareSync has five dashboard roles:
 |---|---|
 | `patient` | Search for care, manage appointments and lab bookings, read prescriptions and notifications, and grant record-specific consent |
 | `doctor` | Manage a profile and availability, review assigned appointments, write consultation notes, and issue prescriptions |
-| `lab_staff` | Manage bookings for an assigned laboratory and upload reports |
+| `lab_staff` | Manage tests, bookings, and reports for an assigned laboratory |
 | `pharmacist` | Manage a pharmacy's inventory and respond to medicine reservations |
-| `admin` | Review doctors and providers, manage users and catalogs, and monitor platform activity |
+| `admin` | Review doctors and providers, assign lab staff, manage users, and monitor platform activity; lab test details are read-only |
 
 These are project workflows, not medical advice. CareSync is a prototype and is not a certified medical device or production-certified healthcare system.
 

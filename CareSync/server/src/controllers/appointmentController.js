@@ -220,6 +220,7 @@ export async function getAppointmentById(req, res, next) {
       const consent = role === 'doctor'
         ? await findActiveConsent({
           recipientId: userId,
+          patientId: appointment.patientId._id.toString(),
           recordType: 'Appointment',
           recordId: appointment._id,
         })

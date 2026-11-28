@@ -34,7 +34,9 @@ export async function getAnalytics(req, res, next) {
   try {
     const [users, patients, doctors, pendingDoctors, verifiedDoctors, appointments, providers, pharmacies,
       labBookings, reservations, labTests, inventoryItems, lowStockItems, providerStatuses,
-      doctorStatuses, appointmentStatuses, labBookingStatuses, recentActivity] = await Promise.all([
+      doctorStatuses, appointmentStatuses, labBookingStatuses, recentActivity,
+      appointmentTrends, registrationTrends, patientTrends, doctorTrends, labTrends,
+      activeUsers, registeredLabs, pendingAppointments] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: 'patient' }),
       User.countDocuments({ role: 'doctor' }),
@@ -62,6 +64,34 @@ export async function getAnalytics(req, res, next) {
         .populate('actorId', 'firstName lastName')
         .select('actorId action resourceType createdAt success')
         .lean(),
+      Appointment.aggregate([
+        { $match: { createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      User.aggregate([
+        { $match: { createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      User.aggregate([
+        { $match: { role: 'patient', createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      User.aggregate([
+        { $match: { role: 'doctor', createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      LabBooking.aggregate([
+        { $match: { createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+      User.countDocuments({ isActive: true }),
+      Provider.countDocuments({ type: 'laboratory' }),
+      Appointment.countDocuments({ status: { $in: ['booked', 'confirmed'] } }),
     ]);
 
     res.status(200).json({
@@ -84,6 +114,14 @@ export async function getAnalytics(req, res, next) {
         doctorStatuses: Object.fromEntries(doctorStatuses.map(({ _id, count }) => [String(_id), count])),
         appointmentStatuses: Object.fromEntries(appointmentStatuses.map(({ _id, count }) => [_id, count])),
         labBookingStatuses: Object.fromEntries(labBookingStatuses.map(({ _id, count }) => [_id, count])),
+        appointmentTrends,
+        registrationTrends,
+        patientTrends,
+        doctorTrends,
+        labTrends,
+        activeUsers,
+        registeredLabs,
+        pendingAppointments,
         recentActivity,
       },
     });
@@ -167,7 +205,7 @@ export async function getDoctors(req, res, next) {
 
 export async function verifyDoctor(req, res, next) {
   try {
-    const { status, providerId } = req.validatedData ?? req.body;
+    const { status, providerId, reason } = req.validatedData ?? req.body;
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
     const doctor = await User.findOne({ _id: req.params.id, role: 'doctor' });
     if (!doctor) throw new AppError('Doctor not found', 404);
@@ -183,14 +221,18 @@ export async function verifyDoctor(req, res, next) {
       if (!provider) throw new AppError('Select an active, verified clinic or hospital', 400);
       profile.providerId = provider._id;
       profile.verificationStatus = 'verified';
+      profile.rejectionReason = undefined;
       profile.verifiedAt = new Date();
       profile.verifiedBy = req.user.id;
       await profile.save();
     } else if (profile) {
       profile.verificationStatus = 'rejected';
+      profile.rejectionReason = reason;
       profile.verifiedAt = undefined;
       profile.verifiedBy = undefined;
       await profile.save();
+    } else {
+      throw new AppError('A doctor profile is required before rejection', 409);
     }
 
     doctor.isVerified = status === 'verified';
@@ -199,7 +241,11 @@ export async function verifyDoctor(req, res, next) {
       action: 'admin.verify_doctor',
       resourceType: 'User',
       resourceId: doctor._id,
-      metadata: { status, providerId: status === 'verified' ? String(providerId) : undefined },
+      metadata: {
+        status,
+        providerId: status === 'verified' ? String(providerId) : undefined,
+        reason: status === 'rejected' ? reason : undefined,
+      },
     });
     res.status(200).json({
       success: true,
@@ -349,7 +395,7 @@ export async function verifyProvider(req, res, next) {
 export async function createProvider(req, res, next) {
   try {
     const { managedBy, ...providerData } = req.validatedData;
-    if (managedBy) await requireLabManager(managedBy, providerData.type);
+    if (managedBy) await requireProviderManager(managedBy, providerData.type);
     const provider = await Provider.create({
       ...providerData,
       ...(managedBy ? { managedBy } : {}),
@@ -379,10 +425,10 @@ export async function updateProvider(req, res, next) {
       if (updates.managedBy === null) {
         delete updates.managedBy;
       } else {
-        await requireLabManager(updates.managedBy, requestedType);
+        await requireProviderManager(updates.managedBy, requestedType);
       }
-    } else if (requestedType !== 'laboratory' && existing.managedBy) {
-      throw new AppError('Unassign the lab manager before changing this laboratory type', 400);
+    } else if (requestedType !== existing.type && existing.managedBy) {
+      throw new AppError('Unassign the staff manager before changing the provider type', 400);
     }
 
     const updateOperation = { $set: updates };
@@ -405,12 +451,19 @@ export async function updateProvider(req, res, next) {
   }
 }
 
-async function requireLabManager(userId, providerType) {
-  if (providerType !== 'laboratory') {
-    throw new AppError('Only laboratories can be assigned a lab staff manager', 400);
+async function requireProviderManager(userId, providerType) {
+  const managerRole = {
+    laboratory: 'lab_staff',
+    pharmacy: 'pharmacist',
+  }[providerType];
+  if (!managerRole) {
+    throw new AppError('Only laboratories and pharmacies can be assigned staff managers', 400);
   }
-  const manager = await User.findOne({ _id: userId, role: 'lab_staff', isActive: true }).select('_id');
-  if (!manager) throw new AppError('Select an active lab staff account', 400);
+  const manager = await User.findOne({ _id: userId, role: managerRole, isActive: true }).select('_id');
+  if (!manager) {
+    const roleLabel = managerRole === 'lab_staff' ? 'lab staff' : 'Pharmacy Staff';
+    throw new AppError(`Select an active ${roleLabel} account`, 400);
+  }
 }
 
 export async function handleImport(req, res, next) {
@@ -455,6 +508,16 @@ export async function getAuditLogs(req, res, next) {
     if (query.action !== undefined) {
       if (typeof query.action !== 'string') throw new AppError('Invalid audit action', 400);
       filter.action = query.action;
+    }
+    if (query.q) {
+      const escaped = query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matcher = { $regex: escaped, $options: 'i' };
+      filter.$or = [{ action: matcher }, { resourceType: matcher }];
+    }
+    if (query.from || query.to) {
+      filter.createdAt = {};
+      if (query.from) filter.createdAt.$gte = new Date(query.from);
+      if (query.to) filter.createdAt.$lte = new Date(query.to);
     }
 
     const [logs, total] = await Promise.all([

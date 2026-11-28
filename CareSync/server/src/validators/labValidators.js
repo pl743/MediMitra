@@ -9,11 +9,11 @@ const testFields = {
   reportTurnaround: z.string().trim().max(100).optional(),
 };
 
-export const createTestCatalogSchema = z.object(testFields);
+export const createTestCatalogSchema = z.object(testFields).strict();
 
 export const updateTestCatalogSchema = z.object({
   ...Object.fromEntries(Object.entries(testFields).map(([key, schema]) => [key, schema.optional()])),
   isActive: z.boolean().optional(),
-}).refine((value) => Object.values(value).some((field) => field !== undefined), {
+}).strict().refine((value) => Object.values(value).some((field) => field !== undefined), {
   message: 'At least one test catalog field must be provided',
 });

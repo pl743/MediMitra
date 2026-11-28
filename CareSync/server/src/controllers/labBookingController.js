@@ -86,7 +86,9 @@ export async function createLabBooking(req, res, next) {
     ]);
 
     if (!lab) throw new AppError('The selected laboratory is unavailable', 404);
-    if (!test) throw new AppError('The selected diagnostic test is unavailable', 404);
+    if (!test || (test.labId && String(test.labId) !== String(lab._id))) {
+      throw new AppError('The selected diagnostic test is unavailable at this laboratory', 404);
+    }
 
     const scheduledDate = new Date(scheduledAt);
     const duplicate = await LabBooking.exists({

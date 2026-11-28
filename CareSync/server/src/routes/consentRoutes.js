@@ -15,6 +15,7 @@ router.use(authenticate);
 
 router.post('/', authorize('patient'), validate(createConsentSchema), consentController.createConsent);
 router.get('/my', authorize('patient'), consentController.getMyConsents);
+router.get('/shared', authorize('doctor'), consentController.getSharedRecords);
 router.patch('/:id/revoke', authorize('patient'), consentController.revokeConsent);
 
 export default router;
