@@ -76,15 +76,15 @@ export function MyWaitlistPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+    <div className="cs-container-narrow-5">
       <SearchPageHeader
         description="Review your active requests and any time-limited slot offers. An appointment is created only after you accept an offer."
         eyebrow="Appointments"
         icon={CalendarClock}
         title="My waitlist"
       />
-      {actionError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
-      {notice && <p className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{notice}</p>}
+      {actionError && <p className="cs-error-inline cs-mb-4" role="alert">{actionError}</p>}
+      {notice && <p className="cs-notice-inline cs-mb-4" role="status">{notice}</p>}
       {loading && <LoadingState label="Loading your waitlist" />}
       {!loading && error && (
         <ErrorState message={error} onRetry={() => { setError(''); setLoading(true); setReloadKey((key) => key + 1); }} />
@@ -93,38 +93,38 @@ export function MyWaitlistPage() {
         <EmptyState title="No waitlist entries" message="Open a doctor profile and join a date range to request a slot if none suit you." />
       )}
       {!loading && !error && entries.length > 0 && (
-        <div className="space-y-4">
+        <div className="cs-stack-md">
           {entries.map((entry) => {
             const doctor = entry.doctorId;
             const offered = entry.status === 'offered' && new Date(entry.offerExpiresAt).getTime() > now;
             return (
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" key={entry._id}>
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <article className="cs-timeline-item" key={entry._id}>
+                <div className="cs-list-item-row">
                   <div>
-                    <h2 className="font-bold text-ink">
+                    <h2 className="cs-card-title--wrap">
                       {doctor ? `Dr. ${doctor.firstName} ${doctor.lastName}` : 'Doctor'}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="cs-card-text--tight">
                       Preferred dates: {formatTime(entry.preferredDateStart)} – {formatTime(entry.preferredDateEnd)}
                     </p>
                     {entry.offeredSlotId && (
-                      <p className="mt-2 text-sm font-semibold text-teal-900">
+                      <p className="cs-waitlist-slot">
                         Available slot: {formatTime(entry.offeredSlotId.startTime)}
                       </p>
                     )}
-                    {offered && <p className="mt-1 text-sm text-amber-800">Offer expires {formatTime(entry.offerExpiresAt)}.</p>}
-                    {entry.acceptedAppointmentId && <p className="mt-2 text-sm text-emerald-800">Appointment status: {entry.acceptedAppointmentId.status}</p>}
+                    {offered && <p className="cs-waitlist-exp">Offer expires {formatTime(entry.offerExpiresAt)}.</p>}
+                    {entry.acceptedAppointmentId && <p className="cs-waitlist-appt">Appointment status: {entry.acceptedAppointmentId.status}</p>}
                   </div>
-                  <span className="self-start rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize text-slate-700">{entry.status}</span>
+                  <span className="cs-pill cs-pill--lg cs-pill--bold cs-tone-slate-dark">{entry.status}</span>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="cs-page-actions cs-mt-4">
                   {offered && (
                     <button className="btn-primary" disabled={Boolean(busyId)} onClick={() => performAction(entry, 'accept')} type="button">
                       <CheckCircle2 aria-hidden="true" size={16} /> {busyId === entry._id ? 'Processing…' : 'Accept offer'}
                     </button>
                   )}
                   {['waiting', 'offered'].includes(entry.status) && (
-                    <button className="btn-secondary border-rose-200 text-rose-800" disabled={Boolean(busyId)} onClick={() => performAction(entry, 'cancel')} type="button">
+                    <button className="btn-secondary cs-btn-danger-outline--soft" disabled={Boolean(busyId)} onClick={() => performAction(entry, 'cancel')} type="button">
                       Cancel waitlist entry
                     </button>
                   )}

@@ -42,10 +42,10 @@ function formatAppointmentTime(value) {
 }
 
 function statusStyle(status) {
-  if (status === 'completed') return 'bg-teal-50 text-teal-800';
-  if (status === 'cancelled' || status === 'no_show') return 'bg-slate-100 text-slate-600';
-  if (status === 'confirmed') return 'bg-blue-50 text-blue-800';
-  return 'bg-amber-50 text-amber-800';
+  if (status === 'completed') return 'cs-tone-teal';
+  if (status === 'cancelled' || status === 'no_show') return 'cs-tone-slate';
+  if (status === 'confirmed') return 'cs-tone-blue';
+  return 'cs-tone-amber';
 }
 
 export function MyAppointmentsPage() {
@@ -150,34 +150,30 @@ export function MyAppointmentsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="cs-page-stack">
+      <div className="cs-page-top">
         <div>
-          <p className="text-sm font-semibold text-teal-700">My Appointments</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="cs-page-kicker">My Appointments</p>
+          <p className="cs-page-desc">
             Track upcoming consultations, review past visits, and cancel eligible bookings.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className="btn-secondary px-4 py-2.5 text-sm" to="/waitlist">
+        <div className="cs-page-actions">
+          <Link className="btn-secondary cs-btn-pad" to="/waitlist">
             My Waitlist
           </Link>
-          <Link className="btn-primary px-4 py-2.5 text-sm" to="/doctors">
+          <Link className="btn-primary cs-btn-pad" to="/doctors">
             <Stethoscope aria-hidden="true" size={16} /> Book Appointment
           </Link>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="cs-filter-card">
+        <div className="cs-records-tabs">
           {statusTabs.map(([value, label]) => (
             <button
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                statusFilter === value
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className={`cs-tab-btn${statusFilter === value ? ' cs-tab-btn--active' : ''}`}
               key={value || 'all'}
               onClick={() => {
                 setStatusFilter(value);
@@ -190,12 +186,12 @@ export function MyAppointmentsPage() {
           ))}
         </div>
 
-        <form className="grid gap-3 md:grid-cols-4" onSubmit={handleSearchSubmit}>
-          <div className="relative md:col-span-2">
-            <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+        <form className="cs-appt-search-grid" onSubmit={handleSearchSubmit}>
+          <div className="cs-search-icon-wrap cs-appt-search-span2">
+            <Search aria-hidden="true" className="cs-search-icon-svg" size={16} />
             <input
               aria-label="Search by doctor or reason"
-              className="form-control py-2.5 pl-10 text-sm"
+              className="form-control cs-search-input-padded"
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search doctor name or reason..."
               type="search"
@@ -204,7 +200,7 @@ export function MyAppointmentsPage() {
           </div>
           <input
             aria-label="From date"
-            className="form-control py-2.5 text-sm"
+            className="form-control cs-date-input"
             onChange={(e) => {
               setDateFrom(e.target.value);
               setPage(1);
@@ -212,10 +208,10 @@ export function MyAppointmentsPage() {
             type="date"
             value={dateFrom}
           />
-          <div className="flex gap-2">
+          <div className="cs-to-date-row">
             <input
               aria-label="To date"
-              className="form-control py-2.5 text-sm"
+              className="form-control cs-date-input"
               onChange={(e) => {
                 setDateTo(e.target.value);
                 setPage(1);
@@ -223,16 +219,16 @@ export function MyAppointmentsPage() {
               type="date"
               value={dateTo}
             />
-            <button className="btn-primary shrink-0 px-4 py-2.5 text-xs" type="submit">
+            <button className="btn-primary cs-shrink-0 cs-btn-pad cs-btn-xs-pad" type="submit">
               Search
             </button>
           </div>
         </form>
 
         {(statusFilter || appliedSearch || dateFrom || dateTo) && (
-          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <div className="cs-filters-active-bar">
             <span>Filters active</span>
-            <button className="font-semibold text-teal-700 hover:underline" onClick={clearFilters} type="button">
+            <button className="cs-clear-filters-btn" onClick={clearFilters} type="button">
               Clear all filters
             </button>
           </div>
@@ -240,12 +236,12 @@ export function MyAppointmentsPage() {
       </div>
 
       {actionError && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="cs-error-inline" role="alert">
           {actionError}
         </p>
       )}
       {actionNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+        <p className="cs-notice-inline" role="status">
           {actionNotice}
         </p>
       )}
@@ -261,46 +257,46 @@ export function MyAppointmentsPage() {
 
       {!isLoading && !error && appointments.length > 0 && (
         <>
-          <div className="space-y-3">
+          <div className="cs-stack-sm">
             {appointments.map((appointment) => {
               const canCancel = cancellableStatuses.has(appointment.status);
               return (
                 <article
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)] transition hover:border-teal-200"
+                  className="cs-panel-card--soft cs-panel-card--hover"
                   key={appointment._id}
                 >
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-base font-bold text-[#102a43]">{doctorName(appointment)}</h2>
+                  <div className="cs-list-item-row">
+                    <div className="cs-list-item-left">
+                      <div className="cs-list-item-title-row">
+                        <h2 className="cs-card-title-navy">{doctorName(appointment)}</h2>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusStyle(
+                          className={`cs-pill cs-caps ${statusStyle(
                             appointment.status
                           )}`}
                         >
                           {appointment.status.replace('_', ' ')}
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock3 aria-hidden="true" className="text-teal-700" size={15} />
+                      <div className="cs-list-item-meta">
+                        <span className="cs-list-meta-item">
+                          <Clock3 aria-hidden="true" className="cs-icon-teal" size={15} />
                           {formatAppointmentTime(appointment.bookingDetails?.slotStartTime)}
                         </span>
                         {appointment.providerId?.name && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin aria-hidden="true" className="text-teal-700" size={15} />
+                          <span className="cs-list-meta-item">
+                            <MapPin aria-hidden="true" className="cs-icon-teal" size={15} />
                             {appointment.providerId.name}
                           </span>
                         )}
                       </div>
                       {appointment.reasonForVisit && (
-                        <p className="text-sm text-slate-500">Reason: {appointment.reasonForVisit}</p>
+                        <p className="cs-page-desc">Reason: {appointment.reasonForVisit}</p>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cs-page-actions">
                       <button
-                        className="btn-secondary px-3.5 py-2 text-xs"
+                        className="btn-secondary cs-btn-sm-pad"
                         onClick={() => setSelectedAppointment(appointment)}
                         type="button"
                       >
@@ -308,7 +304,7 @@ export function MyAppointmentsPage() {
                       </button>
                       {canCancel && (
                         <button
-                          className="btn-secondary border-rose-200 px-3.5 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                          className="btn-secondary cs-btn-danger-outline cs-btn-sm-pad"
                           disabled={cancellingId === appointment._id}
                           onClick={() => cancelAppointment(appointment)}
                           type="button"
@@ -324,20 +320,20 @@ export function MyAppointmentsPage() {
           </div>
 
           {totalPages > 1 && (
-            <nav aria-label="Appointments pagination" className="flex items-center justify-between pt-2">
+            <nav aria-label="Appointments pagination" className="cs-portal-pagination">
               <button
-                className="btn-secondary px-4 py-2 text-xs"
+                className="btn-secondary cs-btn-xs-pad"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 type="button"
               >
                 <ArrowLeft aria-hidden="true" size={14} /> Previous
               </button>
-              <span className="text-xs font-semibold text-slate-600">
+              <span className="cs-portal-pagination-label">
                 Page {page} of {totalPages}
               </span>
               <button
-                className="btn-secondary px-4 py-2 text-xs"
+                className="btn-secondary cs-btn-xs-pad"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
                 type="button"
@@ -352,64 +348,64 @@ export function MyAppointmentsPage() {
       {selectedAppointment && (
         <div
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+          className="cs-modal-overlay"
           role="dialog"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="cs-modal-card">
+            <div className="cs-modal-head">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Appointment Details</p>
-                <h3 className="mt-1 text-lg font-bold text-[#102a43]">{doctorName(selectedAppointment)}</h3>
+                <p className="cs-section-kicker">Appointment Details</p>
+                <h3 className="cs-section-heading-navy cs-section-heading-navy--mt">{doctorName(selectedAppointment)}</h3>
               </div>
               <button
                 aria-label="Close details"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="cs-modal-close"
                 onClick={() => setSelectedAppointment(null)}
                 type="button"
               >
                 <X size={18} />
               </button>
             </div>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold capitalize text-[#102a43]">
+            <dl className="cs-modal-dl">
+              <div className="cs-modal-dl-row">
+                <dt>Status</dt>
+                <dd className="cs-modal-dd-strong">
                   {selectedAppointment.status.replace('_', ' ')}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Scheduled Time</dt>
-                <dd className="font-medium text-[#102a43]">
+              <div className="cs-modal-dl-row">
+                <dt>Scheduled Time</dt>
+                <dd>
                   {formatAppointmentTime(selectedAppointment.bookingDetails?.slotStartTime)}
                 </dd>
               </div>
               {selectedAppointment.providerId?.name && (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Clinic / Hospital</dt>
-                  <dd className="font-medium text-[#102a43]">{selectedAppointment.providerId.name}</dd>
+                <div className="cs-modal-dl-row">
+                  <dt>Clinic / Hospital</dt>
+                  <dd>{selectedAppointment.providerId.name}</dd>
                 </div>
               )}
               {selectedAppointment.bookingDetails?.consultationFee != null && (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Consultation Fee</dt>
-                  <dd className="font-medium text-[#102a43]">
+                <div className="cs-modal-dl-row">
+                  <dt>Consultation Fee</dt>
+                  <dd>
                     ₹{selectedAppointment.bookingDetails.consultationFee}
                   </dd>
                 </div>
               )}
               {selectedAppointment.reasonForVisit && (
                 <div>
-                  <dt className="text-slate-500">Reason for Visit</dt>
-                  <dd className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
+                  <dt>Reason for Visit</dt>
+                  <dd className="cs-modal-note-box">
                     {selectedAppointment.reasonForVisit}
                   </dd>
                 </div>
               )}
             </dl>
-            <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="cs-modal-footer">
               {cancellableStatuses.has(selectedAppointment.status) && (
                 <button
-                  className="btn-secondary border-rose-200 px-4 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                  className="btn-secondary cs-btn-danger-outline cs-btn-xs-pad"
                   disabled={cancellingId === selectedAppointment._id}
                   onClick={() => cancelAppointment(selectedAppointment)}
                   type="button"
@@ -418,7 +414,7 @@ export function MyAppointmentsPage() {
                 </button>
               )}
               <button
-                className="btn-primary px-4 py-2 text-xs"
+                className="btn-primary cs-btn-xs-pad"
                 onClick={() => setSelectedAppointment(null)}
                 type="button"
               >

@@ -1,72 +1,111 @@
 /**
- * authValidators.js — Zod schemas for authentication request bodies.
- *
- * These are used with the validate() middleware in auth routes.
- * Only the fields defined here will be passed to controllers —
- * mass assignment protection is built-in.
+ * authValidators.js — Simple JavaScript validators for authentication requests.
  */
 
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalNumber,
+  optionalString,
+  requireString,
+  validateEnum,
+} from '../utils/validation.js';
 
-export const registerSchema = z.object({
-  firstName: z
-    .string({ required_error: 'First name is required' })
-    .trim()
-    .min(2, 'First name must be at least 2 characters')
-    .max(50, 'First name cannot exceed 50 characters'),
+const ROLES = ['patient', 'doctor', 'lab_staff', 'pharmacist'];
+const GENDERS = ['female', 'male', 'other', 'prefer_not_to_say'];
 
-  lastName: z
-    .string({ required_error: 'Last name is required' })
-    .trim()
-    .min(2, 'Last name must be at least 2 characters')
-    .max(50, 'Last name cannot exceed 50 characters'),
+export function registerSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-  email: z
-    .string({ required_error: 'Email is required' })
-    .trim()
-    .toLowerCase()
-    .email('Please provide a valid email address'),
+  assignIfDefined(data, 'firstName', requireString(raw, 'firstName', errors, {
+    min: 2,
+    max: 50,
+    requiredMessage: 'First name is required',
+    minMessage: 'First name must be at least 2 characters',
+    maxMessage: 'First name cannot exceed 50 characters',
+  }));
 
-  password: z
-    .string({ required_error: 'Password is required' })
-    .min(8, 'Password must be at least 8 characters')
-    .max(72, 'Password cannot exceed 72 characters') // bcrypt limit
-    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-    .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-    .regex(/[0-9]/, 'Password must contain at least one number'),
+  assignIfDefined(data, 'lastName', requireString(raw, 'lastName', errors, {
+    min: 2,
+    max: 50,
+    requiredMessage: 'Last name is required',
+    minMessage: 'Last name must be at least 2 characters',
+    maxMessage: 'Last name cannot exceed 50 characters',
+  }));
 
-  phone: z.string().trim().max(15).optional(),
+  assignIfDefined(data, 'email', requireString(raw, 'email', errors, {
+    lowercase: true,
+    email: true,
+    requiredMessage: 'Email is required',
+  }));
 
-  // Patients can self-register. Provider accounts require admin verification.
-  // Admin accounts are created ONLY through the seed/admin creation script —
-  // registering as admin via API is intentionally blocked.
-  role: z
-    .enum(['patient', 'doctor', 'lab_staff', 'pharmacist'], {
-      errorMap: () => ({ message: 'Role must be one of: patient, doctor, lab_staff, pharmacist' }),
-    })
-    .default('patient'),
-});
+  const password = requireString(raw, 'password', errors, {
+    trim: false,
+    min: 8,
+    max: 72,
+    requiredMessage: 'Password is required',
+    minMessage: 'Password must be at least 8 characters',
+    maxMessage: 'Password cannot exceed 72 characters',
+  });
+  if (password !== undefined) {
+    if (!/[A-Z]/.test(password)) addError(errors, 'password', 'Password must contain at least one uppercase letter');
+    if (!/[a-z]/.test(password)) addError(errors, 'password', 'Password must contain at least one lowercase letter');
+    if (!/[0-9]/.test(password)) addError(errors, 'password', 'Password must contain at least one number');
+    data.password = password;
+  }
 
-export const loginSchema = z.object({
-  email: z
-    .string({ required_error: 'Email is required' })
-    .trim()
-    .toLowerCase()
-    .email('Please provide a valid email address'),
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 15 }));
 
-  password: z
-    .string({ required_error: 'Password is required' })
-    .min(1, 'Password is required'),
-});
+  // Patients self-register by default; admin registration via public API is intentionally blocked
+  data.role = validateEnum(raw.role, 'role', ROLES, errors, {
+    defaultValue: 'patient',
+    message: 'Role must be one of: patient, doctor, lab_staff, pharmacist',
+  });
 
-export const updateProfileSchema = z.object({
-  firstName: z.string().trim().min(2).max(50).optional(),
-  lastName: z.string().trim().min(2).max(50).optional(),
-  phone: z.string().trim().max(15).optional(),
-  age: z.coerce.number().int().min(0).max(120).optional(),
-  gender: z.enum(['female', 'male', 'other', 'prefer_not_to_say']).optional(),
-  city: z.string().trim().max(100).optional(),
-  state: z.string().trim().max(100).optional(),
-}).refine((value) => Object.values(value).some((field) => field !== undefined), {
-  message: 'At least one profile field is required',
-});
+  return finishValidation(errors, data);
+}
+
+export function loginSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'email', requireString(raw, 'email', errors, {
+    lowercase: true,
+    email: true,
+    requiredMessage: 'Email is required',
+  }));
+
+  assignIfDefined(data, 'password', requireString(raw, 'password', errors, {
+    trim: false,
+    min: 1,
+    requiredMessage: 'Password is required',
+    minMessage: 'Password is required',
+  }));
+
+  return finishValidation(errors, data);
+}
+
+export function updateProfileSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'firstName', optionalString(raw, 'firstName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'lastName', optionalString(raw, 'lastName', errors, { min: 2, max: 50 }));
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 15 }));
+  assignIfDefined(data, 'age', optionalNumber(raw, 'age', errors, { coerce: true, integer: true, min: 0, max: 120 }));
+  assignIfDefined(data, 'gender', validateEnum(raw.gender, 'gender', GENDERS, errors));
+  assignIfDefined(data, 'city', optionalString(raw, 'city', errors, { max: 100 }));
+  assignIfDefined(data, 'state', optionalString(raw, 'state', errors, { max: 100 }));
+
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one profile field is required');
+  }
+
+  return finishValidation(errors, data);
+}

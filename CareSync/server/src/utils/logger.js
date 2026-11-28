@@ -1,39 +1,64 @@
 /**
- * logger.js — Pino logger with sensitive-data redaction.
- *
- * In production, logs are JSON (machine-readable for log aggregators).
- * In development, logs are pretty-printed (human-readable in terminal).
- *
- * Redacted paths ensure that even if someone accidentally logs a user
- * object, passwords, tokens, and cookies are never stored in logs.
+ * logger.js — Simple console logger with sensitive-field redaction.
  */
 
-import pino from 'pino';
-import { env } from '../config/env.js';
+const SENSITIVE_KEYS = new Set([
+  'password',
+  'passwordhash',
+  'token',
+  'accesstoken',
+  'refreshtoken',
+  'authorization',
+  'cookie',
+]);
 
-const redact = {
-  paths: [
-    'password',
-    'passwordHash',
-    'token',
-    'accessToken',
-    'refreshToken',
-    'authorization',
-    'cookie',
-    'req.headers.cookie',
-    'req.headers.authorization',
-    '*.password',
-    '*.passwordHash',
-    '*.token',
-  ],
-  censor: '[REDACTED]',
+function redactValue(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message };
+  }
+  if (Array.isArray(value)) {
+    return value.map(redactValue);
+  }
+
+  const cleaned = {};
+  for (const [key, item] of Object.entries(value)) {
+    cleaned[key] = SENSITIVE_KEYS.has(key.toLowerCase()) ? '[REDACTED]' : redactValue(item);
+  }
+  return cleaned;
+}
+
+function writeLog(method, first, second) {
+  if (typeof first === 'string') {
+    if (second !== undefined) {
+      method(first, redactValue(second));
+    } else {
+      method(first);
+    }
+    return;
+  }
+
+  if (typeof second === 'string') {
+    method(second, redactValue(first));
+    return;
+  }
+
+  method(redactValue(first));
+}
+
+export const logger = {
+  debug(first, second) {
+    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+      writeLog(console.log, first, second);
+    }
+  },
+  info(first, second) {
+    writeLog(console.log, first, second);
+  },
+  warn(first, second) {
+    writeLog(console.warn, first, second);
+  },
+  error(first, second) {
+    writeLog(console.error, first, second);
+  },
 };
-
-export const logger = pino({
-  level: env.NODE_ENV === 'production' ? 'info' : 'debug',
-  redact,
-  transport:
-    env.NODE_ENV !== 'production'
-      ? { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:standard' } }
-      : undefined,
-});

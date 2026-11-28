@@ -83,24 +83,24 @@ export function PharmacyStaffProfilePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="cs-page-stack">
       <AccountProfilePage />
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.04)] sm:p-8">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-teal-800">
+      <section className="cs-panel-card cs-profile-card-pad">
+        <div className="cs-consent-form-head">
+          <span className="cs-stat-tile cs-tone-teal">
             <Building2 aria-hidden="true" size={22} />
           </span>
           <div>
-            <h2 className="text-lg font-bold text-[#102a43]">Assigned Pharmacy Facility</h2>
-            <p className="text-sm text-slate-500">Contact and operating details for the pharmacy managed by your account.</p>
+            <h2 className="cs-section-heading-navy">Assigned Pharmacy Facility</h2>
+            <p className="cs-page-desc">Contact and operating details for the pharmacy managed by your account.</p>
           </div>
         </div>
 
-        {loading && <div className="mt-4"><LoadingState label="Loading pharmacy details" /></div>}
-        {!loading && error && <div className="mt-4"><ErrorState message={error} /></div>}
+        {loading && <div className="cs-mt-4"><LoadingState label="Loading pharmacy details" /></div>}
+        {!loading && error && <div className="cs-mt-4"><ErrorState message={error} /></div>}
         {!loading && !error && !pharmacy && (
-          <div className="mt-4">
+          <div className="cs-mt-4">
             <EmptyState
               title="No pharmacy assigned"
               message="An administrator must assign your account to an active pharmacy before you can manage inventory and orders."
@@ -108,98 +108,98 @@ export function PharmacyStaffProfilePage() {
           </div>
         )}
         {!loading && !error && pharmacy && (
-          <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={savePharmacyProfile}>
-            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3">
+          <form className="cs-doctor-form-grid-2 cs-mt-5" onSubmit={savePharmacyProfile}>
+            <div className="cs-col-span-full-sm cs-ph-banner-box">
               <div>
-                <p className="font-bold text-[#102a43]">{pharmacy.name}</p>
-                <p className="text-xs capitalize text-slate-500">
+                <p className="cs-card-title-navy">{pharmacy.name}</p>
+                <p className="cs-record-meta cs-caps">
                   Verification: {pharmacy.verificationStatus} · {pharmacy.isActive ? 'Active' : 'Inactive'}
                 </p>
               </div>
             </div>
 
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Pharmacy phone
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={20}
                 onChange={(e) => setDraft((d) => ({ ...d, phone: e.target.value }))}
                 value={draft.phone}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Pharmacy email
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 onChange={(e) => setDraft((d) => ({ ...d, email: e.target.value }))}
                 type="email"
                 value={draft.email}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Operating hours
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={200}
                 onChange={(e) => setDraft((d) => ({ ...d, operatingHours: e.target.value }))}
                 placeholder="e.g. Mon-Sat 8AM - 9PM"
                 value={draft.operatingHours}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Street
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={150}
                 onChange={(e) => setDraft((d) => ({ ...d, street: e.target.value }))}
                 value={draft.street}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               City
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={100}
                 onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
                 required
                 value={draft.city}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               State
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={100}
                 onChange={(e) => setDraft((d) => ({ ...d, state: e.target.value }))}
                 required
                 value={draft.state}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Postal code
               <input
-                className="form-control mt-1.5"
+                className="form-control cs-form-control-mt"
                 maxLength={20}
                 onChange={(e) => setDraft((d) => ({ ...d, pincode: e.target.value }))}
                 value={draft.pincode}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+            <label className="cs-form-label cs-col-span-full-sm">
               Description
               <textarea
-                className="form-control mt-1.5 min-h-20"
+                className="form-control cs-form-control-mt cs-textarea-sm"
                 maxLength={500}
                 onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
                 value={draft.description}
               />
             </label>
-            <div className="sm:col-span-2">
+            <div className="cs-col-span-full-sm">
               <button className="btn-primary" disabled={saving} type="submit">
                 {saving ? 'Saving…' : 'Save pharmacy details'}
               </button>
             </div>
-            {notice && <p className="sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">{notice}</p>}
-            {saveError && <p className="sm:col-span-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{saveError}</p>}
+            {notice && <p className="cs-col-span-full-sm cs-notice-inline" role="status">{notice}</p>}
+            {saveError && <p className="cs-col-span-full-sm cs-error-inline" role="alert">{saveError}</p>}
           </form>
         )}
       </section>

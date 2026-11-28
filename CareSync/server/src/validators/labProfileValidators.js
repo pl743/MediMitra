@@ -1,35 +1,56 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalString,
+  requireEnum,
+  validateAddressObject,
+} from '../utils/validation.js';
 
-export const labProfileUpdateSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
-  address: z.object({
-    street: z.string().trim().max(150).optional(),
-    city: z.string().trim().min(1).max(100),
-    state: z.string().trim().min(1).max(100),
-    pincode: z.string().trim().max(20).optional(),
-  }).partial().optional(),
-  phone: z.string().trim().max(20).optional(),
-  email: z.union([z.string().trim().email(), z.literal('')]).optional(),
-  website: z.union([z.string().trim().url(), z.literal('')]).optional(),
-  description: z.string().trim().max(500).optional(),
-  operatingHours: z.string().trim().max(200).optional(),
-}).refine((value) => Object.values(value).some((field) => field !== undefined), {
-  message: 'At least one laboratory profile field must be provided',
-});
+export function labProfileUpdateSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const reportUploadSchema = z.object({
-  summary: z.string().trim().max(2000).optional(),
-});
-
-export const reportVerificationSchema = z.object({
-  status: z.enum(['approved', 'rejected']),
-  reason: z.string().trim().max(500).optional(),
-}).superRefine((value, context) => {
-  if (value.status === 'rejected' && !value.reason) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['reason'],
-      message: 'A reason is required when rejecting a report',
-    });
+  assignIfDefined(data, 'name', optionalString(raw, 'name', errors, { min: 2, max: 100 }));
+  if (raw.address !== undefined) {
+    assignIfDefined(data, 'address', validateAddressObject(raw.address, 'address', errors, { partial: true }));
   }
-});
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 20 }));
+  assignIfDefined(data, 'email', optionalString(raw, 'email', errors, { email: true, allowEmpty: true }));
+  assignIfDefined(data, 'website', optionalString(raw, 'website', errors, { url: true, allowEmpty: true }));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 500 }));
+  assignIfDefined(data, 'operatingHours', optionalString(raw, 'operatingHours', errors, { max: 200 }));
+
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one laboratory profile field must be provided');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function reportUploadSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'summary', optionalString(raw, 'summary', errors, { max: 2000 }));
+
+  return finishValidation(errors, data);
+}
+
+export function reportVerificationSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['approved', 'rejected'], errors));
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { max: 500 }));
+
+  if (data.status === 'rejected' && !data.reason) {
+    addError(errors, 'reason', 'A reason is required when rejecting a report');
+  }
+
+  return finishValidation(errors, data);
+}

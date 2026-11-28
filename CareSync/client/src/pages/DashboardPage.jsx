@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -41,10 +41,10 @@ const STATUS_COLORS = {
 };
 
 function statusBadgeClass(status) {
-  if (status === 'completed') return 'bg-teal-50 text-teal-800';
-  if (status === 'confirmed') return 'bg-blue-50 text-blue-800';
-  if (status === 'cancelled' || status === 'no_show') return 'bg-slate-100 text-slate-600';
-  return 'bg-amber-50 text-amber-800';
+  if (status === 'completed') return 'cs-tone-teal';
+  if (status === 'confirmed') return 'cs-tone-blue';
+  if (status === 'cancelled' || status === 'no_show') return 'cs-tone-slate';
+  return 'cs-tone-amber';
 }
 
 function doctorLabel(appointment) {
@@ -184,8 +184,8 @@ export function DashboardPage() {
     };
   }, [reloadKey, setUser]);
 
-  const nextUpcomingAppointment = useMemo(() => {
-    if (!overview?.appointments?.length) return null;
+  let nextUpcomingAppointment = null;
+  if (overview?.appointments?.length) {
     const now = overview.loadedAt;
     const upcoming = overview.appointments
       .filter((item) => {
@@ -198,37 +198,34 @@ export function DashboardPage() {
           new Date(a.bookingDetails?.slotStartTime).getTime() -
           new Date(b.bookingDetails?.slotStartTime).getTime()
       );
-    return upcoming[0] || null;
-  }, [overview]);
+    nextUpcomingAppointment = upcoming[0] || null;
+  }
 
-  const activeReservationsCount = useMemo(() => {
-    if (!overview?.reservations) return 0;
-    return overview.reservations.filter((item) => ['pending', 'confirmed'].includes(item.status)).length;
-  }, [overview]);
+  const activeReservationsCount = overview?.reservations
+    ? overview.reservations.filter((item) => ['pending', 'confirmed'].includes(item.status)).length
+    : 0;
 
-  const monthlyTrends = useMemo(() => {
-    if (!overview) return [];
-    return buildMonthlyTrends(overview.appointments, overview.bookings, chartMonths);
-  }, [overview, chartMonths]);
+  const monthlyTrends = overview
+    ? buildMonthlyTrends(overview.appointments, overview.bookings, chartMonths)
+    : [];
 
-  const hasTrendData = useMemo(
-    () => monthlyTrends.some((bucket) => bucket.appointments > 0 || bucket.labBookings > 0),
-    [monthlyTrends]
+  const hasTrendData = monthlyTrends.some(
+    (bucket) => bucket.appointments > 0 || bucket.labBookings > 0
   );
 
-  const statusDistribution = useMemo(() => {
-    if (!overview?.appointments?.length) return [];
+  let statusDistribution = [];
+  if (overview?.appointments?.length) {
     const counts = new Map();
     overview.appointments.forEach((item) => {
       counts.set(item.status, (counts.get(item.status) || 0) + 1);
     });
-    return [...counts.entries()].map(([status, value]) => ({
+    statusDistribution = [...counts.entries()].map(([status, value]) => ({
       name: status.replace('_', ' '),
       status,
       value,
       color: STATUS_COLORS[status] || '#64748b',
     }));
-  }, [overview]);
+  }
 
   async function handleCancelUpcoming(appointment) {
     if (!['booked', 'confirmed'].includes(appointment.status) || cancellingId) return;
@@ -257,7 +254,7 @@ export function DashboardPage() {
           value: overview.summary.upcoming,
           description: 'Scheduled future visits',
           icon: CalendarDays,
-          tone: 'bg-teal-50 text-teal-800',
+          tone: 'cs-tone-teal',
           to: '/appointments',
         },
         {
@@ -265,7 +262,7 @@ export function DashboardPage() {
           value: overview.summary.completed,
           description: 'Finished consultations',
           icon: CheckCircle2,
-          tone: 'bg-blue-50 text-blue-800',
+          tone: 'cs-tone-blue',
           to: '/appointments',
         },
         {
@@ -273,7 +270,7 @@ export function DashboardPage() {
           value: overview.bookingsTotal,
           description: 'Diagnostic tests requested',
           icon: Microscope,
-          tone: 'bg-indigo-50 text-indigo-800',
+          tone: 'cs-tone-indigo',
           to: '/lab-bookings',
         },
         {
@@ -281,7 +278,7 @@ export function DashboardPage() {
           value: overview.reports.length,
           description: 'Verified reports ready to view',
           icon: FileCheck2,
-          tone: 'bg-emerald-50 text-emerald-800',
+          tone: 'cs-tone-emerald',
           to: '/medical-records',
         },
         {
@@ -289,7 +286,7 @@ export function DashboardPage() {
           value: overview.prescriptionsTotal,
           description: 'Issued by your doctors',
           icon: FileText,
-          tone: 'bg-amber-50 text-amber-800',
+          tone: 'cs-tone-amber',
           to: '/prescriptions',
         },
         {
@@ -297,49 +294,49 @@ export function DashboardPage() {
           value: activeReservationsCount,
           description: 'Pending or confirmed at pharmacies',
           icon: PackageCheck,
-          tone: 'bg-cyan-50 text-cyan-800',
+          tone: 'cs-tone-cyan',
           to: '/reservations/my',
         },
       ]
     : [];
 
   return (
-    <div className="space-y-6">
+    <div className="cs-page-stack">
       {authNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-950" role="status">
+        <p className="cs-notice-inline cs-notice-inline--strong" role="status">
           {authNotice}
         </p>
       )}
       {actionError && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="cs-error-inline" role="alert">
           {actionError}
         </p>
       )}
       {actionNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+        <p className="cs-notice-inline" role="status">
           {actionNotice}
         </p>
       )}
 
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="cs-page-top">
         <div>
-          <p className="text-sm font-semibold text-teal-700">Dashboard Overview</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="cs-page-kicker">Dashboard Overview</p>
+          <p className="cs-page-desc">
             Track your upcoming visits, diagnostic tests, prescriptions, and care timeline.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className="btn-primary px-4 py-2.5 text-sm" to="/doctors">
+        <div className="cs-page-actions">
+          <Link className="btn-primary cs-btn-pad" to="/doctors">
             <Stethoscope aria-hidden="true" size={16} /> Book Appointment
           </Link>
-          <Link className="btn-secondary px-4 py-2.5 text-sm" to="/lab-tests">
+          <Link className="btn-secondary cs-btn-pad" to="/lab-tests">
             <Microscope aria-hidden="true" size={16} /> Browse Lab Tests
           </Link>
         </div>
       </div>
 
       {loading && (
-        <div className="space-y-6">
+        <div className="cs-page-stack">
           <SkeletonCards count={6} />
           <SkeletonList count={3} />
         </div>
@@ -351,73 +348,73 @@ export function DashboardPage() {
 
       {!loading && !error && overview && (
         <>
-          <section aria-label="Patient statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Patient statistics" className="cs-stat-grid-3">
             {statCards.map(({ label, value, description, icon: Icon, tone, to }) => (
               <Link
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.05)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg"
+                className="cs-stat-card"
                 key={label}
                 to={to}
               >
-                <div className="flex items-start justify-between">
-                  <span className={`grid h-11 w-11 place-items-center rounded-xl ${tone}`}>
+                <div className="cs-stat-card-top">
+                  <span className={`cs-stat-tile ${tone}`}>
                     <Icon aria-hidden="true" size={20} />
                   </span>
-                  <span className="text-slate-300 transition group-hover:text-teal-700">
+                  <span className="cs-stat-arrow">
                     <ArrowRight aria-hidden="true" size={18} />
                   </span>
                 </div>
-                <p className="mt-5 text-sm font-medium text-slate-500">{label}</p>
-                <p className="mt-1 text-3xl font-bold tracking-tight text-[#102a43]">{value}</p>
-                <p className="mt-2 text-xs leading-5 text-slate-400">{description}</p>
+                <p className="cs-stat-label">{label}</p>
+                <p className="cs-stat-value">{value}</p>
+                <p className="cs-stat-desc">{description}</p>
               </Link>
             ))}
           </section>
 
           {/* Prominent Upcoming Appointment Card */}
-          <section aria-label="Upcoming appointment" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)]">
-            <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+          <section aria-label="Upcoming appointment" className="cs-panel-card">
+            <div className="cs-upcoming-head">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Next Scheduled Visit</p>
-                <h2 className="mt-1 text-lg font-bold text-[#102a43]">Upcoming Appointment</h2>
+                <p className="cs-section-kicker">Next Scheduled Visit</p>
+                <h2 className="cs-section-heading-navy cs-section-heading-navy--mt">Upcoming Appointment</h2>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link className="btn-secondary px-3.5 py-2 text-xs" to="/doctors">
+              <div className="cs-page-actions">
+                <Link className="btn-secondary cs-btn-sm-pad" to="/doctors">
                   Book another appointment
                 </Link>
-                <Link className="btn-secondary px-3.5 py-2 text-xs" to="/appointments">
+                <Link className="btn-secondary cs-btn-sm-pad" to="/appointments">
                   View appointment history
                 </Link>
               </div>
             </div>
 
             {nextUpcomingAppointment ? (
-              <div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-xl font-bold text-[#102a43]">{doctorLabel(nextUpcomingAppointment)}</h3>
+              <div className="cs-upcoming-body">
+                <div className="cs-upcoming-info">
+                  <div className="cs-upcoming-title-row">
+                    <h3 className="cs-upcoming-doctor">{doctorLabel(nextUpcomingAppointment)}</h3>
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusBadgeClass(
+                      className={`cs-pill cs-pill--lg cs-caps ${statusBadgeClass(
                         nextUpcomingAppointment.status
                       )}`}
                     >
                       {nextUpcomingAppointment.status.replace('_', ' ')}
                     </span>
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                    <span className="cs-pill cs-pill--lg cs-tone-slate">
                       Consultation
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <CalendarDays aria-hidden="true" className="text-teal-700" size={16} />
+                  <div className="cs-upcoming-meta">
+                    <span className="cs-upcoming-meta-item">
+                      <CalendarDays aria-hidden="true" className="cs-icon-teal" size={16} />
                       {formatDate(nextUpcomingAppointment.bookingDetails?.slotStartTime)}
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock3 aria-hidden="true" className="text-teal-700" size={16} />
+                    <span className="cs-upcoming-meta-item">
+                      <Clock3 aria-hidden="true" className="cs-icon-teal" size={16} />
                       {formatTime(nextUpcomingAppointment.bookingDetails?.slotStartTime)}
                     </span>
                     {nextUpcomingAppointment.providerId?.name && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin aria-hidden="true" className="text-teal-700" size={16} />
+                      <span className="cs-upcoming-meta-item">
+                        <MapPin aria-hidden="true" className="cs-icon-teal" size={16} />
                         {nextUpcomingAppointment.providerId.name}
                         {nextUpcomingAppointment.providerId.address?.city
                           ? `, ${nextUpcomingAppointment.providerId.address.city}`
@@ -426,22 +423,22 @@ export function DashboardPage() {
                     )}
                   </div>
                   {nextUpcomingAppointment.reasonForVisit && (
-                    <p className="text-sm text-slate-500">
+                    <p className="cs-upcoming-reason">
                       Reason: {nextUpcomingAppointment.reasonForVisit}
                     </p>
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="cs-upcoming-actions">
                   <button
-                    className="btn-primary px-4 py-2.5 text-sm"
+                    className="btn-primary cs-btn-pad"
                     onClick={() => setSelectedAppointment(nextUpcomingAppointment)}
                     type="button"
                   >
                     View details
                   </button>
                   <button
-                    className="btn-secondary border-rose-200 px-4 py-2.5 text-sm text-rose-700 hover:bg-rose-50"
+                    className="btn-secondary cs-btn-danger-outline cs-btn-pad"
                     disabled={cancellingId === nextUpcomingAppointment._id}
                     onClick={() => handleCancelUpcoming(nextUpcomingAppointment)}
                     type="button"
@@ -451,7 +448,7 @@ export function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-5">
+              <div className="cs-mt-5">
                 <EmptyState
                   message="You have no upcoming appointments scheduled right now. Browse verified doctors to book a consultation."
                   title="No upcoming appointments"
@@ -461,23 +458,19 @@ export function DashboardPage() {
           </section>
 
           {/* Analytics Charts */}
-          <section aria-label="Healthcare activity analytics" className="grid gap-5 lg:grid-cols-3">
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)] lg:col-span-2">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <section aria-label="Healthcare activity analytics" className="cs-analytics-grid">
+            <article className="cs-panel-card cs-analytics-span2">
+              <div className="cs-chart-head">
                 <div>
-                  <h2 className="text-base font-bold text-[#102a43]">Healthcare Activity Trends</h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <h2 className="cs-card-title-navy">Healthcare Activity Trends</h2>
+                  <p className="cs-chart-sub">
                     Monthly appointments and diagnostic lab bookings
                   </p>
                 </div>
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <div className="cs-range-switch">
                   {[3, 6].map((months) => (
                     <button
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        chartMonths === months
-                          ? 'bg-white text-[#102a43] shadow-sm'
-                          : 'text-slate-500 hover:text-slate-700'
-                      }`}
+                      className={`cs-range-btn${chartMonths === months ? ' cs-range-btn--active' : ''}`}
                       key={months}
                       onClick={() => setChartMonths(months)}
                       type="button"
@@ -489,7 +482,7 @@ export function DashboardPage() {
               </div>
 
               {hasTrendData ? (
-                <div className="mt-5 h-64 w-full">
+                <div className="cs-chart-box-tall">
                   <ResponsiveContainer height="100%" width="100%">
                     <BarChart data={monthlyTrends} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                       <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
@@ -508,7 +501,7 @@ export function DashboardPage() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="mt-5">
+                <div className="cs-mt-5">
                   <EmptyState
                     message="Your monthly appointment and lab booking trends will appear here once you have activity."
                     title="No activity in selected range"
@@ -517,12 +510,12 @@ export function DashboardPage() {
               )}
             </article>
 
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)]">
-              <h2 className="text-base font-bold text-[#102a43]">Appointment Status</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Distribution across your consultations</p>
+            <article className="cs-panel-card">
+              <h2 className="cs-card-title-navy">Appointment Status</h2>
+              <p className="cs-chart-sub">Distribution across your consultations</p>
               {statusDistribution.length > 0 ? (
                 <>
-                  <div className="mt-4 h-52 w-full">
+                  <div className="cs-chart-box-pie">
                     <ResponsiveContainer height="100%" width="100%">
                       <PieChart>
                         <Pie
@@ -541,20 +534,20 @@ export function DashboardPage() {
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
-                  <ul className="mt-2 space-y-1.5">
+                  <ul className="cs-pie-legend">
                     {statusDistribution.map((entry) => (
-                      <li className="flex items-center justify-between text-xs text-slate-600" key={entry.status}>
-                        <span className="flex items-center gap-2 capitalize">
-                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+                      <li className="cs-pie-legend-row" key={entry.status}>
+                        <span className="cs-pie-legend-name cs-caps">
+                          <span className="cs-pie-dot" style={{ backgroundColor: entry.color }} />
                           {entry.name}
                         </span>
-                        <span className="font-semibold text-[#102a43]">{entry.value}</span>
+                        <span className="cs-pie-value">{entry.value}</span>
                       </li>
                     ))}
                   </ul>
                 </>
               ) : (
-                <div className="mt-5">
+                <div className="cs-mt-5">
                   <EmptyState
                     message="Book an appointment to see your status breakdown."
                     title="No appointments yet"
@@ -565,34 +558,34 @@ export function DashboardPage() {
           </section>
 
           {/* Care Journey & Notifications */}
-          <section className="grid gap-5 lg:grid-cols-2">
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)]">
-              <div className="flex items-center justify-between gap-3">
+          <section className="cs-two-col-grid">
+            <article className="cs-panel-card">
+              <div className="cs-widget-head">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Timeline</p>
-                  <h2 className="mt-1 text-lg font-bold text-[#102a43]">Recent Care Journey</h2>
+                  <p className="cs-section-kicker">Timeline</p>
+                  <h2 className="cs-section-heading-navy cs-section-heading-navy--mt">Recent Care Journey</h2>
                 </div>
-                <Activity aria-hidden="true" className="text-teal-700" size={20} />
+                <Activity aria-hidden="true" className="cs-icon-teal" size={20} />
               </div>
               {overview.events.length === 0 ? (
-                <div className="mt-4">
+                <div className="cs-mt-4">
                   <EmptyState
                     message="Appointment, lab booking, and report updates will appear here."
                     title="No care journey events yet"
                   />
                 </div>
               ) : (
-                <ul className="mt-4 divide-y divide-slate-100">
+                <ul className="cs-divide-list">
                   {overview.events.slice(0, 4).map((event) => (
-                    <li className="py-3" key={event.dedupeKey || `${event.type}:${event.refId}:${event.timestamp}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-sm font-semibold text-[#102a43]">{event.title}</p>
-                        <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-teal-800">
+                    <li className="cs-divide-item" key={event.dedupeKey || `${event.type}:${event.refId}:${event.timestamp}`}>
+                      <div className="cs-divide-row">
+                        <p className="cs-divide-title">{event.title}</p>
+                        <span className="cs-pill cs-pill--xs cs-shrink-0 cs-caps cs-tone-teal">
                           {event.status?.replaceAll('_', ' ') || 'recorded'}
                         </span>
                       </div>
                       {event.timestamp && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="cs-divide-time">
                           {new Date(event.timestamp).toLocaleString()}
                         </p>
                       )}
@@ -600,53 +593,53 @@ export function DashboardPage() {
                   ))}
                 </ul>
               )}
-              <Link className="quiet-link mt-4 inline-flex items-center gap-1.5 text-sm" to="/care-journey">
+              <Link className="quiet-link cs-widget-link" to="/care-journey">
                 View full care journey <ArrowRight aria-hidden="true" size={15} />
               </Link>
             </article>
 
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)]">
-              <div className="flex items-center justify-between gap-3">
+            <article className="cs-panel-card">
+              <div className="cs-widget-head">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Updates</p>
-                  <h2 className="mt-1 text-lg font-bold text-[#102a43]">
+                  <p className="cs-section-kicker">Updates</p>
+                  <h2 className="cs-section-heading-navy cs-section-heading-navy--mt">
                     Notifications {overview.unreadCount > 0 && `(${overview.unreadCount} unread)`}
                   </h2>
                 </div>
-                <Bell aria-hidden="true" className="text-teal-700" size={20} />
+                <Bell aria-hidden="true" className="cs-icon-teal" size={20} />
               </div>
               {overview.notifications.length === 0 ? (
-                <div className="mt-4">
+                <div className="cs-mt-4">
                   <EmptyState
                     message="You are all caught up on your healthcare updates."
                     title="No notifications"
                   />
                 </div>
               ) : (
-                <ul className="mt-4 divide-y divide-slate-100">
+                <ul className="cs-divide-list">
                   {overview.notifications.slice(0, 4).map((notification) => (
-                    <li className="py-3" key={notification._id}>
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#102a43]">{notification.title}</p>
+                    <li className="cs-divide-item" key={notification._id}>
+                      <div className="cs-divide-row">
+                        <p className="cs-divide-title">{notification.title}</p>
                         {!notification.isRead && (
-                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-teal-600" />
+                          <span className="cs-unread-dot" />
                         )}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-slate-600">{notification.message}</p>
+                      <p className="cs-divide-msg">{notification.message}</p>
                     </li>
                   ))}
                 </ul>
               )}
-              <Link className="quiet-link mt-4 inline-flex items-center gap-1.5 text-sm" to="/notifications">
+              <Link className="quiet-link cs-widget-link" to="/notifications">
                 View all notifications <ArrowRight aria-hidden="true" size={15} />
               </Link>
             </article>
           </section>
 
           {/* Quick Explore */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.05)]">
-            <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Quick Actions</p>
-            <div className="mt-4 flex flex-wrap gap-3">
+          <section className="cs-panel-card">
+            <p className="cs-section-kicker">Quick Actions</p>
+            <div className="cs-quick-actions">
               <Link className="btn-secondary" to="/doctors">
                 <Stethoscope aria-hidden="true" size={16} /> Find Doctors
               </Link>
@@ -671,70 +664,70 @@ export function DashboardPage() {
       {selectedAppointment && (
         <div
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+          className="cs-modal-overlay"
           role="dialog"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="cs-modal-card">
+            <div className="cs-modal-head">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Appointment Details</p>
-                <h3 className="mt-1 text-lg font-bold text-[#102a43]">{doctorLabel(selectedAppointment)}</h3>
+                <p className="cs-section-kicker">Appointment Details</p>
+                <h3 className="cs-section-heading-navy cs-section-heading-navy--mt">{doctorLabel(selectedAppointment)}</h3>
               </div>
               <button
                 aria-label="Close details"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="cs-modal-close"
                 onClick={() => setSelectedAppointment(null)}
                 type="button"
               >
                 <X size={18} />
               </button>
             </div>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold capitalize text-[#102a43]">
+            <dl className="cs-modal-dl">
+              <div className="cs-modal-dl-row">
+                <dt>Status</dt>
+                <dd className="cs-modal-dd-strong">
                   {selectedAppointment.status.replace('_', ' ')}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Date</dt>
-                <dd className="font-medium text-[#102a43]">
+              <div className="cs-modal-dl-row">
+                <dt>Date</dt>
+                <dd>
                   {formatDate(selectedAppointment.bookingDetails?.slotStartTime)}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Time</dt>
-                <dd className="font-medium text-[#102a43]">
+              <div className="cs-modal-dl-row">
+                <dt>Time</dt>
+                <dd>
                   {formatTime(selectedAppointment.bookingDetails?.slotStartTime)}
                 </dd>
               </div>
               {selectedAppointment.providerId?.name && (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Clinic / Hospital</dt>
-                  <dd className="font-medium text-[#102a43]">{selectedAppointment.providerId.name}</dd>
+                <div className="cs-modal-dl-row">
+                  <dt>Clinic / Hospital</dt>
+                  <dd>{selectedAppointment.providerId.name}</dd>
                 </div>
               )}
               {selectedAppointment.bookingDetails?.consultationFee != null && (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Consultation Fee</dt>
-                  <dd className="font-medium text-[#102a43]">
+                <div className="cs-modal-dl-row">
+                  <dt>Consultation Fee</dt>
+                  <dd>
                     ₹{selectedAppointment.bookingDetails.consultationFee}
                   </dd>
                 </div>
               )}
               {selectedAppointment.reasonForVisit && (
                 <div>
-                  <dt className="text-slate-500">Reason for Visit</dt>
-                  <dd className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
+                  <dt>Reason for Visit</dt>
+                  <dd className="cs-modal-note-box">
                     {selectedAppointment.reasonForVisit}
                   </dd>
                 </div>
               )}
             </dl>
-            <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="cs-modal-footer">
               {['booked', 'confirmed'].includes(selectedAppointment.status) && (
                 <button
-                  className="btn-secondary border-rose-200 px-4 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                  className="btn-secondary cs-btn-danger-outline cs-btn-xs-pad"
                   disabled={cancellingId === selectedAppointment._id}
                   onClick={() => handleCancelUpcoming(selectedAppointment)}
                   type="button"
@@ -743,7 +736,7 @@ export function DashboardPage() {
                 </button>
               )}
               <button
-                className="btn-primary px-4 py-2 text-xs"
+                className="btn-primary cs-btn-xs-pad"
                 onClick={() => setSelectedAppointment(null)}
                 type="button"
               >

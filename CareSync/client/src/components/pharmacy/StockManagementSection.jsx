@@ -136,22 +136,22 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Stock Management</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Stock Management</h1>
+          <p className="cs-copy-slate">
             Adjust quantities with reasons, manage minimum stock levels, and inspect per-item stock history.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link className="btn-secondary px-4 py-2.5 text-sm" to="/pharmacy/batches">
+        <div className="cs-ph-toolbar-right">
+          <Link className="btn-secondary cs-btn-pad" to="/pharmacy/batches">
             <CalendarClock aria-hidden="true" size={16} /> Batch Management
           </Link>
-          <div className="relative w-full sm:w-64">
-            <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+          <div className="cs-search-icon-wrap cs-ph-search-md-w">
+            <Search aria-hidden="true" className="cs-search-icon-svg" size={15} />
             <input
-              className="form-control py-2.5 pl-9 text-sm"
+              className="form-control cs-search-input-padded"
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search stock..."
               type="search"
@@ -170,54 +170,54 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {!loading && !error && items.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wide text-slate-500">
+        <div className="cs-ph-table-card">
+          <div className="cs-ph-table-wrap">
+            <table className="cs-ph-table cs-ph-table--stock">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3.5 font-semibold">Medicine</th>
-                  <th className="px-4 py-3.5 font-semibold">Available / Total</th>
-                  <th className="px-4 py-3.5 font-semibold">Reserved</th>
-                  <th className="px-4 py-3.5 font-semibold">Min Level</th>
-                  <th className="px-4 py-3.5 font-semibold">Unit Price</th>
-                  <th className="px-4 py-3.5 font-semibold">Visibility</th>
-                  <th className="px-4 py-3.5 text-right font-semibold">Actions</th>
+                  <th>Medicine</th>
+                  <th>Available / Total</th>
+                  <th>Reserved</th>
+                  <th>Min Level</th>
+                  <th>Unit Price</th>
+                  <th>Visibility</th>
+                  <th className="cs-ph-th-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {items.map((item) => (
-                  <tr className="hover:bg-slate-50/70" key={item._id}>
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-[#102a43]">{item.medicineId?.brandName}</p>
-                      <p className="text-xs capitalize text-slate-500">
+                  <tr key={item._id}>
+                    <td>
+                      <p className="cs-card-title-navy">{item.medicineId?.brandName}</p>
+                      <p className="cs-lab-test-meta cs-m-0">
                         {item.medicineId?.genericName} · {item.medicineId?.strength || item.medicineId?.form}
                       </p>
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-[#102a43]">
-                      {item.availableQuantity} <span className="text-xs font-normal text-slate-400">/ {item.quantity}</span>
+                    <td className="cs-ph-td-xs-bold">
+                      {item.availableQuantity} <span className="cs-ph-td-sub">/ {item.quantity}</span>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600">{item.reservedQuantity}</td>
-                    <td className="px-4 py-3.5 text-slate-600">{item.lowStockThreshold ?? 10}</td>
-                    <td className="px-4 py-3.5 text-slate-700">{item.price}</td>
-                    <td className="px-4 py-3.5">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        item.isAvailable ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-600'
+                    <td className="cs-ph-td-muted">{item.reservedQuantity}</td>
+                    <td className="cs-ph-td-muted">{item.lowStockThreshold ?? 10}</td>
+                    <td className="cs-ph-td-caps">{item.price}</td>
+                    <td>
+                      <span className={`cs-pill cs-pill--lg ${
+                        item.isAvailable ? 'cs-tone-teal' : 'cs-tone-slate'
                       }`}>
                         {item.isAvailable ? 'Available' : 'Hidden'}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <button className="btn-primary px-2.5 py-1.5 text-xs" onClick={() => openAdjust(item, 'increase')} type="button">
+                    <td className="cs-ph-td-right">
+                      <div className="cs-ph-inline-actions">
+                        <button className="btn-primary cs-btn-tiny-pad" onClick={() => openAdjust(item, 'increase')} type="button">
                           <ArrowUpCircle aria-hidden="true" size={13} /> Add
                         </button>
-                        <button className="btn-secondary px-2.5 py-1.5 text-xs" disabled={item.availableQuantity <= 0} onClick={() => openAdjust(item, 'decrease')} type="button">
+                        <button className="btn-secondary cs-btn-tiny-pad" disabled={item.availableQuantity <= 0} onClick={() => openAdjust(item, 'decrease')} type="button">
                           <ArrowDownCircle aria-hidden="true" size={13} /> Deduct
                         </button>
-                        <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={() => openSettings(item)} type="button">
+                        <button className="btn-secondary cs-btn-tiny-pad" onClick={() => openSettings(item)} type="button">
                           <SlidersHorizontal aria-hidden="true" size={13} /> Threshold
                         </button>
-                        <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={() => openHistory(item)} type="button">
+                        <button className="btn-secondary cs-btn-tiny-pad" onClick={() => openHistory(item)} type="button">
                           <History aria-hidden="true" size={13} /> History
                         </button>
                       </div>
@@ -228,23 +228,23 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
             </table>
           </div>
 
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="cs-ph-mobile-list">
             {items.map((item) => (
-              <article className="space-y-2 p-4" key={item._id}>
-                <div className="flex items-start justify-between gap-2">
+              <article className="cs-ph-mobile-item" key={item._id}>
+                <div className="cs-doctor-mobile-top">
                   <div>
-                    <p className="font-bold text-[#102a43]">{item.medicineId?.brandName}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="cs-card-title-navy">{item.medicineId?.brandName}</p>
+                    <p className="cs-record-meta">
                       Available: <strong>{item.availableQuantity}</strong> / {item.quantity} · Min: {item.lowStockThreshold ?? 10}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-slate-700">{item.price}</span>
+                  <span className="cs-ph-price-label">{item.price}</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => openAdjust(item, 'increase')} type="button">Add</button>
-                  <button className="btn-secondary px-3 py-1.5 text-xs" disabled={item.availableQuantity <= 0} onClick={() => openAdjust(item, 'decrease')} type="button">Deduct</button>
-                  <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => openSettings(item)} type="button">Settings</button>
-                  <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => openHistory(item)} type="button">History</button>
+                <div className="cs-page-actions cs-mt-1">
+                  <button className="btn-primary cs-btn-compact-pad" onClick={() => openAdjust(item, 'increase')} type="button">Add</button>
+                  <button className="btn-secondary cs-btn-compact-pad" disabled={item.availableQuantity <= 0} onClick={() => openAdjust(item, 'decrease')} type="button">Deduct</button>
+                  <button className="btn-secondary cs-btn-compact-pad" onClick={() => openSettings(item)} type="button">Settings</button>
+                  <button className="btn-secondary cs-btn-compact-pad" onClick={() => openHistory(item)} type="button">History</button>
                 </div>
               </article>
             ))}
@@ -254,24 +254,24 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
 
       {/* Stock Adjustment Modal */}
       {adjustModal && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
-          <form className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl" onSubmit={submitAdjustment}>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-[#102a43]">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
+          <form className="cs-modal-card cs-modal-card--sm" onSubmit={submitAdjustment}>
+            <div className="cs-ph-modal-head cs-ph-modal-head--tight">
+              <h2 className="cs-section-heading-navy">
                 {adjustAction === 'increase' ? 'Add Stock' : 'Decrease Stock'} · {adjustModal.medicineId?.brandName}
               </h2>
-              <button aria-label="Close modal" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" onClick={() => setAdjustModal(null)} type="button">
+              <button aria-label="Close modal" className="cs-modal-close" onClick={() => setAdjustModal(null)} type="button">
                 <X size={18} />
               </button>
             </div>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Quantity
-              <input className="form-control mt-1.5" max={adjustAction === 'decrease' ? adjustModal.availableQuantity : 100000} min={1} onChange={(e) => setAdjustQty(e.target.value)} required type="number" value={adjustQty} />
+              <input className="form-control cs-form-control-mt" max={adjustAction === 'decrease' ? adjustModal.availableQuantity : 100000} min={1} onChange={(e) => setAdjustQty(e.target.value)} required type="number" value={adjustQty} />
             </label>
             {batchesForItem.length > 0 && (
-              <label className="block text-sm font-semibold text-slate-700">
+              <label className="cs-form-label">
                 Target Batch (optional — defaults to FEFO / latest active)
-                <select className="form-control mt-1.5" onChange={(e) => setSelectedBatchId(e.target.value)} value={selectedBatchId}>
+                <select className="form-control cs-form-control-mt" onChange={(e) => setSelectedBatchId(e.target.value)} value={selectedBatchId}>
                   <option value="">Automatic batch selection</option>
                   {batchesForItem.map((b) => (
                     <option key={b._id} value={b._id}>
@@ -281,11 +281,11 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
                 </select>
               </label>
             )}
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Adjustment Reason / Notes
-              <input className="form-control mt-1.5" maxLength={200} onChange={(e) => setAdjustNotes(e.target.value)} placeholder="e.g. Supplier restock or damaged unit removal" required value={adjustNotes} />
+              <input className="form-control cs-form-control-mt" maxLength={200} onChange={(e) => setAdjustNotes(e.target.value)} placeholder="e.g. Supplier restock or damaged unit removal" required value={adjustNotes} />
             </label>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="cs-modal-footer--plain cs-mt-2">
               <button className="btn-secondary" onClick={() => setAdjustModal(null)} type="button">Cancel</button>
               <button className="btn-primary" disabled={Boolean(savingId)} type="submit">
                 {savingId ? 'Updating…' : 'Confirm Adjustment'}
@@ -297,30 +297,30 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
 
       {/* Threshold & Settings Modal */}
       {settingsModal && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
-          <form className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl" onSubmit={submitSettings}>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-[#102a43]">Stock Settings · {settingsModal.medicineId?.brandName}</h2>
-              <button aria-label="Close modal" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" onClick={() => setSettingsModal(null)} type="button">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
+          <form className="cs-modal-card cs-modal-card--sm" onSubmit={submitSettings}>
+            <div className="cs-ph-modal-head cs-ph-modal-head--tight">
+              <h2 className="cs-section-heading-navy">Stock Settings · {settingsModal.medicineId?.brandName}</h2>
+              <button aria-label="Close modal" className="cs-modal-close" onClick={() => setSettingsModal(null)} type="button">
                 <X size={18} />
               </button>
             </div>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Minimum Stock Level
-              <input className="form-control mt-1.5" min={0} onChange={(e) => setSettingsDraft((d) => ({ ...d, lowStockThreshold: e.target.value }))} required type="number" value={settingsDraft.lowStockThreshold} />
+              <input className="form-control cs-form-control-mt" min={0} onChange={(e) => setSettingsDraft((d) => ({ ...d, lowStockThreshold: e.target.value }))} required type="number" value={settingsDraft.lowStockThreshold} />
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Unit Price
-              <input className="form-control mt-1.5" min={0} onChange={(e) => setSettingsDraft((d) => ({ ...d, price: e.target.value }))} required step="0.01" type="number" value={settingsDraft.price} />
+              <input className="form-control cs-form-control-mt" min={0} onChange={(e) => setSettingsDraft((d) => ({ ...d, price: e.target.value }))} required step="0.01" type="number" value={settingsDraft.price} />
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Catalog Availability
-              <select className="form-control mt-1.5" onChange={(e) => setSettingsDraft((d) => ({ ...d, isAvailable: e.target.value }))} value={settingsDraft.isAvailable}>
+              <select className="form-control cs-form-control-mt" onChange={(e) => setSettingsDraft((d) => ({ ...d, isAvailable: e.target.value }))} value={settingsDraft.isAvailable}>
                 <option value="true">Available</option>
                 <option value="false">Unavailable</option>
               </select>
             </label>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="cs-modal-footer--plain cs-mt-2">
               <button className="btn-secondary" onClick={() => setSettingsModal(null)} type="button">Cancel</button>
               <button className="btn-primary" disabled={Boolean(savingId)} type="submit">
                 {savingId ? 'Saving…' : 'Save Settings'}
@@ -332,31 +332,31 @@ export function StockManagementSection({ onToast, refreshSignal = 0 }) {
 
       {/* Stock History Modal */}
       {historyModal && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
-          <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-[#102a43]">Stock History · {historyModal.medicineId?.brandName}</h2>
-              <button aria-label="Close modal" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" onClick={() => setHistoryModal(null)} type="button">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
+          <div className="cs-modal-card cs-modal-card--xl cs-ph-modal-scroll-xl">
+            <div className="cs-ph-modal-head cs-ph-modal-head--tight">
+              <h2 className="cs-section-heading-navy">Stock History · {historyModal.medicineId?.brandName}</h2>
+              <button aria-label="Close modal" className="cs-modal-close" onClick={() => setHistoryModal(null)} type="button">
                 <X size={18} />
               </button>
             </div>
             {historyLoading ? (
-              <div className="mt-4"><SkeletonList count={3} /></div>
+              <div className="cs-mt-4"><SkeletonList count={3} /></div>
             ) : historyEvents.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">No stock movement events recorded yet.</p>
+              <p className="cs-lab-wait-note cs-mt-4">No stock movement events recorded yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-slate-100 text-xs">
+              <ul className="cs-divide-list cs-mt-4">
                 {historyEvents.map((ev) => (
-                  <li className="flex items-start justify-between gap-3 py-3" key={ev._id}>
+                  <li className="cs-divide-item cs-divide-row-item" key={ev._id}>
                     <div>
-                      <p className="font-semibold capitalize text-[#102a43]">
+                      <p className="cs-ph-dd-bold cs-caps">
                         {ev.type.replaceAll('_', ' ')} ({ev.quantityDelta > 0 ? `+${ev.quantityDelta}` : ev.quantityDelta})
                       </p>
-                      <p className="mt-0.5 text-slate-500">
+                      <p className="cs-ph-stock-row-note">
                         Qty after: {ev.quantityAfter}{ev.notes ? ` · ${ev.notes}` : ''}
                       </p>
                     </div>
-                    <time className="shrink-0 text-slate-400">{new Date(ev.createdAt).toLocaleString()}</time>
+                    <time className="cs-lab-booking-id">{new Date(ev.createdAt).toLocaleString()}</time>
                   </li>
                 ))}
               </ul>

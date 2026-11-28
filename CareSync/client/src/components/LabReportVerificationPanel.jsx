@@ -82,34 +82,34 @@ export function LabReportVerificationPanel() {
   if (!reports) return <LoadingState label="Loading reports awaiting verification" />;
 
   return (
-    <section className="space-y-4">
+    <section className="cs-stack-md">
       <div>
-        <h2 className="text-lg font-bold text-ink">Laboratory report verification</h2>
-        <p className="mt-1 text-sm text-slate-600">Review submitted reports. Approval publishes a report to the patient; rejection returns it to the assigned laboratory.</p>
+        <h2 className="cs-heading-lg-ink">Laboratory report verification</h2>
+        <p className="cs-copy-slate">Review submitted reports. Approval publishes a report to the patient; rejection returns it to the assigned laboratory.</p>
       </div>
-      {actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{actionError}</p>}
-      {notice && <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">{notice}</p>}
+      {actionError && <p className="cs-error-inline" role="alert">{actionError}</p>}
+      {notice && <p className="cs-notice-inline" role="status">{notice}</p>}
       {!reports.length ? <EmptyState title="No reports awaiting verification" message="Reports submitted by laboratory staff will appear here." /> : (
-        <ul className="space-y-4">
+        <ul className="cs-list-reset cs-stack-md">
           {reports.map((report) => (
-            <li className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={report._id}>
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <li className="cs-panel-card--soft" key={report._id}>
+              <div className="cs-lab-verify-row">
                 <div>
-                  <h3 className="font-bold text-[#102a43]">{report.labBookingId?.testId?.name || 'Diagnostic test report'}</h3>
-                  <p className="mt-1 text-sm text-slate-700">Patient: {report.patientId?.firstName} {report.patientId?.lastName}</p>
-                  <p className="mt-1 text-xs text-slate-500">{report.labId?.name} · Submitted {formatDate(report.submittedAt)} · {report.originalFilename} · {Math.ceil((report.fileSize || 0) / 1024)} KB</p>
-                  {report.summary && <p className="mt-2 text-sm text-slate-600">{report.summary}</p>}
-                  <button className="btn-secondary mt-3 px-3 py-2 text-xs" disabled={busyId === report._id} onClick={() => preview(report._id)} type="button"><FileCheck2 size={15} /> Preview PDF</button>
+                  <h3 className="cs-card-title-navy">{report.labBookingId?.testId?.name || 'Diagnostic test report'}</h3>
+                  <p className="cs-lab-booking-patient">Patient: {report.patientId?.firstName} {report.patientId?.lastName}</p>
+                  <p className="cs-record-meta cs-mt-1">{report.labId?.name} · Submitted {formatDate(report.submittedAt)} · {report.originalFilename} · {Math.ceil((report.fileSize || 0) / 1024)} KB</p>
+                  {report.summary && <p className="cs-record-summary">{report.summary}</p>}
+                  <button className="btn-secondary cs-btn-md-pad cs-mt-3" disabled={busyId === report._id} onClick={() => preview(report._id)} type="button"><FileCheck2 size={15} /> Preview PDF</button>
                 </div>
-                <div className="grid gap-2 xl:min-w-72">
-                  <button className="btn-primary justify-center" disabled={Boolean(busyId)} onClick={() => review(report, 'approved')} type="button">
+                <div className="cs-lab-verify-actions">
+                  <button className="btn-primary cs-btn-center" disabled={Boolean(busyId)} onClick={() => review(report, 'approved')} type="button">
                     <BadgeCheck size={16} /> {busyId === report._id ? 'Saving…' : 'Approve and publish'}
                   </button>
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="cs-filter-label">
                     Reason for rejection
-                    <input className="form-control mt-1.5" maxLength={500} onChange={(event) => setReasons((current) => ({ ...current, [report._id]: event.target.value }))} value={reasons[report._id] || ''} />
+                    <input className="form-control cs-form-control-mt" maxLength={500} onChange={(event) => setReasons((current) => ({ ...current, [report._id]: event.target.value }))} value={reasons[report._id] || ''} />
                   </label>
-                  <button className="btn-secondary justify-center border-rose-200 text-rose-700" disabled={Boolean(busyId) || !reasons[report._id]?.trim()} onClick={() => review(report, 'rejected')} type="button">
+                  <button className="btn-secondary cs-btn-center cs-btn-danger-outline" disabled={Boolean(busyId) || !reasons[report._id]?.trim()} onClick={() => review(report, 'rejected')} type="button">
                     <XCircle size={16} /> Reject and request revision
                   </button>
                 </div>
@@ -119,13 +119,13 @@ export function LabReportVerificationPanel() {
         </ul>
       )}
       {previewUrl && (
-        <div aria-label="Report preview" aria-modal="true" className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3 sm:p-8" role="dialog">
-          <div className="flex h-full max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white p-3 sm:p-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="font-bold text-[#102a43]">Report verification preview</h2>
-              <button className="btn-secondary px-3 py-2" onClick={() => setPreviewUrl('')} type="button">Close preview</button>
+        <div aria-label="Report preview" aria-modal="true" className="cs-modal-overlay cs-modal-overlay--preview" role="dialog">
+          <div className="cs-modal-card--preview">
+            <div className="cs-widget-head cs-mb-3">
+              <h2 className="cs-card-title-navy">Report verification preview</h2>
+              <button className="btn-secondary cs-btn-md-pad cs-btn-flush" onClick={() => setPreviewUrl('')} type="button">Close preview</button>
             </div>
-            <iframe className="min-h-0 flex-1 rounded-xl border border-slate-200" src={previewUrl} title="Laboratory report PDF preview" />
+            <iframe className="cs-preview-frame" src={previewUrl} title="Laboratory report PDF preview" />
           </div>
         </div>
       )}

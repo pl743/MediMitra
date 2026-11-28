@@ -5,11 +5,11 @@ import { ConfirmDialog } from '../PharmacyDialogs.jsx';
 import { api, getApiErrorMessage, withAuthRefresh } from '../../services/api.js';
 
 function batchBadge(batch) {
-  if (batch.status === 'unavailable') return { label: 'Unavailable', cls: 'bg-slate-100 text-slate-700' };
-  if (batch.isExpired || batch.status === 'expired') return { label: 'Expired · Blocked', cls: 'bg-rose-50 text-rose-800' };
-  if (batch.status === 'depleted' || batch.quantity <= 0) return { label: 'Depleted', cls: 'bg-slate-100 text-slate-600' };
-  if (batch.isNearExpiry) return { label: `Expiring in ${batch.daysUntilExpiry}d`, cls: 'bg-amber-50 text-amber-800' };
-  return { label: 'Active · FEFO Ready', cls: 'bg-teal-50 text-teal-800' };
+  if (batch.status === 'unavailable') return { label: 'Unavailable', cls: 'cs-tone-slate-700' };
+  if (batch.isExpired || batch.status === 'expired') return { label: 'Expired · Blocked', cls: 'cs-tone-rose' };
+  if (batch.status === 'depleted' || batch.quantity <= 0) return { label: 'Depleted', cls: 'cs-tone-slate' };
+  if (batch.isNearExpiry) return { label: `Expiring in ${batch.daysUntilExpiry}d`, cls: 'cs-tone-amber' };
+  return { label: 'Active · FEFO Ready', cls: 'cs-tone-teal' };
 }
 
 export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
@@ -131,21 +131,21 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-start">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Batch & Expiry Management</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Batch & Expiry Management</h1>
+          <p className="cs-copy-slate">
             Track multiple batches per medicine with FEFO ordering. Expired batches are automatically flagged and blocked from dispensing.
           </p>
         </div>
-        <button className="btn-primary px-4 py-2.5 text-sm" onClick={() => setShowAddBatchModal(true)} type="button">
+        <button className="btn-primary cs-btn-pad" onClick={() => setShowAddBatchModal(true)} type="button">
           <Plus aria-hidden="true" size={16} /> Add Batch
         </button>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
+      <div className="cs-ph-filter-bar">
+        <div className="cs-page-actions">
           {[
             ['all', 'All Batches'],
             ['active', 'Active Batches'],
@@ -154,9 +154,7 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
             ['unavailable', 'Unavailable'],
           ].map(([val, label]) => (
             <button
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                viewFilter === val ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`cs-ph-tab-btn-dark${viewFilter === val ? ' cs-ph-tab-btn-dark--active' : ''}`}
               key={val}
               onClick={() => {
                 setPage(1);
@@ -168,10 +166,10 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
             </button>
           ))}
         </div>
-        <div className="relative w-full md:w-64">
-          <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+        <div className="cs-search-icon-wrap cs-ph-search-md-w">
+          <Search aria-hidden="true" className="cs-search-icon-svg" size={15} />
           <input
-            className="form-control py-2 pl-9 text-xs"
+            className="form-control cs-input-search-xs"
             onChange={(e) => {
               setPage(1);
               setSearch(e.target.value);
@@ -192,56 +190,56 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
       )}
 
       {!loading && !error && batches.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wide text-slate-500">
+        <div className="cs-ph-table-card">
+          <div className="cs-ph-table-wrap">
+            <table className="cs-ph-table cs-ph-table--batches">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3.5 font-semibold">Batch Number</th>
-                  <th className="px-4 py-3.5 font-semibold">Medicine Name</th>
-                  <th className="px-4 py-3.5 font-semibold">Manufacturing Date</th>
-                  <th className="px-4 py-3.5 font-semibold">Expiry Date</th>
-                  <th className="px-4 py-3.5 font-semibold">Available Quantity</th>
-                  <th className="px-4 py-3.5 font-semibold">Expiry Status</th>
-                  <th className="px-4 py-3.5 text-right font-semibold">Action</th>
+                  <th>Batch Number</th>
+                  <th>Medicine Name</th>
+                  <th>Manufacturing Date</th>
+                  <th>Expiry Date</th>
+                  <th>Available Quantity</th>
+                  <th>Expiry Status</th>
+                  <th className="cs-ph-th-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {batches.map((batch) => {
                   const badge = batchBadge(batch);
                   return (
-                    <tr className="hover:bg-slate-50/70" key={batch._id}>
-                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#102a43]">
+                    <tr key={batch._id}>
+                      <td className="cs-ph-mono-id">
                         {batch.batchNumber}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-[#102a43]">{batch.medicineId?.brandName}</p>
-                        <p className="text-xs capitalize text-slate-500">
+                      <td>
+                        <p className="cs-card-title-navy">{batch.medicineId?.brandName}</p>
+                        <p className="cs-lab-test-meta cs-m-0">
                           {batch.medicineId?.genericName} · {batch.medicineId?.strength}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
+                      <td className="cs-ph-td-xs">
                         {new Date(batch.manufacturingDate).toLocaleDateString()}
                       </td>
-                      <td className="px-4 py-3.5 text-xs">
-                        <span className={`inline-flex items-center gap-1 font-semibold ${
-                          batch.isExpired ? 'text-rose-700' : batch.isNearExpiry ? 'text-amber-800' : 'text-slate-700'
+                      <td className="cs-ph-td-xs">
+                        <span className={`cs-ph-expiry-flag ${
+                          batch.isExpired ? 'cs-ph-expiry-flag--expired' : batch.isNearExpiry ? 'cs-ph-expiry-flag--soon' : ''
                         }`}>
                           <CalendarClock size={12} /> {new Date(batch.expiryDate).toLocaleDateString()}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-sm font-semibold text-[#102a43]">
-                        {batch.quantity} <span className="text-xs font-normal text-slate-400">/ {batch.initialQuantity}</span>
+                      <td className="cs-ph-td-xs-bold">
+                        {batch.quantity} <span className="cs-ph-td-sub">/ {batch.initialQuantity}</span>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${badge.cls}`}>
+                      <td>
+                        <span className={`cs-pill cs-pill--lg ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="cs-ph-td-right">
                         {batch.status !== 'unavailable' && (
                           <button
-                            className="btn-secondary border-rose-200 px-3 py-1.5 text-xs text-rose-800"
+                            className="btn-secondary cs-btn-danger-outline--soft cs-btn-compact-pad"
                             onClick={() => setUnavailableTarget(batch)}
                             type="button"
                           >
@@ -256,25 +254,25 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
             </table>
           </div>
 
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="cs-ph-mobile-list">
             {batches.map((batch) => {
               const badge = batchBadge(batch);
               return (
-                <article className="space-y-2 p-4" key={batch._id}>
-                  <div className="flex items-start justify-between gap-2">
+                <article className="cs-ph-mobile-item" key={batch._id}>
+                  <div className="cs-doctor-mobile-top">
                     <div>
-                      <p className="font-mono text-xs font-bold text-slate-600">{batch.batchNumber}</p>
-                      <p className="font-semibold text-[#102a43]">{batch.medicineId?.brandName}</p>
+                      <p className="cs-ph-mono-id cs-m-0">{batch.batchNumber}</p>
+                      <p className="cs-card-title-navy">{batch.medicineId?.brandName}</p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${badge.cls}`}>
+                    <span className={`cs-pill cs-pill--xs ${badge.cls}`}>
                       {badge.label}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600">
+                  <p className="cs-ph-note-xs cs-m-0">
                     Qty: <strong>{batch.quantity}</strong> · Mfg: {new Date(batch.manufacturingDate).toLocaleDateString()} · Exp: {new Date(batch.expiryDate).toLocaleDateString()}
                   </p>
                   {batch.status !== 'unavailable' && (
-                    <button className="btn-secondary border-rose-200 px-3 py-1.5 text-xs text-rose-800" onClick={() => setUnavailableTarget(batch)} type="button">
+                    <button className="btn-secondary cs-btn-danger-outline--soft cs-btn-compact-pad cs-self-start" onClick={() => setUnavailableTarget(batch)} type="button">
                       Mark Unavailable
                     </button>
                   )}
@@ -286,58 +284,58 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
       )}
 
       {pagination.pages > 1 && (
-        <nav aria-label="Batches pagination" className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <button className="btn-secondary px-4 py-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
+        <nav aria-label="Batches pagination" className="cs-border-pagination">
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
             <ArrowLeft size={15} /> Previous
           </button>
-          <p className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages}</p>
-          <button className="btn-secondary px-4 py-2" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
+          <p className="cs-pagination-copy">Page {pagination.page} of {pagination.pages}</p>
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
             Next <ArrowRight size={15} />
           </button>
         </nav>
       )}
 
       {showAddBatchModal && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
-          <form className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onSubmit={createBatch}>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
+          <form className="cs-modal-card cs-modal-card--2xl" onSubmit={createBatch}>
+            <div className="cs-ph-modal-head">
               <div>
-                <h2 className="text-lg font-bold text-[#102a43]">Register Medicine Batch</h2>
-                <p className="text-xs text-slate-500">Add a batch with manufacturing and expiry dates for FEFO tracking.</p>
+                <h2 className="cs-section-heading-navy">Register Medicine Batch</h2>
+                <p className="cs-record-meta">Add a batch with manufacturing and expiry dates for FEFO tracking.</p>
               </div>
-              <button aria-label="Close modal" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setShowAddBatchModal(false)} type="button">
+              <button aria-label="Close modal" className="cs-modal-close" onClick={() => setShowAddBatchModal(false)} type="button">
                 <X size={18} />
               </button>
             </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-slate-700 sm:col-span-2">Medicine
-                <select className="form-control mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, medicineId: e.target.value }))} required value={batchDraft.medicineId}>
+            <div className="cs-doctor-form-grid-2 cs-mt-5">
+              <label className="cs-filter-label cs-col-span-full-sm">Medicine
+                <select className="form-control cs-mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, medicineId: e.target.value }))} required value={batchDraft.medicineId}>
                   <option value="">Select medicine</option>
                   {medicines.map((m) => (
                     <option key={m._id} value={m._id}>{m.brandName} · {m.genericName} {m.strength || ''}</option>
                   ))}
                 </select>
               </label>
-              <label className="text-xs font-semibold text-slate-700">Batch Number
-                <input className="form-control mt-1" maxLength={80} onChange={(e) => setBatchDraft((d) => ({ ...d, batchNumber: e.target.value }))} required value={batchDraft.batchNumber} />
+              <label className="cs-filter-label">Batch Number
+                <input className="form-control cs-mt-1" maxLength={80} onChange={(e) => setBatchDraft((d) => ({ ...d, batchNumber: e.target.value }))} required value={batchDraft.batchNumber} />
               </label>
-              <label className="text-xs font-semibold text-slate-700">Quantity
-                <input className="form-control mt-1" min={1} onChange={(e) => setBatchDraft((d) => ({ ...d, quantity: e.target.value }))} required type="number" value={batchDraft.quantity} />
+              <label className="cs-filter-label">Quantity
+                <input className="form-control cs-mt-1" min={1} onChange={(e) => setBatchDraft((d) => ({ ...d, quantity: e.target.value }))} required type="number" value={batchDraft.quantity} />
               </label>
-              <label className="text-xs font-semibold text-slate-700">Manufacturing Date
-                <input className="form-control mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, manufacturingDate: e.target.value }))} required type="date" value={batchDraft.manufacturingDate} />
+              <label className="cs-filter-label">Manufacturing Date
+                <input className="form-control cs-mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, manufacturingDate: e.target.value }))} required type="date" value={batchDraft.manufacturingDate} />
               </label>
-              <label className="text-xs font-semibold text-slate-700">Expiry Date
-                <input className="form-control mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, expiryDate: e.target.value }))} required type="date" value={batchDraft.expiryDate} />
+              <label className="cs-filter-label">Expiry Date
+                <input className="form-control cs-mt-1" onChange={(e) => setBatchDraft((d) => ({ ...d, expiryDate: e.target.value }))} required type="date" value={batchDraft.expiryDate} />
               </label>
-              <label className="text-xs font-semibold text-slate-700">Unit Price (if new to inventory)
-                <input className="form-control mt-1" min={0} onChange={(e) => setBatchDraft((d) => ({ ...d, price: e.target.value }))} placeholder="Optional if already stocked" step="0.01" type="number" value={batchDraft.price} />
+              <label className="cs-filter-label">Unit Price (if new to inventory)
+                <input className="form-control cs-mt-1" min={0} onChange={(e) => setBatchDraft((d) => ({ ...d, price: e.target.value }))} placeholder="Optional if already stocked" step="0.01" type="number" value={batchDraft.price} />
               </label>
-              <label className="text-xs font-semibold text-slate-700">Supplier
-                <input className="form-control mt-1" maxLength={120} onChange={(e) => setBatchDraft((d) => ({ ...d, supplier: e.target.value }))} value={batchDraft.supplier} />
+              <label className="cs-filter-label">Supplier
+                <input className="form-control cs-mt-1" maxLength={120} onChange={(e) => setBatchDraft((d) => ({ ...d, supplier: e.target.value }))} value={batchDraft.supplier} />
               </label>
             </div>
-            <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="cs-modal-footer">
               <button className="btn-secondary" onClick={() => setShowAddBatchModal(false)} type="button">Cancel</button>
               <button className="btn-primary" disabled={submitting} type="submit">{submitting ? 'Adding…' : 'Save Batch'}</button>
             </div>
@@ -355,10 +353,10 @@ export function BatchExpirySection({ onToast, refreshSignal = 0 }) {
         open={Boolean(unavailableTarget)}
         title="Mark Batch Unavailable"
       >
-        <label className="block text-sm font-semibold text-slate-700">
+        <label className="cs-form-label">
           Reason
           <input
-            className="form-control mt-1.5"
+            className="form-control cs-form-control-mt"
             maxLength={300}
             onChange={(e) => setUnavailableReason(e.target.value)}
             value={unavailableReason}

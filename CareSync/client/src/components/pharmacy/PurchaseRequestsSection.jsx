@@ -4,9 +4,9 @@ import { EmptyState, ErrorState, SkeletonList } from '../PageStates.jsx';
 import { api, getApiErrorMessage, withAuthRefresh } from '../../services/api.js';
 
 function statusBadge(status) {
-  if (status === 'approved') return 'bg-emerald-50 text-emerald-800';
-  if (status === 'rejected') return 'bg-rose-50 text-rose-800';
-  return 'bg-amber-50 text-amber-800';
+  if (status === 'approved') return 'cs-tone-emerald';
+  if (status === 'rejected') return 'cs-tone-rose';
+  return 'cs-tone-amber';
 }
 
 export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
@@ -95,11 +95,11 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-start">
         <div>
-          <h1 className="text-2xl font-bold text-[#102a43]">Purchase Requests</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Purchase Requests</h1>
+          <p className="cs-copy-slate">
             Submit stock replenishment requests and track approval status. Financial approvals remain restricted to authorized administrators.
           </p>
         </div>
@@ -109,24 +109,24 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
       </div>
 
       {showForm && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
-          <form className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onSubmit={submitRequest}>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
+          <form className="cs-modal-card cs-modal-card--2xl cs-stack-md" onSubmit={submitRequest}>
+            <div className="cs-ph-modal-head cs-ph-modal-head--tight">
               <div>
-                <h2 className="text-lg font-bold text-[#102a43]">Create Stock Replenishment Request</h2>
-                <p className="text-xs text-slate-500">Select medicines and required quantities for administrator review.</p>
+                <h2 className="cs-section-heading-navy">Create Stock Replenishment Request</h2>
+                <p className="cs-record-meta">Select medicines and required quantities for administrator review.</p>
               </div>
-              <button aria-label="Close modal" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" onClick={() => setShowForm(false)} type="button">
+              <button aria-label="Close modal" className="cs-modal-close" onClick={() => setShowForm(false)} type="button">
                 <X size={18} />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="cs-stack-sm">
               {rows.map((row, index) => (
-                <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_2fr_auto]" key={index}>
-                  <label className="text-xs font-semibold text-slate-700">
+                <div className="cs-ph-purchase-row" key={index}>
+                  <label className="cs-filter-label">
                     Medicine
                     <select
-                      className="form-control mt-1 py-2 text-xs"
+                      className="form-control cs-mt-1 cs-input-compact-sm"
                       onChange={(e) => {
                         const val = e.target.value;
                         setRows((prev) => prev.map((r, i) => (i === index ? { ...r, medicineId: val } : r)));
@@ -140,10 +140,10 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
                       ))}
                     </select>
                   </label>
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="cs-filter-label">
                     Quantity
                     <input
-                      className="form-control mt-1 py-2 text-xs"
+                      className="form-control cs-mt-1 cs-input-compact-sm"
                       min={1}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -154,10 +154,10 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
                       value={row.requestedQuantity}
                     />
                   </label>
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="cs-filter-label">
                     Item note (optional)
                     <input
-                      className="form-control mt-1 py-2 text-xs"
+                      className="form-control cs-mt-1 cs-input-compact-sm"
                       maxLength={250}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -166,11 +166,11 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
                       value={row.notes}
                     />
                   </label>
-                  <div className="flex items-end">
+                  <div className="cs-ph-items-end">
                     {rows.length > 1 && (
                       <button
                         aria-label="Remove item row"
-                        className="btn-secondary border-rose-200 p-2 text-rose-700"
+                        className="btn-secondary cs-btn-danger-outline cs-btn-icon-pad"
                         onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
                         type="button"
                       >
@@ -182,27 +182,27 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
               ))}
             </div>
             <button
-              className="btn-secondary px-3.5 py-2 text-xs"
+              className="btn-secondary cs-btn-sm-pad cs-self-start"
               onClick={() => setRows((prev) => [...prev, { medicineId: '', requestedQuantity: '20', notes: '' }])}
               type="button"
             >
               <Plus size={14} /> Add another medicine
             </button>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-slate-700">
+            <div className="cs-doctor-form-grid-2">
+              <label className="cs-filter-label">
                 Priority
-                <select className="form-control mt-1" onChange={(e) => setPriority(e.target.value)} value={priority}>
+                <select className="form-control cs-mt-1" onChange={(e) => setPriority(e.target.value)} value={priority}>
                   <option value="normal">Normal</option>
                   <option value="urgent">Urgent</option>
                 </select>
               </label>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="cs-filter-label">
                 Request Notes
-                <input className="form-control mt-1" maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Justification or supplier notes..." value={notes} />
+                <input className="form-control cs-mt-1" maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Justification or supplier notes..." value={notes} />
               </label>
             </div>
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="cs-modal-footer cs-m-0">
               <button className="btn-secondary" onClick={() => setShowForm(false)} type="button">Cancel</button>
               <button className="btn-primary" disabled={submitting} type="submit">
                 {submitting ? 'Submitting…' : 'Submit Purchase Request'}
@@ -212,7 +212,7 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="cs-page-actions">
         {[
           ['', 'All Requests'],
           ['pending', 'Pending'],
@@ -220,9 +220,7 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
           ['rejected', 'Rejected'],
         ].map(([val, label]) => (
           <button
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              statusFilter === val ? 'bg-teal-800 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
+            className={`cs-ph-tab-btn-dark cs-ph-tab-btn-dark--outline${statusFilter === val ? ' cs-ph-tab-btn-dark--active' : ''}`}
             key={val || 'all'}
             onClick={() => {
               setPage(1);
@@ -244,27 +242,27 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {!loading && !error && requests.length > 0 && (
-        <div className="space-y-4">
+        <div className="cs-stack-md">
           {requests.map((reqItem) => (
-            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={reqItem._id}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <article className="cs-panel-sm" key={reqItem._id}>
+              <div className="cs-flex-between-start">
+                <div className="cs-rx-top-left">
+                  <span className="cs-consent-icon">
                     <ShoppingCart aria-hidden="true" size={18} />
                   </span>
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-bold text-[#102a43]">
+                    <div className="cs-consent-title-row">
+                      <h2 className="cs-card-title-navy">
                         Request #{String(reqItem._id).slice(-6).toUpperCase()}
                       </h2>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadge(reqItem.status)}`}>
+                      <span className={`cs-pill ${statusBadge(reqItem.status)}`}>
                         {reqItem.status}
                       </span>
                       {reqItem.priority === 'urgent' && (
-                        <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">Urgent</span>
+                        <span className="cs-pill cs-tone-rose">Urgent</span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="cs-record-meta cs-mt-1">
                       Requested {new Date(reqItem.createdAt).toLocaleString()}
                       {reqItem.reviewedAt ? ` · Reviewed ${new Date(reqItem.reviewedAt).toLocaleString()}` : ''}
                     </p>
@@ -272,19 +270,19 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
                 </div>
               </div>
 
-              <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50 px-3.5 text-xs">
+              <ul className="cs-ph-purchase-list">
                 {(reqItem.items || []).map((item, idx) => (
-                  <li className="flex flex-wrap justify-between gap-2 py-2.5" key={idx}>
-                    <span className="font-semibold text-slate-800">{item.medicineName}</span>
-                    <span className="text-slate-600">
+                  <li className="cs-ph-purchase-li" key={idx}>
+                    <span className="cs-ph-dd-bold">{item.medicineName}</span>
+                    <span className="cs-ph-td-muted">
                       Requested: <strong>{item.requestedQuantity}</strong> (Stock at request: {item.currentStock})
                     </span>
                   </li>
                 ))}
               </ul>
-              {reqItem.notes && <p className="mt-2 text-xs text-slate-600">Request notes: {reqItem.notes}</p>}
+              {reqItem.notes && <p className="cs-ph-note-xs">Request notes: {reqItem.notes}</p>}
               {reqItem.reviewNote && (
-                <p className="mt-1 text-xs font-medium text-slate-700">Admin review note: {reqItem.reviewNote}</p>
+                <p className="cs-ph-review-note">Admin review note: {reqItem.reviewNote}</p>
               )}
             </article>
           ))}
@@ -292,12 +290,12 @@ export function PurchaseRequestsSection({ onToast, refreshSignal = 0 }) {
       )}
 
       {pagination.pages > 1 && (
-        <nav aria-label="Purchase requests pagination" className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <button className="btn-secondary px-4 py-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
+        <nav aria-label="Purchase requests pagination" className="cs-border-pagination">
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
             <ArrowLeft size={15} /> Previous
           </button>
-          <p className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages}</p>
-          <button className="btn-secondary px-4 py-2" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
+          <p className="cs-pagination-copy">Page {pagination.page} of {pagination.pages}</p>
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
             Next <ArrowRight size={15} />
           </button>
         </nav>

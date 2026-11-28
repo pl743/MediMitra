@@ -116,21 +116,21 @@ export function ConsentManagementPage() {
   const selectedDoctor = data?.doctors?.find((d) => d.userId?._id === doctorId);
 
   return (
-    <div className="space-y-6">
+    <div className="cs-page-stack">
       <div>
-        <p className="text-sm font-semibold text-teal-700">Shared Record Access</p>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="cs-page-kicker">Shared Record Access</p>
+        <p className="cs-page-desc">
           Explicit, record-specific consent control. Select one record, one verified doctor, and an expiry date. Revoke access anytime.
         </p>
       </div>
 
       {actionError && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+        <p className="cs-error-inline" role="alert">
           {actionError}
         </p>
       )}
       {notice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">
+        <p className="cs-notice-inline" role="status">
           {notice}
         </p>
       )}
@@ -150,26 +150,26 @@ export function ConsentManagementPage() {
       {!loading && !error && data && (
         <>
           <form
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.04)]"
+            className="cs-panel-card"
             onSubmit={grantConsent}
           >
-            <div className="flex items-start gap-3 border-b border-slate-100 pb-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <div className="cs-consent-form-head">
+              <span className="cs-consent-icon">
                 <ShieldCheck aria-hidden="true" size={20} />
               </span>
               <div>
-                <h2 className="text-lg font-bold text-[#102a43]">Grant Record-Specific Consent</h2>
-                <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                <h2 className="cs-section-heading-navy">Grant Record-Specific Consent</h2>
+                <p className="cs-consent-sub">
                   Consent is never granted automatically. Only published lab reports and your own appointment records can be shared.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-semibold text-slate-700" htmlFor="consent-record-type">
+            <div className="cs-consent-grid">
+              <label className="cs-form-label" htmlFor="consent-record-type">
                 1. Record type
                 <select
-                  className="form-control mt-1.5"
+                  className="form-control cs-form-control-mt"
                   id="consent-record-type"
                   onChange={(event) => {
                     setRecordType(event.target.value);
@@ -184,10 +184,10 @@ export function ConsentManagementPage() {
               </label>
 
               {recordType === 'Appointment' ? (
-                <label className="text-sm font-semibold text-slate-700" htmlFor="consent-appointment">
+                <label className="cs-form-label" htmlFor="consent-appointment">
                   2. Select appointment record
                   <select
-                    className="form-control mt-1.5"
+                    className="form-control cs-form-control-mt"
                     id="consent-appointment"
                     onChange={(event) => setAppointmentId(event.target.value)}
                     value={appointmentId}
@@ -201,10 +201,10 @@ export function ConsentManagementPage() {
                   </select>
                 </label>
               ) : (
-                <label className="text-sm font-semibold text-slate-700" htmlFor="consent-report">
+                <label className="cs-form-label" htmlFor="consent-report">
                   2. Select published lab report
                   <select
-                    className="form-control mt-1.5"
+                    className="form-control cs-form-control-mt"
                     id="consent-report"
                     onChange={(event) => setReportId(event.target.value)}
                     value={reportId}
@@ -220,10 +220,10 @@ export function ConsentManagementPage() {
                 </label>
               )}
 
-              <label className="text-sm font-semibold text-slate-700" htmlFor="consent-doctor">
+              <label className="cs-form-label" htmlFor="consent-doctor">
                 3. Select recipient doctor
                 <select
-                  className="form-control mt-1.5"
+                  className="form-control cs-form-control-mt"
                   id="consent-doctor"
                   onChange={(event) => setDoctorId(event.target.value)}
                   value={doctorId}
@@ -237,10 +237,10 @@ export function ConsentManagementPage() {
                 </select>
               </label>
 
-              <label className="text-sm font-semibold text-slate-700" htmlFor="consent-expiry">
+              <label className="cs-form-label" htmlFor="consent-expiry">
                 4. Access expiry date &amp; time
                 <input
-                  className="form-control mt-1.5"
+                  className="form-control cs-form-control-mt"
                   id="consent-expiry"
                   onChange={(event) => setExpiresAt(event.target.value)}
                   type="datetime-local"
@@ -250,21 +250,21 @@ export function ConsentManagementPage() {
             </div>
 
             {selectedRecordId && doctorId && expiresAt && (
-              <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs text-teal-950">
-                <p className="font-bold uppercase tracking-wider text-teal-800">Permission Review</p>
-                <p className="mt-1 leading-5">
+              <div className="cs-consent-review">
+                <p className="cs-consent-review-title">Permission Review</p>
+                <p className="cs-consent-review-body">
                   You are granting{' '}
-                  <span className="font-semibold">
+                  <span className="cs-fw-semibold">
                     Dr. {selectedDoctor?.userId?.firstName} {selectedDoctor?.userId?.lastName}
                   </span>{' '}
-                  read-only access to one <span className="font-semibold">{recordType}</span> until{' '}
-                  <span className="font-semibold">{new Date(expiresAt).toLocaleString()}</span>.
+                  read-only access to one <span className="cs-fw-semibold">{recordType}</span> until{' '}
+                  <span className="cs-fw-semibold">{new Date(expiresAt).toLocaleString()}</span>.
                 </p>
               </div>
             )}
 
             <button
-              className="btn-primary mt-5"
+              className="btn-primary cs-mt-5"
               disabled={busy || !doctorId || !selectedRecordId || !expiresAt}
               type="submit"
             >
@@ -272,50 +272,50 @@ export function ConsentManagementPage() {
             </button>
           </form>
 
-          <section className="space-y-3">
-            <h2 className="text-lg font-bold text-[#102a43]">Consent History &amp; Active Permissions</h2>
+          <section className="cs-stack-sm">
+            <h2 className="cs-section-heading-navy">Consent History &amp; Active Permissions</h2>
             {data.consents.length === 0 ? (
               <EmptyState
                 message="Any record-specific consent you grant will appear here."
                 title="No shared records yet"
               />
             ) : (
-              <div className="space-y-3">
+              <div className="cs-stack-sm">
                 {data.consents.map((consent) => {
                   const active = !consent.isRevoked && new Date(consent.expiresAt).getTime() > data.loadedAt;
                   let statusLabel = 'Expired';
-                  let badgeClass = 'bg-slate-100 text-slate-600';
+                  let badgeClass = 'cs-tone-slate';
                   if (consent.isRevoked) {
                     statusLabel = 'Revoked';
-                    badgeClass = 'bg-rose-50 text-rose-700';
+                    badgeClass = 'cs-tone-rose-700';
                   } else if (active) {
                     statusLabel = 'Active';
-                    badgeClass = 'bg-emerald-50 text-emerald-800';
+                    badgeClass = 'cs-tone-emerald';
                   }
 
                   return (
                     <article
-                      className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_24px_rgba(15,42,67,0.04)] sm:flex-row sm:items-center"
+                      className="cs-panel-card--soft cs-consent-card"
                       key={consent._id}
                     >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-bold text-[#102a43]">
+                      <div className="cs-consent-meta">
+                        <div className="cs-consent-title-row">
+                          <h3 className="cs-card-title-navy">
                             {consent.recordType === 'Appointment' ? 'Appointment Record' : 'Lab Report'}
                             {' · '}Dr. {consent.recipientId?.firstName} {consent.recipientId?.lastName}
                           </h3>
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                          <span className={`cs-pill ${badgeClass}`}>
                             {statusLabel}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="cs-consent-dates">
                           Granted: {new Date(consent.createdAt || consent.grantedAt || consent.expiresAt).toLocaleString()}
                           {' · '}Expires: {new Date(consent.expiresAt).toLocaleString()}
                         </p>
                       </div>
                       {active && (
                         <button
-                          className="btn-secondary border-rose-200 px-3.5 py-2 text-xs text-rose-700 hover:bg-rose-50"
+                          className="btn-secondary cs-btn-danger-outline cs-btn-sm-pad"
                           disabled={busy}
                           onClick={() => revokeConsent(consent)}
                           type="button"

@@ -9,7 +9,9 @@
  * Keeping this separate from app.js means we can import app.js
  * in tests without accidentally starting the server.
  */
+import dns from "node:dns";
 
+dns.setServers(["1.1.1.1", "8.8.8.8"]);
 import http from 'node:http';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';

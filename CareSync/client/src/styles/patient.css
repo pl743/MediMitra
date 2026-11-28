@@ -1,0 +1,1108 @@
+/* Patient Portal Pages Styles */
+
+/* Patient Dashboard */
+.cs-stat-grid-3 {
+  display: grid;
+  gap: 1rem;
+}
+
+.cs-stat-card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.25rem;
+  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.05);
+  text-decoration: none;
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.cs-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-teal-200);
+  box-shadow: var(--shadow-lg);
+}
+
+.cs-stat-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.cs-stat-tile {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 0.75rem;
+}
+
+.cs-stat-arrow {
+  color: var(--color-slate-300);
+  transition: color 150ms ease;
+}
+
+.cs-stat-card:hover .cs-stat-arrow {
+  color: var(--color-teal-700);
+}
+
+.cs-stat-label {
+  margin: 1.25rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-slate-500);
+}
+
+.cs-stat-value {
+  margin: 0.25rem 0 0;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-navy);
+}
+
+.cs-stat-desc {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--color-slate-400);
+}
+
+.cs-upcoming-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--color-slate-100);
+  padding-bottom: 1rem;
+}
+
+.cs-upcoming-body {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.cs-upcoming-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cs-upcoming-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cs-upcoming-doctor {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.cs-upcoming-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-upcoming-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cs-icon-teal {
+  color: var(--color-teal-700);
+}
+
+.cs-icon-blue {
+  color: #1d4ed8;
+}
+
+.cs-icon-indigo {
+  color: #4338ca;
+}
+
+.cs-upcoming-reason {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+}
+
+.cs-upcoming-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.cs-analytics-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.cs-chart-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-chart-sub {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-range-switch {
+  display: inline-flex;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 0.25rem;
+}
+
+.cs-range-btn {
+  border: 0;
+  background: transparent;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-slate-500);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cs-range-btn:hover {
+  color: var(--color-slate-700);
+}
+
+.cs-range-btn--active {
+  background-color: #ffffff;
+  color: var(--color-navy);
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-chart-box-tall {
+  margin-top: 1.25rem;
+  height: 16rem;
+  width: 100%;
+}
+
+.cs-chart-box-pie {
+  margin-top: 1rem;
+  height: 13rem;
+  width: 100%;
+}
+
+.cs-pie-legend {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cs-pie-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+
+.cs-pie-legend-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: capitalize;
+}
+
+.cs-pie-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+}
+
+.cs-pie-value {
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.cs-two-col-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.cs-widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-divide-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.cs-divide-item {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-divide-item:first-child {
+  border-top: 0;
+}
+
+.cs-divide-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-divide-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.cs-divide-time {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-divide-msg {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cs-unread-dot {
+  margin-top: 0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--color-teal-600);
+}
+
+.cs-widget-link {
+  margin-top: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.cs-quick-actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Account Profile */
+.cs-profile-card-pad {
+  padding: 1.5rem;
+}
+
+.cs-profile-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--color-slate-100);
+  padding-bottom: 1.25rem;
+}
+
+.cs-profile-avatar-lg {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 1rem;
+  background-color: var(--color-teal-50);
+  color: var(--color-teal-800);
+}
+
+.cs-profile-identity {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.cs-profile-email {
+  margin: 0.125rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+}
+
+.cs-profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cs-profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cs-profile-badge--caps {
+  text-transform: capitalize;
+}
+
+.cs-profile-form-grid {
+  margin-top: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.cs-form-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-form-control-mt {
+  margin-top: 0.375rem;
+}
+
+.cs-profile-save-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.cs-mt-4 {
+  margin-top: 1rem;
+}
+
+.cs-mt-5 {
+  margin-top: 1.25rem;
+}
+
+.cs-mb-4 {
+  margin-bottom: 1rem;
+}
+
+.cs-mb-5 {
+  margin-bottom: 1.25rem;
+}
+
+.cs-mb-6 {
+  margin-bottom: 1.5rem;
+}
+
+/* Care Journey Timeline */
+.cs-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cs-timeline-item {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-timeline-item--focused {
+  border-color: #14b8a6;
+  box-shadow: 0 0 0 2px var(--color-teal-100);
+}
+
+.cs-timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.cs-timeline-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  background-color: var(--color-teal-50);
+  color: var(--color-teal-800);
+}
+
+.cs-timeline-content {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.cs-timeline-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-timeline-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.cs-timeline-time {
+  margin-top: 0.25rem;
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-timeline-copy {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--color-slate-600);
+}
+
+.cs-timeline-link {
+  margin-top: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+/* Consent Management */
+.cs-consent-form-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-slate-100);
+  padding-bottom: 1rem;
+}
+
+.cs-consent-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  background-color: var(--color-teal-50);
+  color: var(--color-teal-800);
+}
+
+.cs-consent-sub {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--color-slate-500);
+}
+
+.cs-consent-grid {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.cs-consent-review {
+  margin-top: 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-teal-200);
+  background-color: rgba(240, 253, 250, 0.7);
+  padding: 1rem;
+  font-size: 0.75rem;
+  color: var(--color-teal-950);
+}
+
+.cs-consent-review-title {
+  margin: 0;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-teal-800);
+}
+
+.cs-consent-review-body {
+  margin: 0.25rem 0 0;
+  line-height: 1.25rem;
+}
+
+.cs-consent-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cs-consent-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cs-consent-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cs-consent-dates {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+/* Medical Records & Prescriptions */
+.cs-records-toolbar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-records-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cs-records-search {
+  width: 100%;
+}
+
+.cs-records-section-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.cs-record-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cs-record-row--tight {
+  gap: 0.75rem;
+}
+
+.cs-record-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cs-record-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-record-summary {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-record-diag {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-700);
+}
+
+.cs-rx-card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.5rem;
+  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.04);
+}
+
+.cs-rx-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-rx-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.cs-rx-body {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 1rem;
+}
+
+.cs-rx-subhead {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-slate-500);
+}
+
+.cs-rx-subhead--mt {
+  margin-top: 1rem;
+}
+
+.cs-rx-diag-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--color-slate-700);
+}
+
+.cs-rx-med-grid {
+  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-rx-med-item {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-100);
+  background-color: var(--color-slate-50);
+  padding: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.cs-rx-med-name {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.cs-rx-med-dose {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-teal-800);
+}
+
+.cs-rx-med-note {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+
+.cs-modal-err-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-rose-800);
+}
+
+/* Appointments & Lab Bookings */
+.cs-filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-appt-search-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-date-input {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  font-size: 0.875rem;
+}
+
+.cs-to-date-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cs-filters-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-clear-filters-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  color: var(--color-teal-700);
+  cursor: pointer;
+}
+
+.cs-clear-filters-btn:hover {
+  text-decoration: underline;
+}
+
+.cs-list-item-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cs-list-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-list-item-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cs-list-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-list-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cs-booking-id {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-400);
+}
+
+.cs-booking-tile {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  background-color: var(--color-teal-50);
+  color: var(--color-teal-800);
+}
+
+.cs-caps-muted {
+  text-transform: capitalize;
+  color: var(--color-slate-500);
+}
+
+/* Reservations, Waitlist & Notifications */
+.cs-reservation-dl {
+  margin: 1.25rem 0 0;
+  display: grid;
+  gap: 1rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 1rem;
+}
+
+.cs-reservation-dl dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-slate-500);
+}
+
+.cs-reservation-dl dd {
+  margin: 0.25rem 0 0;
+  font-weight: 500;
+  color: var(--color-slate-800);
+}
+
+.cs-dt-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cs-card-footer-line {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 1rem;
+}
+
+.cs-waitlist-slot {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-teal-900);
+}
+
+.cs-waitlist-exp {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: #92400e;
+}
+
+.cs-waitlist-appt {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: #065f46;
+}
+
+.cs-notif-toolbar {
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-notif-count {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-notif-card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-notif-card--unread {
+  border-color: var(--color-teal-200);
+  background-color: rgba(240, 253, 250, 0.5);
+}
+
+.cs-notif-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-notif-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cs-notif-dot {
+  margin-top: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--color-teal-700);
+}
+
+.cs-notif-msg {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--color-slate-700);
+}
+
+.cs-notif-time {
+  margin-top: 0.5rem;
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-notif-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cs-notif-action-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Responsive Breakpoints */
+@media (min-width: 640px) {
+  .cs-stat-grid-3,
+  .cs-profile-form-grid,
+  .cs-rx-med-grid,
+  .cs-reservation-dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-upcoming-head,
+  .cs-chart-head,
+  .cs-consent-card,
+  .cs-record-row,
+  .cs-rx-head,
+  .cs-list-item-row,
+  .cs-notif-row,
+  .cs-timeline-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-record-row,
+  .cs-rx-head,
+  .cs-list-item-row,
+  .cs-notif-row,
+  .cs-timeline-top {
+    align-items: flex-start;
+  }
+
+  .cs-profile-card-pad {
+    padding: 2rem;
+  }
+
+  .cs-timeline-item {
+    padding: 1.5rem;
+  }
+
+  .cs-filter-card {
+    padding: 1.25rem;
+  }
+
+  .cs-search-sm-w {
+    width: 18rem;
+  }
+
+  .cs-notif-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 768px) {
+  .cs-consent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-appt-search-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cs-appt-search-span2 {
+    grid-column: span 2 / span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cs-upcoming-body {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .cs-analytics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cs-analytics-span2 {
+    grid-column: span 2 / span 2;
+  }
+
+  .cs-two-col-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-records-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .cs-records-search {
+    width: 18rem;
+  }
+
+  .cs-reservation-dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .cs-stat-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cs-fw-semibold {
+  font-weight: 600;
+}
+
+.cs-record-meta--mt {
+  margin-top: 0.25rem;
+}
+
+.cs-shrink-0 {
+  flex-shrink: 0;
+}
+
+.cs-caps {
+  text-transform: capitalize;
+}
+
+.cs-rx-top-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
