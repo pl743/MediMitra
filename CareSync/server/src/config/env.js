@@ -1,37 +1,63 @@
-import { z } from 'zod';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const envSchema = z.object({
-  PORT: z.string().default('5000'),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+const rawEnv = process.env;
+const errors = {};
 
-  MONGODB_URI: z.string().min(10, 'MONGODB_URI is required'),
+const port = rawEnv.PORT || '5000';
+const nodeEnv = rawEnv.NODE_ENV || 'development';
+const mongoUri = rawEnv.MONGODB_URI || '';
+const accessSecret = rawEnv.JWT_ACCESS_SECRET || '';
+const refreshSecret = rawEnv.JWT_REFRESH_SECRET || '';
+const accessExpiresIn = rawEnv.JWT_ACCESS_EXPIRES_IN || '15m';
+const refreshExpiresIn = rawEnv.JWT_REFRESH_EXPIRES_IN || '7d';
+const clientOrigin = rawEnv.CLIENT_ORIGIN || 'http://localhost:5173';
+const rateLimitAuthMax = rawEnv.RATE_LIMIT_AUTH_MAX || '10';
+const rateLimitWindow = rawEnv.RATE_LIMIT_AUTH_WINDOW_MINUTES || '15';
+const uploadMaxBytes = rawEnv.UPLOAD_MAX_SIZE_BYTES || '5242880';
+const reportStorageDir = rawEnv.REPORT_STORAGE_DIR || 'private/reports';
 
-  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
-  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+if (!['development', 'production', 'test'].includes(nodeEnv)) {
+  errors.NODE_ENV = ['Must be development, production, or test'];
+}
+if (mongoUri.length < 10) {
+  errors.MONGODB_URI = ['MONGODB_URI is required'];
+}
+if (accessSecret.length < 32) {
+  errors.JWT_ACCESS_SECRET = ['JWT_ACCESS_SECRET must be at least 32 characters'];
+}
+if (refreshSecret.length < 32) {
+  errors.JWT_REFRESH_SECRET = ['JWT_REFRESH_SECRET must be at least 32 characters'];
+}
+try {
+  new URL(clientOrigin);
+} catch {
+  errors.CLIENT_ORIGIN = ['CLIENT_ORIGIN must be a valid URL'];
+}
+if (!/^[1-9]\d*$/.test(uploadMaxBytes)) {
+  errors.UPLOAD_MAX_SIZE_BYTES = ['UPLOAD_MAX_SIZE_BYTES must be a positive integer'];
+}
 
-  CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
-
-  RATE_LIMIT_AUTH_MAX: z.string().default('10'),
-  RATE_LIMIT_AUTH_WINDOW_MINUTES: z.string().default('15'),
-
-  UPLOAD_MAX_SIZE_BYTES: z.string().regex(/^[1-9]\d*$/).default('5242880'),
-  REPORT_STORAGE_DIR: z.string().default('private/reports'),
-
-  RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().optional(),
-  RESEND_TEST_EMAIL: z.string().optional(),
-});
-
-const parsed = envSchema.safeParse(process.env);
-
-if (!parsed.success) {
-  console.error('❌  Invalid environment variables:\n', parsed.error.flatten().fieldErrors);
+if (Object.keys(errors).length > 0) {
+  console.error('❌  Invalid environment variables:\n', errors);
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  PORT: port,
+  NODE_ENV: nodeEnv,
+  MONGODB_URI: mongoUri,
+  JWT_ACCESS_SECRET: accessSecret,
+  JWT_REFRESH_SECRET: refreshSecret,
+  JWT_ACCESS_EXPIRES_IN: accessExpiresIn,
+  JWT_REFRESH_EXPIRES_IN: refreshExpiresIn,
+  CLIENT_ORIGIN: clientOrigin,
+  RATE_LIMIT_AUTH_MAX: rateLimitAuthMax,
+  RATE_LIMIT_AUTH_WINDOW_MINUTES: rateLimitWindow,
+  UPLOAD_MAX_SIZE_BYTES: uploadMaxBytes,
+  REPORT_STORAGE_DIR: reportStorageDir,
+  RESEND_API_KEY: rawEnv.RESEND_API_KEY,
+  EMAIL_FROM: rawEnv.EMAIL_FROM,
+  RESEND_TEST_EMAIL: rawEnv.RESEND_TEST_EMAIL,
+};

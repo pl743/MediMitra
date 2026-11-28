@@ -1,95 +1,168 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalNumber,
+  optionalString,
+  requireBoolean,
+  requireEnum,
+  requireString,
+  validateAddressObject,
+  validateBoolean,
+  validateEnum,
+  validateObjectId,
+} from '../utils/validation.js';
 
-export const adminListSchema = z.object({
-  role: z.enum(['patient', 'doctor', 'lab_staff', 'pharmacist', 'admin']).optional(),
-  isActive: z.enum(['true', 'false']).optional(),
-  type: z.enum(['hospital', 'clinic', 'laboratory', 'pharmacy']).optional(),
-  verificationStatus: z.enum(['pending', 'verified', 'rejected']).optional(),
-  action: z.string().trim().min(1).max(100).optional(),
-  q: z.string().trim().max(100).optional(),
-  from: z.string().datetime({ offset: true }).optional(),
-  to: z.string().datetime({ offset: true }).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+const ROLES = ['patient', 'doctor', 'lab_staff', 'pharmacist', 'admin'];
+const PROVIDER_TYPES = ['hospital', 'clinic', 'laboratory', 'pharmacy'];
+const VERIFICATION_STATUSES = ['pending', 'verified', 'rejected'];
 
-export const userStatusSchema = z.object({
-  isActive: z.boolean(),
-});
+export function adminListSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const providerVerificationSchema = z.object({
-  status: z.enum(['verified', 'rejected']),
-});
+  assignIfDefined(data, 'role', validateEnum(raw.role, 'role', ROLES, errors));
+  assignIfDefined(data, 'isActive', validateEnum(raw.isActive, 'isActive', ['true', 'false'], errors));
+  assignIfDefined(data, 'type', validateEnum(raw.type, 'type', PROVIDER_TYPES, errors));
+  assignIfDefined(
+    data,
+    'verificationStatus',
+    validateEnum(raw.verificationStatus, 'verificationStatus', VERIFICATION_STATUSES, errors)
+  );
+  assignIfDefined(data, 'action', optionalString(raw, 'action', errors, { min: 1, max: 100 }));
+  assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
+  assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
 
-const providerFields = {
-  name: z.string().trim().min(2).max(100),
-  type: z.enum(['hospital', 'clinic', 'laboratory', 'pharmacy']),
-  address: z.object({
-    street: z.string().trim().max(150).optional(),
-    city: z.string().trim().min(1).max(100),
-    state: z.string().trim().min(1).max(100),
-    pincode: z.string().trim().max(20).optional(),
-  }),
-  phone: z.string().trim().max(20).optional(),
-  email: z.union([z.string().trim().email(), z.literal('')]).optional(),
-  website: z.union([z.string().trim().url(), z.literal('')]).optional(),
-  description: z.string().trim().max(500).optional(),
-  operatingHours: z.string().trim().max(200).optional(),
-};
+  return finishValidation(errors, data);
+}
 
-const managedByField = z.string().regex(/^[a-f\d]{24}$/i).nullable().optional();
+export function userStatusSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const createProviderSchema = z.object({
-  ...providerFields,
-  managedBy: managedByField,
-}).superRefine(({ type, managedBy }, context) => {
-  if (managedBy && !['laboratory', 'pharmacy'].includes(type)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['managedBy'], message: 'Only laboratories and pharmacies can be assigned staff managers' });
+  assignIfDefined(data, 'isActive', requireBoolean(raw, 'isActive', errors));
+
+  return finishValidation(errors, data);
+}
+
+export function providerVerificationSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['verified', 'rejected'], errors));
+
+  return finishValidation(errors, data);
+}
+
+export function createProviderSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'name', requireString(raw, 'name', errors, { min: 2, max: 100 }));
+  assignIfDefined(data, 'type', requireEnum(raw, 'type', PROVIDER_TYPES, errors));
+
+  if (raw.address === undefined) {
+    addError(errors, 'address', 'Address is required');
+  } else {
+    assignIfDefined(data, 'address', validateAddressObject(raw.address, 'address', errors));
   }
-});
 
-export const updateProviderSchema = z.object({
-  ...Object.fromEntries(Object.entries(providerFields).map(([key, schema]) => [
-    key,
-    key === 'address'
-      ? schema.partial().optional()
-      : schema.optional(),
-  ])),
-  managedBy: managedByField,
-  isActive: z.boolean().optional(),
-}).refine((value) => Object.values(value).some((field) => field !== undefined), {
-  message: 'At least one provider field must be provided',
-});
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 20 }));
+  assignIfDefined(data, 'email', optionalString(raw, 'email', errors, { email: true, allowEmpty: true }));
+  assignIfDefined(data, 'website', optionalString(raw, 'website', errors, { url: true, allowEmpty: true }));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 500 }));
+  assignIfDefined(data, 'operatingHours', optionalString(raw, 'operatingHours', errors, { max: 200 }));
+  assignIfDefined(
+    data,
+    'managedBy',
+    validateObjectId(raw.managedBy, 'managedBy', errors, { optional: true, nullable: true })
+  );
 
-export const doctorVerificationSchema = z.object({
-  status: z.enum(['verified', 'rejected']),
-  providerId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
-  reason: z.string().trim().min(3).max(500).optional(),
-}).superRefine((value, context) => {
-  if (value.status === 'verified' && !value.providerId) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['providerId'],
-      message: 'A verified clinic or hospital must be assigned before approval',
-    });
+  if (data.managedBy && !['laboratory', 'pharmacy'].includes(data.type)) {
+    addError(errors, 'managedBy', 'Only laboratories and pharmacies can be assigned staff managers');
   }
-  if (value.status === 'rejected' && !value.reason) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['reason'],
-      message: 'A rejection reason is required',
-    });
-  }
-});
 
-export const adminAppointmentsQuerySchema = z.object({
-  status: z.enum(['booked', 'confirmed', 'cancelled', 'completed', 'no_show']).optional(),
-  doctorId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
-  patientId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
-  from: z.string().datetime({ offset: true }).optional(),
-  to: z.string().datetime({ offset: true }).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-}).refine(({ from, to }) => !from || !to || new Date(to) > new Date(from), {
-  message: 'to must be after from',
-});
+  return finishValidation(errors, data);
+}
+
+export function updateProviderSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'name', optionalString(raw, 'name', errors, { min: 2, max: 100 }));
+  assignIfDefined(data, 'type', validateEnum(raw.type, 'type', PROVIDER_TYPES, errors));
+
+  if (raw.address !== undefined) {
+    assignIfDefined(data, 'address', validateAddressObject(raw.address, 'address', errors, { partial: true }));
+  }
+
+  assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 20 }));
+  assignIfDefined(data, 'email', optionalString(raw, 'email', errors, { email: true, allowEmpty: true }));
+  assignIfDefined(data, 'website', optionalString(raw, 'website', errors, { url: true, allowEmpty: true }));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 500 }));
+  assignIfDefined(data, 'operatingHours', optionalString(raw, 'operatingHours', errors, { max: 200 }));
+  assignIfDefined(
+    data,
+    'managedBy',
+    validateObjectId(raw.managedBy, 'managedBy', errors, { optional: true, nullable: true })
+  );
+  assignIfDefined(data, 'isActive', validateBoolean(raw.isActive, 'isActive', errors));
+
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one provider field must be provided');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function doctorVerificationSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['verified', 'rejected'], errors));
+  assignIfDefined(data, 'providerId', validateObjectId(raw.providerId, 'providerId', errors, { optional: true }));
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { min: 3, max: 500 }));
+
+  if (data.status === 'verified' && !data.providerId) {
+    addError(errors, 'providerId', 'A verified clinic or hospital must be assigned before approval');
+  }
+  if (data.status === 'rejected' && !data.reason) {
+    addError(errors, 'reason', 'A rejection reason is required');
+  }
+
+  return finishValidation(errors, data);
+}
+
+export function adminAppointmentsQuerySchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(
+    data,
+    'status',
+    validateEnum(raw.status, 'status', ['booked', 'confirmed', 'cancelled', 'completed', 'no_show'], errors)
+  );
+  assignIfDefined(data, 'doctorId', validateObjectId(raw.doctorId, 'doctorId', errors, { optional: true }));
+  assignIfDefined(data, 'patientId', validateObjectId(raw.patientId, 'patientId', errors, { optional: true }));
+  assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false, datetime: true }));
+  assignIfDefined(data, 'page', optionalNumber(raw, 'page', errors, { coerce: true, integer: true, min: 1 }));
+  assignIfDefined(data, 'limit', optionalNumber(raw, 'limit', errors, { coerce: true, integer: true, min: 1, max: 100 }));
+
+  if (data.from && data.to && !(new Date(data.to) > new Date(data.from))) {
+    addError(errors, '', 'to must be after from');
+  }
+
+  return finishValidation(errors, data);
+}

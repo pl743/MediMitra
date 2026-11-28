@@ -1,10 +1,21 @@
-import { z } from 'zod';
+import {
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  requireEnum,
+  requireString,
+  validateObjectId,
+} from '../utils/validation.js';
 
-const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID format');
+export function createConsentSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const createConsentSchema = z.object({
-  recipientId: objectId,
-  recordType: z.enum(['LabReport', 'Appointment']),
-  recordId: objectId,
-  expiresAt: z.string().datetime({ offset: true }),
-});
+  assignIfDefined(data, 'recipientId', validateObjectId(raw.recipientId, 'recipientId', errors));
+  assignIfDefined(data, 'recordType', requireEnum(raw, 'recordType', ['LabReport', 'Appointment'], errors));
+  assignIfDefined(data, 'recordId', validateObjectId(raw.recordId, 'recordId', errors));
+  assignIfDefined(data, 'expiresAt', requireString(raw, 'expiresAt', errors, { trim: false, datetime: true }));
+
+  return finishValidation(errors, data);
+}

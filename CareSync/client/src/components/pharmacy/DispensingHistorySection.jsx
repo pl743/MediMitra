@@ -45,21 +45,21 @@ export function DispensingHistorySection({ refreshSignal = 0 }) {
   }, [page, search, from, to, reloadKey, refreshSignal]);
 
   return (
-    <div className="space-y-6">
+    <div className="cs-page-stack">
       <div>
-        <h1 className="text-2xl font-bold text-[#102a43]">Dispensing History</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="cs-portal-h1">Dispensing History</h1>
+        <p className="cs-copy-slate">
           Immutable log of dispensed medicines, FEFO batch numbers, expiry dates, and authorized substitutions.
         </p>
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
-        <label className="text-xs font-semibold text-slate-600">
+      <div className="cs-filter-card-grid-3">
+        <label className="cs-filter-label">
           Search patient, medicine, or batch
-          <div className="relative mt-1.5">
-            <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+          <div className="cs-search-icon-wrap cs-form-control-mt">
+            <Search aria-hidden="true" className="cs-search-icon-svg" size={15} />
             <input
-              className="form-control pl-9"
+              className="form-control cs-input-search-sm"
               onChange={(e) => {
                 setPage(1);
                 setSearch(e.target.value);
@@ -70,13 +70,13 @@ export function DispensingHistorySection({ refreshSignal = 0 }) {
             />
           </div>
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className="cs-filter-label">
           From date
-          <input className="form-control mt-1.5" onChange={(e) => { setPage(1); setFrom(e.target.value); }} type="date" value={from} />
+          <input className="form-control cs-form-control-mt" onChange={(e) => { setPage(1); setFrom(e.target.value); }} type="date" value={from} />
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className="cs-filter-label">
           To date
-          <input className="form-control mt-1.5" onChange={(e) => { setPage(1); setTo(e.target.value); }} type="date" value={to} />
+          <input className="form-control cs-form-control-mt" onChange={(e) => { setPage(1); setTo(e.target.value); }} type="date" value={to} />
         </label>
       </div>
 
@@ -89,37 +89,37 @@ export function DispensingHistorySection({ refreshSignal = 0 }) {
       )}
 
       {!loading && !error && records.length > 0 && (
-        <div className="space-y-4">
+        <div className="cs-stack-md">
           {records.map((rec) => (
-            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={rec._id}>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <article className="cs-panel-sm" key={rec._id}>
+              <div className="cs-ph-modal-head cs-ph-modal-head--tight cs-ph-modal-head--start">
+                <div className="cs-rx-top-left">
+                  <span className="cs-consent-icon">
                     <History aria-hidden="true" size={18} />
                   </span>
                   <div>
-                    <h2 className="font-bold text-[#102a43]">
+                    <h2 className="cs-card-title-navy">
                       Patient: {rec.patientId?.firstName} {rec.patientId?.lastName}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="cs-record-meta">
                       Prescriber: Dr. {rec.doctorId?.firstName} {rec.doctorId?.lastName} · Dispensed by: {rec.dispensedBy?.firstName} {rec.dispensedBy?.lastName}
                     </p>
                   </div>
                 </div>
-                <time className="text-xs font-medium text-slate-500">{formatDate(rec.dispensedAt)}</time>
+                <time className="cs-portal-pagination-label">{formatDate(rec.dispensedAt)}</time>
               </div>
-              <ul className="mt-3 space-y-2">
+              <ul className="cs-ph-dispense-log-items">
                 {(rec.items || []).map((item, idx) => (
-                  <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs" key={idx}>
+                  <li className="cs-ph-dispense-log-item" key={idx}>
                     <div>
-                      <p className="font-semibold text-slate-800">
+                      <p className="cs-ph-dd-bold">
                         {item.medicineId?.brandName || item.prescribedMedicineName} · {item.dispensedQuantity} unit(s)
                       </p>
-                      <p className="text-slate-500">
-                        Batch: <span className="font-mono font-semibold">{item.batchNumber}</span> · Exp {new Date(item.expiryDate).toLocaleDateString()}
+                      <p className="cs-record-meta">
+                        Batch: <span className="cs-ph-mono-id">{item.batchNumber}</span> · Exp {new Date(item.expiryDate).toLocaleDateString()}
                       </p>
                       {item.isSubstitution && (
-                        <p className="mt-1 font-medium text-amber-900">
+                        <p className="cs-ph-sub-warn">
                           Authorized substitution for "{item.prescribedMedicineName}" — Note: {item.prescriberAuthorizationNote}
                         </p>
                       )}
@@ -127,19 +127,19 @@ export function DispensingHistorySection({ refreshSignal = 0 }) {
                   </li>
                 ))}
               </ul>
-              {rec.notes && <p className="mt-3 text-xs text-slate-600">Notes: {rec.notes}</p>}
+              {rec.notes && <p className="cs-ph-meta-detail cs-mt-3">Notes: {rec.notes}</p>}
             </article>
           ))}
         </div>
       )}
 
       {pagination.pages > 1 && (
-        <nav aria-label="Dispensing history pagination" className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <button className="btn-secondary px-4 py-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
+        <nav aria-label="Dispensing history pagination" className="cs-border-pagination">
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">
             <ArrowLeft size={15} /> Previous
           </button>
-          <p className="text-sm text-slate-600">Page {pagination.page} of {pagination.pages}</p>
-          <button className="btn-secondary px-4 py-2" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
+          <p className="cs-pagination-copy">Page {pagination.page} of {pagination.pages}</p>
+          <button className="btn-secondary cs-btn-xs-pad" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} type="button">
             Next <ArrowRight size={15} />
           </button>
         </nav>

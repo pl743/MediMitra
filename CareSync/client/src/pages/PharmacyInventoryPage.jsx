@@ -6,12 +6,12 @@ import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 function stockStatus(item) {
-  if (item.isStale) return { text: 'Needs confirmation', style: 'bg-amber-50 text-amber-900' };
-  if (item.availableQuantity <= 0) return { text: 'Out of stock', style: 'bg-slate-100 text-slate-700' };
+  if (item.isStale) return { text: 'Needs confirmation', style: 'cs-tone-amber-900' };
+  if (item.availableQuantity <= 0) return { text: 'Out of stock', style: 'cs-tone-slate-700' };
   if (Number.isFinite(item.lowStockThreshold) && item.availableQuantity <= item.lowStockThreshold) {
-    return { text: 'Low stock', style: 'bg-orange-50 text-orange-900' };
+    return { text: 'Low stock', style: 'cs-tone-orange' };
   }
-  return { text: 'In stock', style: 'bg-emerald-50 text-emerald-900' };
+  return { text: 'In stock', style: 'cs-tone-emerald' };
 }
 
 export function PharmacyInventoryPage() {
@@ -353,40 +353,40 @@ export function PharmacyInventoryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+    <div className="cs-ph-inv-container">
       <SearchPageHeader
         description={description}
         eyebrow={eyebrow}
         icon={PackageCheck}
         title="Pharmacy inventory"
       />
-      {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {success && <p className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{success}</p>}
+      {error && <p className="cs-error-inline cs-mb-4" role="alert">{error}</p>}
+      {success && <p className="cs-notice-inline cs-mb-4" role="status">{success}</p>}
       {isAdmin && (
-        <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <label className="block text-sm font-semibold text-slate-700" htmlFor="admin-pharmacy">
+        <section className="cs-panel-sm cs-mb-5">
+          <label className="cs-form-label" htmlFor="admin-pharmacy">
             Pharmacy
-            <select className="form-control mt-1.5 min-h-12" id="admin-pharmacy" onChange={(event) => setSelectedPharmacyId(event.target.value)} value={selectedPharmacyId}>
+            <select className="form-control cs-form-control-mt cs-ph-min-h-12" id="admin-pharmacy" onChange={(event) => setSelectedPharmacyId(event.target.value)} value={selectedPharmacyId}>
               <option value="">Select a pharmacy</option>
               {pharmacies.map((pharmacy) => <option key={pharmacy._id} value={pharmacy._id}>{pharmacy.name} · {[pharmacy.address?.city, pharmacy.address?.state].filter(Boolean).join(', ')}{pharmacy.isActive ? '' : ' · inactive'}</option>)}
             </select>
           </label>
-          {pharmacyError && <p className="mt-2 text-sm text-rose-800" role="alert">{pharmacyError}</p>}
-          {!pharmacyError && pharmacies.length === 0 && <p className="mt-2 text-sm text-slate-600">No registered pharmacies are available.</p>}
+          {pharmacyError && <p className="cs-ph-err-mt2" role="alert">{pharmacyError}</p>}
+          {!pharmacyError && pharmacies.length === 0 && <p className="cs-ph-note-mt2">No registered pharmacies are available.</p>}
         </section>
       )}
 
       {isAdmin && (
-        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-lg font-bold text-ink">Medicine catalog</h2>
-          {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
-          {!medicineError && medicines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No active catalog medicines found.</p> : (
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section className="cs-panel-sm cs-mb-8">
+          <h2 className="cs-heading-lg-ink">Medicine catalog</h2>
+          {medicineError && <p className="cs-ph-err-inline-sm" role="alert">{medicineError}</p>}
+          {!medicineError && medicines.length === 0 ? <p className="cs-ph-note-mt2">No active catalog medicines found.</p> : (
+            <ul className="cs-ph-catalog-grid">
               {medicines.map((medicine) => (
-                <li className="rounded-xl border border-slate-200 p-4" key={medicine._id}>
-                  <p className="font-semibold text-ink">{medicine.brandName}</p>
-                  <p className="mt-1 text-sm capitalize text-slate-600">{medicine.genericName} · {medicine.strength || 'No strength'} · {medicine.form}</p>
-                  <p className="mt-1 text-xs text-slate-500">{medicine.pharmacyId?.name || 'Shared catalog entry'}</p>
+                <li className="cs-ph-dispense-item" key={medicine._id}>
+                  <p className="cs-title-semibold-ink">{medicine.brandName}</p>
+                  <p className="cs-ph-list-meta">{medicine.genericName} · {medicine.strength || 'No strength'} · {medicine.form}</p>
+                  <p className="cs-record-meta cs-mt-1">{medicine.pharmacyId?.name || 'Shared catalog entry'}</p>
                 </li>
               ))}
             </ul>
@@ -395,32 +395,32 @@ export function PharmacyInventoryPage() {
       )}
 
       {!isAdmin && (
-        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-lg font-bold text-ink">Medicine catalog management</h2>
-          <p className="mt-1 text-sm text-slate-600">New catalog entries and edits are scoped to your assigned pharmacy. Shared catalog entries can be stocked but not edited.</p>
-          <form className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={saveMedicine}>
-            <label className="text-sm font-semibold text-slate-700">Brand name<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, brandName: event.target.value }))} required value={medicineDraft.brandName} /></label>
-            <label className="text-sm font-semibold text-slate-700">Generic name<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, genericName: event.target.value }))} required value={medicineDraft.genericName} /></label>
-            <label className="text-sm font-semibold text-slate-700">Strength<input className="form-control mt-1.5" maxLength={40} onChange={(event) => setMedicineDraft((current) => ({ ...current, strength: event.target.value }))} value={medicineDraft.strength} /></label>
-            <label className="text-sm font-semibold text-slate-700">Form<select className="form-control mt-1.5" onChange={(event) => setMedicineDraft((current) => ({ ...current, form: event.target.value }))} value={medicineDraft.form}>{['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'other'].map((form) => <option key={form} value={form}>{form}</option>)}</select></label>
-            <label className="text-sm font-semibold text-slate-700">Manufacturer<input className="form-control mt-1.5" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, manufacturer: event.target.value }))} value={medicineDraft.manufacturer} /></label>
-            <label className="text-sm font-semibold text-slate-700">Category<input className="form-control mt-1.5" maxLength={80} onChange={(event) => setMedicineDraft((current) => ({ ...current, category: event.target.value }))} value={medicineDraft.category} /></label>
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input checked={medicineDraft.requiresPrescription} onChange={(event) => setMedicineDraft((current) => ({ ...current, requiresPrescription: event.target.checked }))} type="checkbox" /> Prescription required</label>
-            <div className="flex items-end gap-2">
+        <section className="cs-panel-sm cs-mb-8">
+          <h2 className="cs-heading-lg-ink">Medicine catalog management</h2>
+          <p className="cs-copy-slate">New catalog entries and edits are scoped to your assigned pharmacy. Shared catalog entries can be stocked but not edited.</p>
+          <form className="cs-ph-inline-form cs-ph-inline-form--4" onSubmit={saveMedicine}>
+            <label className="cs-form-label">Brand name<input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, brandName: event.target.value }))} required value={medicineDraft.brandName} /></label>
+            <label className="cs-form-label">Generic name<input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, genericName: event.target.value }))} required value={medicineDraft.genericName} /></label>
+            <label className="cs-form-label">Strength<input className="form-control cs-form-control-mt" maxLength={40} onChange={(event) => setMedicineDraft((current) => ({ ...current, strength: event.target.value }))} value={medicineDraft.strength} /></label>
+            <label className="cs-form-label">Form<select className="form-control cs-form-control-mt" onChange={(event) => setMedicineDraft((current) => ({ ...current, form: event.target.value }))} value={medicineDraft.form}>{['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'other'].map((form) => <option key={form} value={form}>{form}</option>)}</select></label>
+            <label className="cs-form-label">Manufacturer<input className="form-control cs-form-control-mt" maxLength={100} onChange={(event) => setMedicineDraft((current) => ({ ...current, manufacturer: event.target.value }))} value={medicineDraft.manufacturer} /></label>
+            <label className="cs-form-label">Category<input className="form-control cs-form-control-mt" maxLength={80} onChange={(event) => setMedicineDraft((current) => ({ ...current, category: event.target.value }))} value={medicineDraft.category} /></label>
+            <label className="cs-checkbox-label"><input checked={medicineDraft.requiresPrescription} onChange={(event) => setMedicineDraft((current) => ({ ...current, requiresPrescription: event.target.checked }))} type="checkbox" /> Prescription required</label>
+            <div className="cs-lab-catalog-actions">
               <button className="btn-primary" disabled={submitting} type="submit">{submitting ? 'Saving…' : editingMedicineId ? 'Save medicine' : 'Add medicine'}</button>
               {editingMedicineId && <button className="btn-secondary" onClick={() => { setEditingMedicineId(''); setMedicineDraft({ brandName: '', genericName: '', strength: '', form: 'tablet', manufacturer: '', category: '', requiresPrescription: false }); }} type="button">Cancel</button>}
             </div>
           </form>
-          {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
-          <h3 className="mt-6 font-semibold text-ink">Your pharmacy-managed medicines</h3>
-          {medicines.filter((medicine) => medicine.pharmacyId).length === 0 ? <p className="mt-2 text-sm text-slate-600">No pharmacy-managed catalog entries yet.</p> : (
-            <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 px-4">
+          {medicineError && <p className="cs-ph-err-inline-sm" role="alert">{medicineError}</p>}
+          <h3 className="cs-title-semibold-ink cs-mt-6">Your pharmacy-managed medicines</h3>
+          {medicines.filter((medicine) => medicine.pharmacyId).length === 0 ? <p className="cs-ph-note-mt2">No pharmacy-managed catalog entries yet.</p> : (
+            <ul className="cs-divide-list-bordered cs-mt-2">
               {medicines.filter((medicine) => medicine.pharmacyId).map((medicine) => (
-                <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={medicine._id}>
-                  <div><p className="font-semibold text-ink">{medicine.brandName} · {medicine.genericName}</p><p className="text-xs capitalize text-slate-500">{medicine.strength} · {medicine.form}</p></div>
-                  <div className="flex gap-2">
-                    <button className="btn-secondary px-3 py-2 text-xs" onClick={() => { setEditingMedicineId(medicine._id); setMedicineDraft({ brandName: medicine.brandName, genericName: medicine.genericName, strength: medicine.strength || '', form: medicine.form, manufacturer: medicine.manufacturer || '', category: medicine.category || '', requiresPrescription: medicine.requiresPrescription }); }} type="button">Edit</button>
-                    <button className="btn-secondary border-rose-200 px-3 py-2 text-xs text-rose-800" disabled={savingId === medicine._id} onClick={() => deactivateMedicine(medicine)} type="button">{savingId === medicine._id ? 'Deactivating…' : 'Deactivate'}</button>
+                <li className="cs-ph-row-pad" key={medicine._id}>
+                  <div><p className="cs-title-semibold-ink">{medicine.brandName} · {medicine.genericName}</p><p className="cs-record-meta cs-caps">{medicine.strength} · {medicine.form}</p></div>
+                  <div className="cs-page-actions">
+                    <button className="btn-secondary cs-btn-md-pad cs-btn-flush" onClick={() => { setEditingMedicineId(medicine._id); setMedicineDraft({ brandName: medicine.brandName, genericName: medicine.genericName, strength: medicine.strength || '', form: medicine.form, manufacturer: medicine.manufacturer || '', category: medicine.category || '', requiresPrescription: medicine.requiresPrescription }); }} type="button">Edit</button>
+                    <button className="btn-secondary cs-btn-md-pad cs-btn-flush cs-btn-danger-outline--soft" disabled={savingId === medicine._id} onClick={() => deactivateMedicine(medicine)} type="button">{savingId === medicine._id ? 'Deactivating…' : 'Deactivate'}</button>
                   </div>
                 </li>
               ))}
@@ -430,31 +430,31 @@ export function PharmacyInventoryPage() {
       )}
 
       {!isAdmin && (
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-bold text-ink">Add medicine stock</h2>
-        {medicineError && <p className="mt-3 text-sm text-rose-800" role="alert">{medicineError}</p>}
-        <form className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={addItem}>
-          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+      <section className="cs-panel-sm">
+        <h2 className="cs-heading-lg-ink">Add medicine stock</h2>
+        {medicineError && <p className="cs-ph-err-inline-sm" role="alert">{medicineError}</p>}
+        <form className="cs-ph-inline-form cs-ph-inline-form--4" onSubmit={addItem}>
+          <label className="cs-form-label cs-col-span-full-sm">
             Medicine
-            <select className="form-control mt-1.5 min-h-12" onChange={(event) => setNewItem((value) => ({ ...value, medicineId: event.target.value }))} required value={newItem.medicineId}>
+            <select className="form-control cs-form-control-mt cs-ph-min-h-12" onChange={(event) => setNewItem((value) => ({ ...value, medicineId: event.target.value }))} required value={newItem.medicineId}>
               <option value="">Select catalog medicine</option>
               {medicines.map((medicine) => <option key={medicine._id} value={medicine._id}>{medicine.brandName} · {medicine.genericName} {medicine.strength || ''}</option>)}
             </select>
           </label>
-          <label className="text-sm font-semibold text-slate-700">
+          <label className="cs-form-label">
             Total stock
-            <input className="form-control mt-1.5 min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, quantity: event.target.value }))} required type="number" value={newItem.quantity} />
+            <input className="form-control cs-form-control-mt cs-ph-min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, quantity: event.target.value }))} required type="number" value={newItem.quantity} />
           </label>
-          <label className="text-sm font-semibold text-slate-700">
+          <label className="cs-form-label">
             Unit price
-            <input className="form-control mt-1.5 min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, price: event.target.value }))} required step="0.01" type="number" value={newItem.price} />
+            <input className="form-control cs-form-control-mt cs-ph-min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, price: event.target.value }))} required step="0.01" type="number" value={newItem.price} />
           </label>
-          <label className="text-sm font-semibold text-slate-700">
+          <label className="cs-form-label">
             Low-stock threshold
-            <input className="form-control mt-1.5 min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, lowStockThreshold: event.target.value }))} type="number" value={newItem.lowStockThreshold} />
+            <input className="form-control cs-form-control-mt cs-ph-min-h-12" min="0" onChange={(event) => setNewItem((value) => ({ ...value, lowStockThreshold: event.target.value }))} type="number" value={newItem.lowStockThreshold} />
           </label>
-          <div className="flex items-end sm:col-span-2">
-            <button className="btn-primary min-h-12" disabled={submitting || medicines.length === 0 || (isAdmin && !selectedPharmacyId)} type="submit">
+          <div className="cs-lab-catalog-actions cs-col-span-full-sm">
+            <button className="btn-primary cs-ph-min-h-12" disabled={submitting || medicines.length === 0 || (isAdmin && !selectedPharmacyId)} type="submit">
               <Plus aria-hidden="true" size={17} /> {submitting ? 'Adding…' : 'Add stock'}
             </button>
           </div>
@@ -462,13 +462,13 @@ export function PharmacyInventoryPage() {
       </section>
       )}
 
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-bold text-ink">{isAdmin ? 'Pharmacy inventory records' : 'Your inventory'}</h2>
+      <section className="cs-mt-8">
+        <div className="cs-widget-head cs-mb-4">
+          <h2 className="cs-heading-xl-ink cs-m-0">{isAdmin ? 'Pharmacy inventory records' : 'Your inventory'}</h2>
           <button className="btn-secondary" onClick={() => setReloadKey((value) => value + 1)} type="button"><RefreshCw aria-hidden="true" size={15} /> Refresh</button>
         </div>
         <form
-          className="mb-4 flex flex-col gap-3 sm:flex-row"
+          className="cs-ph-search-bar"
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedInventoryQuery(inventoryQuery.trim());
@@ -477,7 +477,7 @@ export function PharmacyInventoryPage() {
         >
           <label className="sr-only" htmlFor="inventory-search">{isAdmin ? 'Search pharmacy inventory' : 'Search your inventory'}</label>
           <input
-            className="form-control min-h-11 flex-1"
+            className="form-control cs-ph-search-input"
             id="inventory-search"
             onChange={(event) => setInventoryQuery(event.target.value)}
             placeholder={isAdmin ? 'Search pharmacy inventory' : 'Search medicine name or generic name'}
@@ -499,51 +499,51 @@ export function PharmacyInventoryPage() {
           <EmptyState title="No inventory items yet" message={isAdmin ? 'This pharmacy has no inventory records.' : 'Add an active medicine from the catalog to begin managing stock.'} />
         )}
         {!noAdminPharmacySelected && !inventoryLoading && !inventoryError && inventory.length > 0 && (
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="cs-split-2">
             {inventory.map((item) => {
               const status = stockStatus(item);
               const history = historyByInventoryId[item._id];
               return (
-                <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={item._id}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                <article className="cs-panel-sm" key={item._id}>
+                  <div className="cs-ph-card-head">
                     <div>
-                      <h3 className="font-bold text-ink">{item.medicineId?.brandName}</h3>
-                      <p className="mt-1 text-sm capitalize text-slate-600">{item.medicineId?.genericName} · {item.medicineId?.strength} · {item.medicineId?.form}</p>
+                      <h3 className="cs-title-bold-ink">{item.medicineId?.brandName}</h3>
+                      <p className="cs-ph-list-meta">{item.medicineId?.genericName} · {item.medicineId?.strength} · {item.medicineId?.form}</p>
                     </div>
-                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.style}`}>{status.text}</span>
+                    <span className={`cs-pill cs-pill--lg ${status.style}`}>{status.text}</span>
                   </div>
                   {status.text === 'Low stock' && (
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-orange-900"><AlertTriangle aria-hidden="true" size={14} /> At or below configured threshold of {item.lowStockThreshold}</p>
+                    <p className="cs-ph-low-warn"><AlertTriangle aria-hidden="true" size={14} /> At or below configured threshold of {item.lowStockThreshold}</p>
                   )}
                   {(item.batchNumber || item.expiryDate) && (
-                    <p className="mt-2 text-xs text-slate-600">
+                    <p className="cs-record-meta cs-mt-2">
                       {item.batchNumber ? `Batch ${item.batchNumber}` : ''}
                       {item.batchNumber && item.expiryDate ? ' · ' : ''}
                       {item.expiryDate ? `Expires ${new Date(item.expiryDate).toLocaleDateString()}` : ''}
                     </p>
                   )}
-                  {item.isStale && <p className="mt-2 text-sm text-amber-900">Last confirmed: {item.confirmedAt ? new Date(item.confirmedAt).toLocaleString() : 'Not recorded'}</p>}
+                  {item.isStale && <p className="cs-ph-stale-note">Last confirmed: {item.confirmedAt ? new Date(item.confirmedAt).toLocaleString() : 'Not recorded'}</p>}
                   {!isAdmin && <form
-                    className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto]"
+                    className="cs-ph-stock-adjust-form"
                     onSubmit={(event) => {
                       event.preventDefault();
                       updateItem(item, new FormData(event.currentTarget));
                     }}
                   >
-                    <label className="text-xs font-semibold text-slate-600">
+                    <label className="cs-filter-label">
                       Total quantity
-                      <input className="form-control mt-1 min-h-10" defaultValue={item.quantity} min="0" name="quantity" required type="number" />
+                      <input className="form-control cs-mt-1 cs-ph-min-h-10" defaultValue={item.quantity} min="0" name="quantity" required type="number" />
                     </label>
-                    <label className="text-xs font-semibold text-slate-600">
+                    <label className="cs-filter-label">
                       Unit price
-                      <input className="form-control mt-1 min-h-10" defaultValue={item.price} min="0" name="price" required step="0.01" type="number" />
+                      <input className="form-control cs-mt-1 cs-ph-min-h-10" defaultValue={item.price} min="0" name="price" required step="0.01" type="number" />
                     </label>
-                    <button className="btn-secondary self-end" disabled={savingId === item._id} type="submit">{savingId === item._id ? 'Saving…' : 'Save and confirm stock'}</button>
+                    <button className="btn-secondary cs-ph-self-end" disabled={savingId === item._id} type="submit">{savingId === item._id ? 'Saving…' : 'Save and confirm stock'}</button>
                   </form>}
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <span className="text-slate-600">{item.availableQuantity} available of {item.quantity} ({item.reservedQuantity} reserved)</span>
+                  <div className="cs-ph-reserved-row">
+                    <span>{item.availableQuantity} available of {item.quantity} ({item.reservedQuantity} reserved)</span>
                     <button
-                      className="quiet-link inline-flex items-center gap-1.5 text-sm"
+                      className="quiet-link cs-lab-report-link"
                       onClick={() => {
                         if (historyInventoryId === item._id) setHistoryInventoryId('');
                         else if (historyByInventoryId[item._id]) setHistoryInventoryId(item._id);
@@ -555,26 +555,26 @@ export function PharmacyInventoryPage() {
                     </button>
                   </div>
                   {historyInventoryId === item._id && (
-                    <div className="mt-4 border-t border-slate-100 pt-4">
+                    <div className="cs-ph-history-box">
                       {history?.loading && (
                         <LoadingState label="Loading inventory history" />
                       )}
                       {!history?.loading && history?.error && (
                         <div>
-                          <p className="text-sm text-rose-800" role="alert">{history.error}</p>
-                          <button className="quiet-link mt-2 text-sm" onClick={() => loadHistory(item._id)} type="button">Retry</button>
+                          <p className="cs-ph-err-inline-sm cs-m-0" role="alert">{history.error}</p>
+                          <button className="quiet-link cs-mt-2" onClick={() => loadHistory(item._id)} type="button">Retry</button>
                         </div>
                       )}
                       {!history?.loading && !history?.error && (
-                        <ul className="space-y-2 text-sm">
+                        <ul className="cs-ph-history-list">
                           {(history?.events || []).map((entry) => (
-                            <li className="flex flex-wrap justify-between gap-2 text-slate-600" key={entry._id}>
-                              <span className="capitalize">{entry.type.replace(/_/g, ' ')} · {entry.quantityDelta > 0 ? '+' : ''}{entry.quantityDelta}</span>
+                            <li className="cs-ph-history-row" key={entry._id}>
+                              <span className="cs-caps">{entry.type.replace(/_/g, ' ')} · {entry.quantityDelta > 0 ? '+' : ''}{entry.quantityDelta}</span>
                               <time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
                             </li>
                           ))}
                           {history?.events.length === 0 && (
-                            <li className="text-sm text-slate-500">No inventory changes recorded yet.</li>
+                            <li className="cs-lab-wait-note">No inventory changes recorded yet.</li>
                           )}
                         </ul>
                       )}
@@ -587,8 +587,8 @@ export function PharmacyInventoryPage() {
         )}
       </section>
 
-      {!isAdmin && <section className="mt-10">
-        <h2 className="mb-4 text-xl font-bold text-ink">Pending reservation requests</h2>
+      {!isAdmin && <section className="cs-mt-10">
+        <h2 className="cs-heading-xl-ink cs-mb-4">Pending reservation requests</h2>
         {reservationsLoading && (
           <LoadingState label="Loading reservation requests" />
         )}
@@ -599,20 +599,20 @@ export function PharmacyInventoryPage() {
           <EmptyState title="No pending requests" message="New patient reservation requests will appear here." />
         )}
         {!reservationsLoading && !reservationsError && pendingReservations.length > 0 && (
-          <div className="space-y-3">
+          <div className="cs-stack-sm">
             {pendingReservations.map((reservation) => (
-              <article className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={reservation._id}>
+              <article className="cs-panel-sm cs-slot-row" key={reservation._id}>
                 <div>
-                  <h3 className="font-semibold text-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <h3 className="cs-title-semibold-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
+                  <p className="cs-copy-slate">
                     Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}
                     {' · '}expires {new Date(reservation.expiresAt).toLocaleString()}
                   </p>
-                  {reservation.patientNotes && <p className="mt-1 text-sm text-slate-600">Note: {reservation.patientNotes}</p>}
+                  {reservation.patientNotes && <p className="cs-copy-slate">Note: {reservation.patientNotes}</p>}
                 </div>
-                {!isAdmin && <div className="flex flex-wrap gap-2">
+                {!isAdmin && <div className="cs-page-actions">
                   <button className="btn-primary" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'confirmed')} type="button">Confirm</button>
-                  <button className="btn-secondary border-rose-200 text-rose-800" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'rejected')} type="button">Reject</button>
+                  <button className="btn-secondary cs-btn-danger-outline--soft" disabled={savingId === reservation._id} onClick={() => respondToReservation(reservation._id, 'rejected')} type="button">Reject</button>
                 </div>}
               </article>
             ))}
@@ -620,14 +620,14 @@ export function PharmacyInventoryPage() {
         )}
       </section>}
       {!isAdmin && confirmedReservations.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-4 text-xl font-bold text-ink">Confirmed reservations</h2>
-          <div className="space-y-3">
+        <section className="cs-mt-10">
+          <h2 className="cs-heading-xl-ink cs-mb-4">Confirmed reservations</h2>
+          <div className="cs-stack-sm">
             {confirmedReservations.map((reservation) => (
-              <article className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={reservation._id}>
+              <article className="cs-panel-sm cs-slot-row" key={reservation._id}>
                 <div>
-                  <h3 className="font-semibold text-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <h3 className="cs-title-semibold-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
+                  <p className="cs-copy-slate">
                     Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}
                   </p>
                 </div>
@@ -640,21 +640,21 @@ export function PharmacyInventoryPage() {
         </section>
       )}
       {isAdmin && (
-        <section className="mt-10">
-          <h2 className="mb-4 text-xl font-bold text-ink">Recent reservations</h2>
+        <section className="cs-mt-10">
+          <h2 className="cs-heading-xl-ink cs-mb-4">Recent reservations</h2>
           {reservationsLoading && <LoadingState label="Loading reservation requests" />}
           {!reservationsLoading && reservationsError && <ErrorState message={reservationsError} onRetry={() => setReloadKey((value) => value + 1)} />}
           {noAdminPharmacySelected && <EmptyState title="Select a pharmacy" message="Choose a registered pharmacy above to view reservation activity." />}
           {!noAdminPharmacySelected && !reservationsLoading && !reservationsError && reservations.length === 0 && <EmptyState title="No reservations found" message="Reservation activity for this pharmacy will appear here." />}
           {!reservationsLoading && !reservationsError && reservations.length > 0 && (
-            <div className="space-y-3">
+            <div className="cs-stack-sm">
               {reservations.map((reservation) => (
-                <article className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between" key={reservation._id}>
+                <article className="cs-panel-sm cs-slot-row" key={reservation._id}>
                   <div>
-                    <h3 className="font-semibold text-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
-                    <p className="mt-1 text-sm text-slate-600">Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}</p>
+                    <h3 className="cs-title-semibold-ink">{reservation.medicineId?.brandName} · {reservation.quantity} units</h3>
+                    <p className="cs-copy-slate">Patient: {reservation.patientId?.firstName} {reservation.patientId?.lastName}</p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">{reservation.status}</span>
+                  <span className="cs-pill cs-pill--lg cs-tone-slate-700">{reservation.status}</span>
                 </article>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileText, Printer, Search, Send, X } from 'lucide-react';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -86,31 +86,30 @@ export function MyPrescriptionsPage() {
     };
   }, [reloadKey, setUser]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return prescriptions;
-    return prescriptions.filter(
-      (p) =>
-        doctorName(p).toLowerCase().includes(q) ||
-        p.diagnosis?.toLowerCase().includes(q) ||
-        p.medicines?.some((m) => m.name?.toLowerCase().includes(q))
-    );
-  }, [prescriptions, search]);
+  const q = search.trim().toLowerCase();
+  const filtered = !q
+    ? prescriptions
+    : prescriptions.filter(
+        (p) =>
+          doctorName(p).toLowerCase().includes(q) ||
+          p.diagnosis?.toLowerCase().includes(q) ||
+          p.medicines?.some((m) => m.name?.toLowerCase().includes(q))
+      );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="cs-page-stack">
+      <div className="cs-page-top">
         <div>
-          <p className="text-sm font-semibold text-teal-700">Prescriptions</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="cs-page-kicker">Prescriptions</p>
+          <p className="cs-page-desc">
             Read-only prescriptions issued to your account by your doctor after a consultation.
           </p>
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+        <div className="cs-search-icon-wrap cs-search-sm-w">
+          <Search aria-hidden="true" className="cs-search-icon-svg" size={16} />
           <input
             aria-label="Search prescriptions"
-            className="form-control py-2.5 pl-10 text-sm"
+            className="form-control cs-search-input-padded"
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search doctor, diagnosis, medicine..."
             type="search"
@@ -138,28 +137,28 @@ export function MyPrescriptionsPage() {
 
       {!loading && !error && filtered.length > 0 && (
         <>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <p className="cs-rx-subhead">
             Showing {filtered.length} of {pagination?.total || prescriptions.length} prescription(s)
           </p>
-          <div className="space-y-4">
+          <div className="cs-stack-md">
             {filtered.map((prescription) => (
               <article
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_24px_rgba(15,42,67,0.04)]"
+                className="cs-rx-card"
                 key={prescription._id}
               >
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700">
+                <div className="cs-rx-head">
+                  <div className="cs-rx-top-left">
+                    <span className="cs-rx-icon">
                       <FileText aria-hidden="true" size={19} />
                     </span>
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-bold text-[#102a43]">{doctorName(prescription)}</h2>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                      <div className="cs-consent-title-row">
+                        <h2 className="cs-card-title-navy">{doctorName(prescription)}</h2>
+                        <span className="cs-pill cs-pill--xs cs-tone-slate">
                           Read-only
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="cs-record-meta cs-record-meta--mt">
                         Issued {new Date(prescription.issuedAt).toLocaleString()}
                         {prescription.appointmentId?.bookingDetails?.slotStartTime
                           ? ` · Consultation ${new Date(
@@ -170,9 +169,9 @@ export function MyPrescriptionsPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="cs-page-actions">
                     <button
-                      className="btn-primary px-3.5 py-2 text-xs"
+                      className="btn-primary cs-btn-sm-pad"
                       onClick={() => {
                         setOrderModal(prescription);
                         setOrderError('');
@@ -184,7 +183,7 @@ export function MyPrescriptionsPage() {
                       <Send aria-hidden="true" size={14} /> Send to Pharmacy
                     </button>
                     <button
-                      className="btn-secondary px-3.5 py-2 text-xs"
+                      className="btn-secondary cs-btn-sm-pad"
                       onClick={() => downloadPrescriptionSummary(prescription)}
                       type="button"
                     >
@@ -193,22 +192,22 @@ export function MyPrescriptionsPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 border-t border-slate-100 pt-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Diagnosis</h3>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{prescription.diagnosis}</p>
-                  <h3 className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-500">Medicines</h3>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <div className="cs-rx-body">
+                  <h3 className="cs-rx-subhead">Diagnosis</h3>
+                  <p className="cs-rx-diag-text">{prescription.diagnosis}</p>
+                  <h3 className="cs-rx-subhead cs-rx-subhead--mt">Medicines</h3>
+                  <div className="cs-rx-med-grid">
                     {prescription.medicines.map((medicine) => (
                       <div
-                        className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm"
+                        className="cs-rx-med-item"
                         key={`${medicine.name}-${medicine.dosage}`}
                       >
-                        <p className="font-semibold text-[#102a43]">{medicine.name}</p>
-                        <p className="mt-1 text-xs font-medium text-teal-800">
+                        <p className="cs-rx-med-name">{medicine.name}</p>
+                        <p className="cs-rx-med-dose">
                           {medicine.dosage} · {medicine.frequency} · {medicine.duration}
                         </p>
                         {medicine.instructions && (
-                          <p className="mt-1.5 text-xs text-slate-600">{medicine.instructions}</p>
+                          <p className="cs-rx-med-note">{medicine.instructions}</p>
                         )}
                       </div>
                     ))}
@@ -220,14 +219,14 @@ export function MyPrescriptionsPage() {
         </>
       )}
       {orderNotice && (
-        <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900" role="status">
+        <p className="cs-notice-inline" role="status">
           {orderNotice}
         </p>
       )}
       {orderModal && (
-        <div aria-modal="true" className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-4" role="dialog">
+        <div aria-modal="true" className="cs-modal-overlay cs-modal-overlay--dark" role="dialog">
           <form
-            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            className="cs-modal-card cs-modal-card--sm"
             onSubmit={async (event) => {
               event.preventDefault();
               setOrdering(true);
@@ -250,34 +249,34 @@ export function MyPrescriptionsPage() {
               }
             }}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#102a43]">Send Prescription to Pharmacy</h2>
-              <button aria-label="Close" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" onClick={() => setOrderModal(null)} type="button">
+            <div className="cs-modal-head--plain">
+              <h2 className="cs-section-heading-navy">Send Prescription to Pharmacy</h2>
+              <button aria-label="Close" className="cs-modal-close" onClick={() => setOrderModal(null)} type="button">
                 <X size={18} />
               </button>
             </div>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Select verified pharmacy
-              <select className="form-control mt-1.5" onChange={(e) => setSelectedPharmacyId(e.target.value)} required value={selectedPharmacyId}>
+              <select className="form-control cs-form-control-mt" onChange={(e) => setSelectedPharmacyId(e.target.value)} required value={selectedPharmacyId}>
                 <option value="">Choose pharmacy</option>
                 {pharmacies.map((p) => (
                   <option key={p._id} value={p._id}>{p.name} · {p.address?.city}</option>
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Priority
-              <select className="form-control mt-1.5" onChange={(e) => setOrderPriority(e.target.value)} value={orderPriority}>
+              <select className="form-control cs-form-control-mt" onChange={(e) => setOrderPriority(e.target.value)} value={orderPriority}>
                 <option value="normal">Normal</option>
                 <option value="urgent">Urgent</option>
               </select>
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="cs-form-label">
               Notes for pharmacy (optional)
-              <input className="form-control mt-1.5" maxLength={300} onChange={(e) => setOrderNotes(e.target.value)} value={orderNotes} />
+              <input className="form-control cs-form-control-mt" maxLength={300} onChange={(e) => setOrderNotes(e.target.value)} value={orderNotes} />
             </label>
-            {orderError && <p className="text-sm text-rose-800" role="alert">{orderError}</p>}
-            <div className="flex justify-end gap-2">
+            {orderError && <p className="cs-modal-err-text" role="alert">{orderError}</p>}
+            <div className="cs-modal-footer--plain">
               <button className="btn-secondary" onClick={() => setOrderModal(null)} type="button">Cancel</button>
               <button className="btn-primary" disabled={ordering} type="submit">{ordering ? 'Submitting…' : 'Submit Order'}</button>
             </div>

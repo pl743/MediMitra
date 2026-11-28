@@ -20,25 +20,25 @@ function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
   const pharmacy = offer.pharmacyId;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="cs-offer-card">
+      <div className="cs-offer-head">
         <div>
-          <h4 className="font-semibold text-slate-900">{pharmacy?.name || 'Pharmacy'}</h4>
+          <h4 className="cs-offer-pharmacy">{pharmacy?.name || 'Pharmacy'}</h4>
           {pharmacy?.address && (
-            <p className="mt-1 flex items-start gap-1.5 text-xs leading-5 text-slate-600">
-              <MapPin aria-hidden="true" className="mt-0.5 shrink-0" size={13} />
+            <p className="cs-offer-city">
+              <MapPin aria-hidden="true" className="cs-meta-icon" size={13} />
               {[pharmacy.address.city, pharmacy.address.state].filter(Boolean).join(', ')}
             </p>
           )}
         </div>
-        <p className="font-semibold text-slate-800">{offer.price}</p>
+        <p className="cs-offer-price">{offer.price}</p>
       </div>
       {isStale ? (
-        <p className="mt-3 text-sm font-medium text-amber-900">
+        <p className="cs-offer-stock cs-offer-stock--stale">
           Stock needs pharmacy confirmation. Last confirmed {formattedDate(offer.confirmedAt)}.
         </p>
       ) : (
-        <p className={`mt-3 text-sm font-medium ${available ? 'text-emerald-800' : 'text-slate-600'}`}>
+        <p className={`cs-offer-stock${available ? ' cs-offer-stock--ok' : ''}`}>
           {available ? `${offer.availableQuantity} available` : 'Currently out of stock'}
           {offer.confirmedAt && ` · confirmed ${formattedDate(offer.confirmedAt)}`}
         </p>
@@ -46,16 +46,16 @@ function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
       {available && (
         user?.role === 'patient' ? (
           <form
-            className="mt-3 flex flex-wrap items-end gap-2"
+            className="cs-offer-form"
             onSubmit={(event) => {
               event.preventDefault();
               onReserve(offer._id, quantity);
             }}
           >
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="cs-offer-qty-label">
               Quantity
               <input
-                className="form-control mt-1 min-h-10 w-24"
+                className="form-control cs-offer-qty-input"
                 disabled={isSubmitting}
                 max={Math.min(offer.availableQuantity, 1000)}
                 min="1"
@@ -65,14 +65,14 @@ function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
                 value={quantity}
               />
             </label>
-            <button className="btn-primary min-h-10 px-4 text-sm" disabled={isSubmitting || !quantity || quantity > offer.availableQuantity} type="submit">
+            <button className="btn-primary cs-btn-sm" disabled={isSubmitting || !quantity || quantity > offer.availableQuantity} type="submit">
               {isSubmitting ? 'Submitting…' : 'Request reservation'}
             </button>
           </form>
         ) : user ? (
-          <p className="mt-3 text-xs leading-5 text-slate-600">Reservations are available to patient accounts.</p>
+          <p className="cs-offer-note">Reservations are available to patient accounts.</p>
         ) : (
-          <p className="mt-3 text-sm"><Link className="quiet-link" to="/login">Sign in</Link> with a patient account to request a reservation.</p>
+          <p className="cs-offer-signin"><Link className="quiet-link" to="/login">Sign in</Link> with a patient account to request a reservation.</p>
         )
       )}
     </div>
@@ -194,7 +194,7 @@ export function MedicinesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+    <div className="container-page">
       <SearchPageHeader
         description="Compare catalog medicines with pharmacy-reported stock. Stale stock must be reconfirmed before it can be reserved."
         eyebrow="Medicine catalog"
@@ -202,11 +202,11 @@ export function MedicinesPage() {
         title="Search medicines"
       />
       {user?.role === 'patient' && (
-        <Link className="btn-secondary mb-5" to="/reservations/my">My reservations <ArrowRight aria-hidden="true" size={15} /></Link>
+        <Link className="btn-secondary cs-mb-btn" to="/reservations/my">My reservations <ArrowRight aria-hidden="true" size={15} /></Link>
       )}
-      <section aria-label="Search medicines" className="card-shadow rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2 lg:col-span-4">
+      <section aria-label="Search medicines" className="card-shadow cs-filter-panel">
+        <div className="cs-filter-grid-4">
+          <div className="cs-filter-span-full">
             <SearchBox
               buttonLabel="Search medicines"
               label="Search by brand, generic name, or manufacturer"
@@ -216,23 +216,23 @@ export function MedicinesPage() {
               value={query}
             />
           </div>
-          <label className="block text-sm font-semibold text-slate-700" htmlFor="medicine-category">
+          <label className="cs-dir-label" htmlFor="medicine-category">
             Category
-            <input className="form-control mt-1.5 min-h-12" id="medicine-category" onChange={(event) => setCategory(event.target.value)} value={category} />
+            <input className="form-control cs-dir-control" id="medicine-category" onChange={(event) => setCategory(event.target.value)} value={category} />
           </label>
-          <label className="block text-sm font-semibold text-slate-700" htmlFor="medicine-strength">
+          <label className="cs-dir-label" htmlFor="medicine-strength">
             Strength
-            <input className="form-control mt-1.5 min-h-12" id="medicine-strength" onChange={(event) => setStrength(event.target.value)} placeholder="e.g. 500 mg" value={strength} />
+            <input className="form-control cs-dir-control" id="medicine-strength" onChange={(event) => setStrength(event.target.value)} placeholder="e.g. 500 mg" value={strength} />
           </label>
-          <label className="block text-sm font-semibold text-slate-700" htmlFor="medicine-form">
+          <label className="cs-dir-label" htmlFor="medicine-form">
             Dosage form
-            <select className="form-control mt-1.5 min-h-12" id="medicine-form" onChange={(event) => setForm(event.target.value)} value={form}>
+            <select className="form-control cs-dir-control cs-dir-select" id="medicine-form" onChange={(event) => setForm(event.target.value)} value={form}>
               <option value="">All forms</option>
-              {forms.map((item) => <option className="capitalize" key={item} value={item}>{item}</option>)}
+              {forms.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
-          <div className="flex items-end">
-            <button className="btn-secondary min-h-12" onClick={() => {
+          <div className="cs-filter-btn-end">
+            <button className="btn-secondary cs-btn-lg-neutral" onClick={() => {
               setQuery('');
               setCategory('');
               setStrength('');
@@ -247,9 +247,9 @@ export function MedicinesPage() {
         </div>
       </section>
 
-      <div className="mt-7 space-y-4">
-        {reservationError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{reservationError}</p>}
-        {reservationSuccess && <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950" role="status">{reservationSuccess} <Link className="quiet-link ml-2" to="/reservations/my">View reservations</Link></p>}
+      <div className="cs-results-stack">
+        {reservationError && <p className="cs-alert-error cs-alert-error--flush" role="alert">{reservationError}</p>}
+        {reservationSuccess && <p className="cs-alert-success cs-alert-success--flush" role="status">{reservationSuccess} <Link className="quiet-link cs-inline-link" to="/reservations/my">View reservations</Link></p>}
         {catalogLoading ? (
           <LoadingState label="Searching medicine catalog" />
         ) : catalogError ? (
@@ -258,45 +258,45 @@ export function MedicinesPage() {
           <EmptyState title="No medicines found" message="Try another name, category, strength, or dosage form." />
         ) : (
           <>
-            <p aria-live="polite" className="text-sm text-slate-600">
+            <p aria-live="polite" className="cs-results-count--plain">
               Showing {(page - 1) * medicines.pagination.limit + 1}–{Math.min(page * medicines.pagination.limit, medicines.pagination.total)} of {medicines.pagination.total} catalog medicines
             </p>
-            {offersError && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">{offersError} Availability requires confirmation.</p>}
-            <div className="grid gap-4 xl:grid-cols-2">
+            {offersError && <p className="cs-alert-warn" role="status">{offersError} Availability requires confirmation.</p>}
+            <div className="cs-cards-grid-2">
               {medicineList.map((medicine) => {
                 const medicineOffers = offers.filter((offer) => offer.medicineId?._id === medicine._id);
                 return (
-                  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={medicine._id}>
-                    <div className="flex items-start justify-between gap-4">
+                  <article className="cs-dir-card" key={medicine._id}>
+                    <div className="cs-card-head--between">
                       <div>
-                        <h2 className="font-bold text-ink">{medicine.brandName}</h2>
-                        <p className="mt-1 text-sm capitalize text-slate-600">{medicine.genericName}</p>
+                        <h2 className="cs-card-title--wrap">{medicine.brandName}</h2>
+                        <p className="cs-card-subtitle--caps">{medicine.genericName}</p>
                       </div>
-                      {medicine.requiresPrescription && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Prescription required</span>}
+                      {medicine.requiresPrescription && <span className="cs-badge-amber">Prescription required</span>}
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {medicine.strength && <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{medicine.strength}</span>}
-                      {medicine.form && <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700">{medicine.form}</span>}
-                      {medicine.manufacturer && <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{medicine.manufacturer}</span>}
+                    <div className="cs-pill-row">
+                      {medicine.strength && <span className="cs-badge-slate">{medicine.strength}</span>}
+                      {medicine.form && <span className="cs-badge-slate cs-badge-slate--caps">{medicine.form}</span>}
+                      {medicine.manufacturer && <span className="cs-badge-slate">{medicine.manufacturer}</span>}
                     </div>
-                    <p className="mt-4 text-xs leading-5 text-slate-500">Catalog details do not indicate medical suitability. Follow a qualified clinician’s advice.</p>
-                    <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-                      <h3 className="text-sm font-bold text-slate-800">Pharmacy listings</h3>
+                    <p className="cs-med-disclaimer">Catalog details do not indicate medical suitability. Follow a qualified clinician’s advice.</p>
+                    <div className="cs-med-listings">
+                      <h3 className="cs-med-listings-title">Pharmacy listings</h3>
                       {offersLoading ? (
-                        <p className="text-sm text-slate-600">Loading stock information…</p>
+                        <p className="cs-results-count--plain">Loading stock information…</p>
                       ) : offersError ? (
-                        <p className="text-sm text-amber-900">Stock status needs pharmacy confirmation.</p>
+                        <p className="cs-offer-stock--stale cs-results-count--plain">Stock status needs pharmacy confirmation.</p>
                       ) : medicineOffers.length === 0 ? (
-                        <p className="text-sm text-slate-600">No active pharmacy listing found; availability needs confirmation.</p>
+                        <p className="cs-results-count--plain">No active pharmacy listing found; availability needs confirmation.</p>
                       ) : medicineOffers.map((offer) => (
-                        <div className="relative" key={offer._id}>
+                        <div className="cs-med-offer-wrap" key={offer._id}>
                           <ReservationOffer
                             offer={offer}
                             user={user}
                             onReserve={reserveStock}
                             isSubmitting={Boolean(reservingId)}
                           />
-                          {reservingId === offer._id && <span className="absolute inset-0 rounded-xl bg-white/70 p-4 text-sm font-semibold text-teal-900" role="status">Submitting reservation…</span>}
+                          {reservingId === offer._id && <span className="cs-med-offer-overlay" role="status">Submitting reservation…</span>}
                         </div>
                       ))}
                     </div>
@@ -305,9 +305,9 @@ export function MedicinesPage() {
               })}
             </div>
             {medicines.pagination.pages > 1 && (
-              <nav aria-label="Medicine catalog pages" className="flex items-center justify-between border-t border-slate-200 pt-4">
+              <nav aria-label="Medicine catalog pages" className="cs-pagination cs-pagination--flush">
                 <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} type="button"><ArrowLeft aria-hidden="true" size={16} /> Previous</button>
-                <p aria-live="polite" className="text-sm text-slate-600">Page {page} of {medicines.pagination.pages}</p>
+                <p aria-live="polite" className="cs-pagination-label">Page {page} of {medicines.pagination.pages}</p>
                 <button className="btn-secondary" disabled={page >= medicines.pagination.pages} onClick={() => setPage((value) => value + 1)} type="button">Next <ArrowRight aria-hidden="true" size={16} /></button>
               </nav>
             )}

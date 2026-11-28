@@ -199,11 +199,11 @@ export function PharmacyStaffPortalShell({ children }) {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="cs-portal-root">
       {mobileMenuOpen && (
         <button
           aria-label="Close navigation overlay"
-          className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+          className="cs-portal-overlay"
           onClick={() => setMobileMenuOpen(false)}
           type="button"
         />
@@ -211,29 +211,29 @@ export function PharmacyStaffPortalShell({ children }) {
 
       <aside
         aria-label="Pharmacy staff navigation"
-        className={`${sidebarCollapsed ? 'lg:w-[84px]' : 'lg:w-[248px]'} fixed bottom-0 left-0 top-0 z-50 flex w-[280px] -translate-x-full flex-col border-r border-slate-200 bg-[#102a43] text-white transition-all duration-200 lg:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : ''
+        className={`cs-sidebar cs-sidebar--narrow${sidebarCollapsed ? ' cs-sidebar--collapsed' : ''}${
+          mobileMenuOpen ? ' cs-sidebar--open' : ''
         }`}
       >
-        <div className="flex h-[76px] items-center justify-between border-b border-white/10 px-5">
+        <div className="cs-sidebar-brand-row">
           <Link
-            className="flex items-center gap-3 text-left"
+            className="cs-sidebar-brand-link"
             onClick={() => setMobileMenuOpen(false)}
             to="/pharmacy"
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-500 text-white">
+            <span className="cs-sidebar-logo">
               <Pill aria-hidden="true" size={21} />
             </span>
             {!sidebarCollapsed && (
               <span>
-                <span className="block text-lg font-bold leading-tight">CareSync</span>
-                <span className="block text-[11px] font-medium text-slate-300">Pharmacy Workspace</span>
+                <span className="cs-sidebar-brand-title">CareSync</span>
+                <span className="cs-sidebar-brand-sub">Pharmacy Workspace</span>
               </span>
             )}
           </Link>
           <button
             aria-label="Close navigation"
-            className="text-slate-300 lg:hidden"
+            className="cs-sidebar-close-btn"
             onClick={() => setMobileMenuOpen(false)}
             type="button"
           >
@@ -241,15 +241,15 @@ export function PharmacyStaffPortalShell({ children }) {
           </button>
         </div>
 
-        <nav aria-label="Pharmacy dashboard" className="flex-1 space-y-1 overflow-y-auto p-3">
+        <nav aria-label="Pharmacy dashboard" className="cs-sidebar-nav">
           {navigation.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 className={({ isActive }) =>
-                  `flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold transition ${
-                    sidebarCollapsed ? 'justify-center' : 'gap-3'
-                  } ${isActive ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`
+                  `cs-sidebar-link cs-sidebar-link--logout cs-sidebar-link--roomy${
+                    sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''
+                  }${isActive ? ' cs-sidebar-link--active' : ''}`
                 }
                 end={item.end}
                 key={item.to}
@@ -257,27 +257,27 @@ export function PharmacyStaffPortalShell({ children }) {
                 title={sidebarCollapsed ? item.label : undefined}
                 to={item.to}
               >
-                <Icon aria-hidden="true" className="shrink-0" size={18} />
-                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
+                {!sidebarCollapsed && <span className="cs-sidebar-link-label">{item.label}</span>}
               </NavLink>
             );
           })}
           <button
-            className={`flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white ${
-              sidebarCollapsed ? 'justify-center' : 'gap-3'
+            className={`cs-sidebar-link cs-sidebar-link--logout cs-sidebar-link--roomy${
+              sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''
             }`}
             onClick={handleLogout}
             title={sidebarCollapsed ? 'Log out' : undefined}
             type="button"
           >
-            <LogOut aria-hidden="true" className="shrink-0" size={18} />
+            <LogOut aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
             {!sidebarCollapsed && <span>Log out</span>}
           </button>
         </nav>
 
         <button
           aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden h-12 items-center justify-center border-t border-white/10 text-slate-300 hover:text-white lg:flex"
+          className="cs-sidebar-collapse-btn"
           onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           type="button"
         >
@@ -285,70 +285,70 @@ export function PharmacyStaffPortalShell({ children }) {
         </button>
       </aside>
 
-      <div className={`min-h-screen transition-[padding] ${sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[248px]'}`}>
-        <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 xl:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+      <div className={`cs-portal-content-wrap cs-portal-content-wrap--narrow${sidebarCollapsed ? ' cs-portal-content-wrap--collapsed' : ''}`}>
+        <header className="cs-portal-header">
+          <div className="cs-portal-header-left">
             <button
               aria-label="Open navigation"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 lg:hidden"
+              className="cs-portal-menu-btn"
               onClick={() => setMobileMenuOpen(true)}
               type="button"
             >
               <Menu size={20} />
             </button>
-            <div className="min-w-0">
-              <p className="truncate text-base font-bold text-[#102a43] sm:text-xl">
+            <div className="cs-portal-heading-wrap">
+              <p className="cs-portal-welcome">
                 Welcome back, {fullName(user)}
               </p>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">
+              <p className="cs-portal-subline">
                 {currentDate} <span aria-hidden="true">·</span> Pharmacy Staff{' '}
                 <span aria-hidden="true">·</span> {pharmacyName || 'CareSync Pharmacy Workspace'}
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="cs-portal-header-right">
             <Link
               aria-label="Notifications"
-              className="relative grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-900"
+              className="cs-portal-bell"
               to="/notifications"
             >
               <Bell aria-hidden="true" size={18} />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-teal-600 px-1 text-[10px] font-bold text-white">
+                <span className="cs-portal-badge-count">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
             </Link>
 
-            <div className="relative">
+            <div className="cs-portal-profile-wrap">
               <button
                 aria-expanded={profileMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Open pharmacy staff profile menu"
-                className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-slate-700 transition hover:border-teal-200 hover:bg-slate-50"
+                className="cs-portal-profile-btn"
                 onClick={() => setProfileMenuOpen((open) => !open)}
                 type="button"
               >
-                <span className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-xs font-bold text-teal-900">
+                <span className="cs-portal-avatar">
                   {initials}
                 </span>
-                <span className="hidden max-w-32 truncate text-sm font-semibold sm:block">{fullName(user)}</span>
+                <span className="cs-portal-profile-name">{fullName(user)}</span>
                 <ChevronDown aria-hidden="true" size={15} />
               </button>
               {profileMenuOpen && (
                 <div
-                  className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                  className="cs-portal-dropdown"
                   role="menu"
                 >
-                  <div className="border-b border-slate-100 px-3 py-2">
-                    <p className="truncate text-sm font-semibold text-[#102a43]">{fullName(user)}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                  <div className="cs-portal-dropdown-head">
+                    <p className="cs-portal-dropdown-name">{fullName(user)}</p>
+                    <p className="cs-portal-dropdown-role">
                       Pharmacy Staff · {pharmacyName || 'Unassigned pharmacy'}
                     </p>
                   </div>
                   <Link
-                    className="mt-1 block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="cs-portal-dropdown-link cs-portal-dropdown-link--first"
                     onClick={() => setProfileMenuOpen(false)}
                     role="menuitem"
                     to="/pharmacy"
@@ -356,7 +356,7 @@ export function PharmacyStaffPortalShell({ children }) {
                     Pharmacy overview
                   </Link>
                   <Link
-                    className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="cs-portal-dropdown-link"
                     onClick={() => setProfileMenuOpen(false)}
                     role="menuitem"
                     to="/profile"
@@ -364,7 +364,7 @@ export function PharmacyStaffPortalShell({ children }) {
                     My profile
                   </Link>
                   <button
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                    className="cs-portal-dropdown-logout"
                     onClick={() => {
                       setProfileMenuOpen(false);
                       handleLogout();
@@ -380,27 +380,27 @@ export function PharmacyStaffPortalShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 sm:py-8 xl:px-8">
-          <div className="mb-6">
-            <p className="text-sm font-semibold text-teal-700">{meta.label}</p>
-            <p className="mt-1 text-sm text-slate-500">{meta.description}</p>
+        <main className="cs-portal-main">
+          <div className="cs-portal-intro">
+            <p className="cs-page-kicker">{meta.label}</p>
+            <p className="cs-page-desc">{meta.description}</p>
           </div>
 
           {liveAlert && (
             <div
-              className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950 shadow-sm"
+              className="cs-pharmacy-live-alert"
               role="status"
             >
-              <div className="flex items-start gap-2.5">
-                <ClipboardCheck aria-hidden="true" className="mt-0.5 shrink-0 text-teal-700" size={18} />
+              <div className="cs-pharmacy-live-alert-body">
+                <ClipboardCheck aria-hidden="true" className="cs-toast-icon cs-icon-teal" size={18} />
                 <div>
-                  <p className="font-bold">{liveAlert.title}</p>
-                  <p>{liveAlert.message}</p>
+                  <p className="cs-toast-title">{liveAlert.title}</p>
+                  <p className="cs-toast-msg">{liveAlert.message}</p>
                 </div>
               </div>
               <button
                 aria-label="Dismiss live alert"
-                className="rounded-lg p-1 text-teal-800 hover:bg-teal-100"
+                className="cs-pharmacy-live-alert-close"
                 onClick={() => setLiveAlert(null)}
                 type="button"
               >
@@ -410,7 +410,7 @@ export function PharmacyStaffPortalShell({ children }) {
           )}
 
           {logoutError && (
-            <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+            <p className="cs-portal-logout-err" role="alert">
               {logoutError}
             </p>
           )}

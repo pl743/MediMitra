@@ -1,22 +1,72 @@
-import { z } from 'zod';
+import {
+  addError,
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalString,
+  rejectUnknownKeys,
+  requireEnum,
+  requireString,
+  validateBoolean,
+  validateEnum,
+} from '../utils/validation.js';
 
-const testFields = {
-  name: z.string().trim().min(2).max(120),
-  category: z.enum(['blood', 'urine', 'imaging', 'pathology', 'cardiology', 'neurology', 'other']),
-  description: z.string().trim().max(1000).optional(),
-  sampleType: z.string().trim().max(100).optional(),
-  preparations: z.string().trim().max(500).optional(),
-  reportTurnaround: z.string().trim().max(100).optional(),
-  resultType: z.enum(['numeric', 'text']).optional(),
-  resultUnit: z.string().trim().max(50).optional(),
-  referenceRange: z.string().trim().max(100).optional(),
-};
+const CATEGORIES = ['blood', 'urine', 'imaging', 'pathology', 'cardiology', 'neurology', 'other'];
+const RESULT_TYPES = ['numeric', 'text'];
+const CREATE_KEYS = [
+  'name',
+  'category',
+  'description',
+  'sampleType',
+  'preparations',
+  'reportTurnaround',
+  'resultType',
+  'resultUnit',
+  'referenceRange',
+];
+const UPDATE_KEYS = [...CREATE_KEYS, 'isActive'];
 
-export const createTestCatalogSchema = z.object(testFields).strict();
+export function createTestCatalogSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const updateTestCatalogSchema = z.object({
-  ...Object.fromEntries(Object.entries(testFields).map(([key, schema]) => [key, schema.optional()])),
-  isActive: z.boolean().optional(),
-}).strict().refine((value) => Object.values(value).some((field) => field !== undefined), {
-  message: 'At least one test catalog field must be provided',
-});
+  rejectUnknownKeys(raw, CREATE_KEYS, errors);
+
+  assignIfDefined(data, 'name', requireString(raw, 'name', errors, { min: 2, max: 120 }));
+  assignIfDefined(data, 'category', requireEnum(raw, 'category', CATEGORIES, errors));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 1000 }));
+  assignIfDefined(data, 'sampleType', optionalString(raw, 'sampleType', errors, { max: 100 }));
+  assignIfDefined(data, 'preparations', optionalString(raw, 'preparations', errors, { max: 500 }));
+  assignIfDefined(data, 'reportTurnaround', optionalString(raw, 'reportTurnaround', errors, { max: 100 }));
+  assignIfDefined(data, 'resultType', validateEnum(raw.resultType, 'resultType', RESULT_TYPES, errors));
+  assignIfDefined(data, 'resultUnit', optionalString(raw, 'resultUnit', errors, { max: 50 }));
+  assignIfDefined(data, 'referenceRange', optionalString(raw, 'referenceRange', errors, { max: 100 }));
+
+  return finishValidation(errors, data);
+}
+
+export function updateTestCatalogSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  rejectUnknownKeys(raw, UPDATE_KEYS, errors);
+
+  assignIfDefined(data, 'name', optionalString(raw, 'name', errors, { min: 2, max: 120 }));
+  assignIfDefined(data, 'category', validateEnum(raw.category, 'category', CATEGORIES, errors));
+  assignIfDefined(data, 'description', optionalString(raw, 'description', errors, { max: 1000 }));
+  assignIfDefined(data, 'sampleType', optionalString(raw, 'sampleType', errors, { max: 100 }));
+  assignIfDefined(data, 'preparations', optionalString(raw, 'preparations', errors, { max: 500 }));
+  assignIfDefined(data, 'reportTurnaround', optionalString(raw, 'reportTurnaround', errors, { max: 100 }));
+  assignIfDefined(data, 'resultType', validateEnum(raw.resultType, 'resultType', RESULT_TYPES, errors));
+  assignIfDefined(data, 'resultUnit', optionalString(raw, 'resultUnit', errors, { max: 50 }));
+  assignIfDefined(data, 'referenceRange', optionalString(raw, 'referenceRange', errors, { max: 100 }));
+  assignIfDefined(data, 'isActive', validateBoolean(raw.isActive, 'isActive', errors));
+
+  if (errors.length === 0 && Object.keys(data).length === 0) {
+    addError(errors, '', 'At least one test catalog field must be provided');
+  }
+
+  return finishValidation(errors, data);
+}

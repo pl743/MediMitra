@@ -1,9 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
+import { AuthForm } from './components/AuthForm.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { GuestRoute } from './components/GuestRoute.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
-import { RoleAwareLandingRoute } from './components/RoleAwareRoute.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { DoctorsPage } from './pages/DoctorsPage.jsx';
 import { DoctorProfilePage } from './pages/DoctorProfilePage.jsx';
@@ -12,7 +12,6 @@ import { HomePage } from './pages/HomePage.jsx';
 import { LabTestsPage } from './pages/LabTestsPage.jsx';
 import { LabDetailsPage } from './pages/LabDetailsPage.jsx';
 import { LabTestDetailPage } from './pages/LabTestDetailPage.jsx';
-import { LoginPage } from './pages/LoginPage.jsx';
 import { MedicinesPage } from './pages/MedicinesPage.jsx';
 import { MyAppointmentsPage } from './pages/MyAppointmentsPage.jsx';
 import { MyLabBookingsPage } from './pages/MyLabBookingsPage.jsx';
@@ -20,7 +19,6 @@ import { MyReservationsPage } from './pages/MyReservationsPage.jsx';
 import { PharmacyInventoryPage } from './pages/PharmacyInventoryPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { NotificationsPage } from './pages/NotificationsPage.jsx';
-import { RegisterPage } from './pages/RegisterPage.jsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import { ConsentManagementPage } from './pages/ConsentManagementPage.jsx';
 import { MyWaitlistPage } from './pages/MyWaitlistPage.jsx';
@@ -60,8 +58,8 @@ function App() {
     <AuthProvider>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<RoleAwareLandingRoute><HomePage /></RoleAwareLandingRoute>} />
-          <Route path="home" element={<RoleAwareLandingRoute><HomePage /></RoleAwareLandingRoute>} />
+          <Route index element={<GuestRoute><HomePage /></GuestRoute>} />
+          <Route path="home" element={<GuestRoute><HomePage /></GuestRoute>} />
           <Route path="doctors" element={<DoctorsPage />} />
           <Route path="doctors/:doctorId" element={<DoctorProfilePage />} />
           <Route path="lab-tests" element={<LabTestsPage />} />
@@ -124,7 +122,7 @@ function App() {
             path="login"
             element={
               <GuestRoute>
-                <LoginPage />
+                <AuthForm mode="login" />
               </GuestRoute>
             }
           />
@@ -132,7 +130,7 @@ function App() {
             path="register"
             element={
               <GuestRoute>
-                <RegisterPage />
+                <AuthForm mode="register" />
               </GuestRoute>
             }
           />

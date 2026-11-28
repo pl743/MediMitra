@@ -10,8 +10,8 @@ export function ProtectedRoute({ children, allowedRoles }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto flex min-h-[50vh] max-w-7xl items-center justify-center px-5" role="status">
-        <LoaderCircle aria-hidden="true" className="animate-spin text-teal-800" size={28} />
+      <div className="cs-route-loader" role="status">
+        <LoaderCircle aria-hidden="true" className="cs-spin cs-route-loader-icon" size={28} />
         <span className="sr-only">Checking your session</span>
       </div>
     );
@@ -19,9 +19,9 @@ export function ProtectedRoute({ children, allowedRoles }) {
 
   if (sessionError) {
     return (
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+      <div className="container-page">
         <ErrorState message={sessionError} onRetry={retrySession} />
-        <p className="mt-4 text-center text-sm text-slate-600">
+        <p className="cs-route-error-hint">
           You can also <Link className="quiet-link" to="/login">go to sign in</Link>.
         </p>
       </div>

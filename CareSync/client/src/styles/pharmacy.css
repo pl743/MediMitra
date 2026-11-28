@@ -1,0 +1,989 @@
+/* Pharmacy Staff Portal, Inventory, Orders, Batches, Stock & Dialogs Styles */
+
+/* Toast Notifications */
+.cs-toast-stack {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 80;
+  display: flex;
+  width: 100%;
+  max-width: 24rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0 1rem;
+}
+
+.cs-toast-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-teal-200);
+  background-color: var(--color-teal-50);
+  padding: 1rem;
+  color: var(--color-teal-950);
+  box-shadow: var(--shadow-lg);
+}
+
+.cs-toast-item--error {
+  border-color: var(--color-rose-200);
+  background-color: var(--color-rose-50);
+  color: var(--color-rose-900);
+}
+
+.cs-toast-item--warning {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #451a03;
+}
+
+.cs-toast-item--info {
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+  color: #172554;
+}
+
+.cs-toast-icon {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+}
+
+.cs-toast-body {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.cs-toast-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.cs-toast-msg {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.cs-toast-close {
+  border: 0;
+  background: transparent;
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.cs-toast-close:hover {
+  opacity: 1;
+}
+
+/* Pharmacy Shell Live Alert Banner */
+.cs-pharmacy-live-alert {
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-teal-200);
+  background-color: var(--color-teal-50);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-teal-950);
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-pharmacy-live-alert-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.cs-pharmacy-live-alert-close {
+  border: 0;
+  background: transparent;
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+  color: var(--color-teal-800);
+  cursor: pointer;
+}
+
+.cs-pharmacy-live-alert-close:hover {
+  background-color: var(--color-teal-100);
+}
+
+/* Pharmacy Overview */
+.cs-ph-stock-summary {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-slate-50);
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.cs-ph-stock-label {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-ph-stock-val {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.cs-ph-stock-val--teal { color: var(--color-teal-800); }
+.cs-ph-stock-val--amber { color: #b45309; }
+.cs-ph-stock-val--rose { color: var(--color-rose-700); }
+
+.cs-ph-donut-layout {
+  margin-top: 1rem;
+  display: flex;
+  min-height: 16rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cs-ph-donut-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+}
+
+/* Tables (Recent Orders, Inventory, Batches, Stock Management) */
+.cs-ph-table-card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-ph-table-wrap {
+  display: none;
+  overflow-x: auto;
+}
+
+.cs-ph-table-wrap--mt {
+  margin-top: 1rem;
+}
+
+.cs-ph-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.cs-ph-table--orders { min-width: 700px; }
+.cs-ph-table--inventory { min-width: 980px; }
+.cs-ph-table--batches { min-width: 820px; }
+.cs-ph-table--stock { min-width: 860px; }
+
+.cs-ph-table thead {
+  border-bottom: 1px solid var(--color-slate-100);
+  background-color: rgba(248, 250, 252, 0.6);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-slate-500);
+}
+
+.cs-ph-table--plain thead {
+  border-bottom: 0;
+  background-color: transparent;
+  color: var(--color-slate-400);
+}
+
+.cs-ph-table th {
+  padding: 0.875rem 1rem;
+  font-weight: 600;
+}
+
+.cs-ph-table--plain th {
+  padding: 0 0 0.75rem;
+}
+
+.cs-ph-table th.cs-ph-th-right {
+  text-align: right;
+}
+
+.cs-ph-table tbody tr {
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-ph-table tbody tr:first-child {
+  border-top: 0;
+}
+
+.cs-ph-table tbody tr:hover {
+  background-color: rgba(248, 250, 252, 0.7);
+}
+
+.cs-ph-table td {
+  padding: 0.875rem 1rem;
+}
+
+.cs-ph-table--plain td {
+  padding: 0.75rem 1rem 0.75rem 0;
+}
+
+.cs-ph-table--plain td:last-child {
+  padding-right: 0;
+}
+
+.cs-ph-td-right {
+  text-align: right;
+}
+
+.cs-ph-mono-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-mobile-list {
+  display: block;
+}
+
+.cs-ph-mobile-list > * + * {
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-ph-mobile-stack {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-ph-mobile-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-100);
+  background-color: rgba(248, 250, 252, 0.7);
+  padding: 1rem;
+}
+
+.cs-ph-mobile-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.cs-ph-activity-grid {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-ph-activity-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-100);
+  background-color: rgba(248, 250, 252, 0.7);
+  padding: 0.875rem;
+}
+
+/* Orders & Dispensing Modal */
+.cs-ph-order-chips {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cs-ph-order-chip {
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-res-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 1rem;
+}
+
+.cs-ph-dispense-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-slate-200);
+  padding: 1rem 1.5rem;
+}
+
+.cs-ph-dispense-form {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+
+.cs-ph-dispense-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-dispense-item {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  padding: 1rem;
+}
+
+.cs-ph-dispense-grid {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 0.75rem;
+}
+
+.cs-ph-sub-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-slate-50);
+  padding: 0.75rem;
+}
+
+/* Batch Filter Bar & Tabs */
+.cs-ph-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-ph-tab-btn-dark {
+  border: 0;
+  border-radius: 0.75rem;
+  background-color: var(--color-slate-100);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cs-ph-tab-btn-dark:hover {
+  background-color: var(--color-slate-200);
+}
+
+.cs-ph-tab-btn-dark--outline {
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+}
+
+.cs-ph-tab-btn-dark--outline:hover {
+  background-color: var(--color-slate-50);
+}
+
+.cs-ph-tab-btn-dark--active {
+  border-color: var(--color-teal-800);
+  background-color: var(--color-teal-800);
+  color: #ffffff;
+}
+
+.cs-ph-tab-btn-dark--active:hover {
+  background-color: var(--color-teal-800);
+}
+
+/* Purchase Request Rows & Dispensing Logs */
+.cs-ph-purchase-row {
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 0.75rem;
+}
+
+.cs-ph-purchase-list {
+  margin: 0.75rem 0 0;
+  padding: 0 0.875rem;
+  list-style: none;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-100);
+  background-color: var(--color-slate-50);
+  font-size: 0.75rem;
+}
+
+.cs-ph-purchase-li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding: 0.625rem 0;
+}
+
+.cs-ph-purchase-li:first-child {
+  border-top: 0;
+}
+
+.cs-ph-dispense-log-items {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-ph-dispense-log-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-slate-50);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.75rem;
+}
+
+/* Pharmacy Inventory Page (Admin & Standalone Route) */
+.cs-ph-inv-container {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.cs-ph-catalog-grid {
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-ph-inline-form {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-ph-stock-adjust-form {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 1rem;
+}
+
+.cs-ph-search-bar {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-ph-search-input {
+  min-height: 2.75rem;
+  flex: 1 1 0%;
+}
+
+.cs-ph-min-h-12 {
+  min-height: 3rem;
+}
+
+.cs-ph-min-h-10 {
+  min-height: 2.5rem;
+}
+
+.cs-ph-modal-scroll-xl {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.cs-ph-banner-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--color-slate-50);
+  padding: 0.75rem 1rem;
+}
+
+.cs-ph-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-ph-low-warn {
+  margin: 0.5rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: #7c2d12;
+}
+
+.cs-ph-stale-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: #78350f;
+}
+
+.cs-ph-reserved-row {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-history-box {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-slate-100);
+  padding-top: 1rem;
+}
+
+.cs-ph-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.cs-ph-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-self-end {
+  align-self: flex-end;
+}
+
+.cs-ph-err-inline-sm {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-rose-800);
+}
+
+.cs-ph-err-mt2 {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-rose-800);
+}
+
+.cs-ph-note-mt2 {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-list-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  text-transform: capitalize;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-row-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.cs-ph-count-meta {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-slate-500);
+}
+
+.cs-ph-td-caps {
+  text-transform: capitalize;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-td-muted {
+  color: var(--color-slate-600);
+}
+
+.cs-ph-td-xs {
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-td-xs-bold {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.cs-ph-td-sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-slate-400);
+}
+
+.cs-ph-line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cs-ph-alert-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-ph-alert-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.cs-ph-sub-warn {
+  margin: 0.25rem 0 0;
+  font-weight: 500;
+  color: #78350f;
+}
+
+.cs-ph-activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-ph-meta-detail {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-expiry-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-expiry-flag--expired {
+  color: var(--color-rose-700);
+}
+
+.cs-ph-expiry-flag--soon {
+  color: #92400e;
+}
+
+.cs-ph-link-inline {
+  margin-top: 0.75rem;
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-teal-800);
+  text-decoration: none;
+}
+
+.cs-ph-text-sm-navy {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-navy);
+}
+
+.cs-ph-text-sm-bold-caps {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--color-navy);
+}
+
+.cs-ph-dd-bold {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-slate-800);
+}
+
+.cs-ph-dt-xs {
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-ph-right-meta {
+  text-align: right;
+  font-size: 0.75rem;
+}
+
+.cs-ph-right-avail-ok {
+  margin: 0;
+  font-weight: 600;
+  color: #047857;
+}
+
+.cs-ph-right-avail-bad {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-rose-700);
+}
+
+.cs-ph-expired-warn {
+  margin: 0;
+  color: #92400e;
+}
+
+.cs-ph-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-slate-100);
+  padding-bottom: 1rem;
+}
+
+.cs-ph-modal-head--tight {
+  padding-bottom: 0.75rem;
+}
+
+.cs-ph-modal-head--start {
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cs-input-compact-sm {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.cs-tone-rose-100 {
+  background-color: #ffe4e6;
+  color: var(--color-rose-900);
+}
+
+.cs-ph-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cs-ph-inline-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.cs-ph-inline-actions--nowrap {
+  flex-wrap: nowrap;
+}
+
+.cs-ph-items-end {
+  display: flex;
+  align-items: flex-end;
+}
+
+.cs-ph-dl-desc {
+  margin: 0;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-sub-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-review-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-note-xs {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+
+.cs-ph-stock-row-note {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-ph-expiry-badge-expired {
+  font-weight: 700;
+  color: var(--color-rose-700);
+}
+
+.cs-ph-price-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-ph-tile-muted {
+  color: var(--color-slate-300);
+}
+
+@media (min-width: 640px) {
+  .cs-ph-row-pad {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 640px) {
+  .cs-toast-stack {
+    padding: 0;
+  }
+
+  .cs-ph-donut-layout {
+    flex-direction: row;
+  }
+
+  .cs-ph-donut-legend {
+    width: 50%;
+  }
+
+  .cs-ph-res-row,
+  .cs-ph-search-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-ph-dispense-grid,
+  .cs-ph-inline-form,
+  .cs-ph-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-ph-purchase-row {
+    grid-template-columns: 2fr 1fr 2fr auto;
+  }
+
+  .cs-ph-inv-container {
+    padding: 4rem 2rem;
+  }
+
+  .cs-ph-stock-adjust-form {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .cs-ph-table-wrap {
+    display: block;
+  }
+
+  .cs-ph-mobile-list,
+  .cs-ph-mobile-stack {
+    display: none;
+  }
+
+  .cs-ph-activity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-ph-filter-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-ph-search-md-w {
+    width: 16rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cs-ph-dispense-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cs-ph-col-span-full-lg {
+    grid-column: 1 / -1;
+  }
+
+  .cs-ph-inline-form--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .cs-ph-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cs-ph-inline-form--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

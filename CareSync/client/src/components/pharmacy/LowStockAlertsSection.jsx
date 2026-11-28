@@ -31,11 +31,11 @@ export function LowStockAlertsSection({ refreshSignal = 0 }) {
   }, [reloadKey, refreshSignal]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="cs-page-stack">
+      <div className="cs-flex-between-center">
         <div>
-          <h1 className="text-2xl font-bold text-[#102a43]">Low Stock Alerts</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="cs-portal-h1">Low Stock Alerts</h1>
+          <p className="cs-copy-slate">
             Medicines currently at or below their configured minimum stock level.
           </p>
         </div>
@@ -53,32 +53,32 @@ export function LowStockAlertsSection({ refreshSignal = 0 }) {
       )}
 
       {!loading && !error && alerts.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="cs-doctor-form-grid-2">
           {alerts.map((item) => (
-            <article className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={item._id}>
-              <div className="flex items-start gap-3">
-                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                  item.availableQuantity <= 0 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
+            <article className="cs-ph-alert-card" key={item._id}>
+              <div className="cs-rx-top-left">
+                <span className={`cs-stat-tile cs-stat-tile--sm cs-shrink-0 ${
+                  item.availableQuantity <= 0 ? 'cs-tone-rose-700' : 'cs-tone-amber'
                 }`}>
                   <AlertTriangle aria-hidden="true" size={18} />
                 </span>
                 <div>
-                  <h2 className="font-bold text-[#102a43]">{item.medicineId?.brandName}</h2>
-                  <p className="text-xs capitalize text-slate-500">
+                  <h2 className="cs-card-title-navy">{item.medicineId?.brandName}</h2>
+                  <p className="cs-lab-test-meta cs-m-0">
                     {item.medicineId?.genericName} · {item.medicineId?.strength} · {item.medicineId?.form}
                   </p>
-                  <p className="mt-2 text-sm text-slate-700">
+                  <p className="cs-record-diag">
                     Available: <strong>{item.availableQuantity}</strong> · Minimum level: {item.lowStockThreshold}
                   </p>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  item.availableQuantity <= 0 ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'
+              <div className="cs-ph-alert-end">
+                <span className={`cs-pill cs-pill--lg ${
+                  item.availableQuantity <= 0 ? 'cs-tone-rose' : 'cs-tone-amber'
                 }`}>
                   {item.availableQuantity <= 0 ? 'Out of stock' : 'Low stock'}
                 </span>
-                <Link className="quiet-link text-xs" to="/pharmacy/batches">Add batch</Link>
+                <Link className="quiet-link cs-pie-legend-row" to="/pharmacy/batches">Add batch</Link>
               </div>
             </article>
           ))}

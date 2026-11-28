@@ -1,0 +1,743 @@
+/* Administrator Portal Dashboard, Analytics, Providers, Catalog, Audit & User Styles */
+
+.cs-admin-brand-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.cs-admin-nav-btn {
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+
+.cs-admin-nav-btn.cs-sidebar-link--collapsed {
+  justify-content: center;
+}
+
+.cs-admin-nav-btn:not(.cs-sidebar-link--active):hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.cs-admin-header-search {
+  display: none;
+  height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background: transparent;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+  cursor: pointer;
+}
+
+.cs-admin-bell-btn {
+  background: transparent;
+  cursor: pointer;
+}
+
+.cs-admin-bell-dot {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background-color: #f43f5e;
+}
+
+.cs-admin-kpi-card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.25rem;
+  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.05);
+}
+
+.cs-admin-kpi-arrow-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-slate-400);
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.cs-admin-kpi-arrow-btn:hover {
+  color: var(--color-teal-700);
+}
+
+.cs-admin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-admin-muted-icon {
+  color: var(--color-slate-400);
+}
+
+.cs-admin-chart-empty {
+  margin-top: 1.25rem;
+  display: grid;
+  height: 16rem;
+  place-items: center;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-pie-wrap {
+  margin-top: 1rem;
+  display: flex;
+  height: 16rem;
+  align-items: center;
+}
+
+.cs-admin-pie-box {
+  width: 50%;
+  height: 100%;
+}
+
+.cs-admin-pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-admin-pie-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.cs-admin-pie-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-slate-600);
+}
+
+.cs-admin-pie-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.cs-admin-pie-val {
+  color: var(--color-navy);
+}
+
+.cs-admin-tasks-split {
+  display: grid;
+  gap: 1rem;
+}
+
+.cs-admin-divide-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.cs-admin-divide-list > * + * {
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-admin-task-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 0;
+  background: transparent;
+  padding: 0.75rem 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-admin-task-title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-slate-800);
+}
+
+.cs-admin-task-desc {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-task-count {
+  display: grid;
+  height: 2rem;
+  min-width: 2rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  background-color: var(--color-slate-100);
+  padding: 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.cs-admin-text-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-teal-700);
+  cursor: pointer;
+}
+
+.cs-admin-table-wrap {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.cs-admin-table-card {
+  margin-top: 1rem;
+  overflow-x: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+}
+
+.cs-admin-table-card--mt3 {
+  margin-top: 0.75rem;
+}
+
+.cs-admin-table-sm {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.cs-admin-table-sm thead th {
+  padding-bottom: 0.75rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--color-slate-400);
+}
+
+.cs-admin-table-sm tbody tr + tr {
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-admin-table-sm tbody td {
+  padding: 0.75rem 0;
+}
+
+.cs-admin-td-patient {
+  font-weight: 600;
+  color: var(--color-slate-800);
+}
+
+.cs-admin-td-muted {
+  color: var(--color-slate-600);
+}
+
+.cs-admin-td-right {
+  text-align: right;
+}
+
+.cs-admin-table-empty {
+  padding: 2rem 0;
+  text-align: center;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-arrow-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-teal-700);
+  cursor: pointer;
+}
+
+.cs-admin-table-wide {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.cs-admin-table-wide thead {
+  background-color: var(--color-slate-50);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-table-wide th,
+.cs-admin-table-wide td {
+  padding: 0.75rem 1rem;
+}
+
+.cs-admin-table-wide tbody tr + tr {
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-admin-td-caps {
+  text-transform: capitalize;
+}
+
+.cs-admin-table-empty-pad {
+  padding: 1.5rem 1rem;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-panel-flat {
+  box-shadow: none;
+}
+
+.cs-admin-log-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-admin-log-item {
+  border-bottom: 1px solid var(--color-slate-100);
+  padding-bottom: 0.75rem;
+}
+
+.cs-admin-log-item:last-child {
+  border-bottom: 0;
+}
+
+.cs-admin-item-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-slate-800);
+}
+
+.cs-admin-item-title--base {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-slate-800);
+}
+
+.cs-admin-mt-4 {
+  margin-top: 1rem;
+}
+
+.cs-admin-mt-5 {
+  margin-top: 1.25rem;
+}
+
+.cs-admin-doc-item {
+  padding: 1rem 0;
+}
+
+.cs-admin-doc-item:first-child {
+  padding-top: 0;
+}
+
+.cs-admin-doc-item:last-child {
+  padding-bottom: 0;
+}
+
+.cs-admin-doc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-admin-doc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-admin-min-w-56 {
+  min-width: 14rem;
+}
+
+.cs-admin-reject-col {
+  display: flex;
+  min-width: 16rem;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-admin-btn-pad {
+  padding: 0.5rem 0.75rem;
+}
+
+.cs-admin-btn-xs {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.cs-admin-providers-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-admin-field-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-slate-700);
+}
+
+.cs-admin-field-control {
+  margin-top: 0.375rem;
+}
+
+.cs-admin-status-select {
+  margin-top: 0.25rem;
+  min-height: 2.5rem;
+}
+
+.cs-admin-provider-form {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 1rem;
+}
+
+.cs-admin-provider-edit-form {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-teal-200);
+  background-color: var(--color-teal-50);
+  padding: 1rem;
+}
+
+.cs-admin-edit-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.cs-admin-form-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.cs-admin-form-actions--gap {
+  gap: 0.5rem;
+}
+
+.cs-admin-provider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 0;
+}
+
+.cs-admin-copy-caps {
+  text-transform: capitalize;
+}
+
+.cs-admin-appt-filters {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+}
+
+.cs-admin-pager-row {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cs-admin-border-pager {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-slate-100);
+}
+
+.cs-admin-lab-stack {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cs-admin-lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cs-admin-test-item {
+  padding: 0.75rem 0;
+}
+
+.cs-admin-booking-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-admin-request-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cs-admin-booking-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+}
+
+.cs-admin-monitor-note {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--color-slate-500);
+}
+
+.cs-admin-mini-stat {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1rem;
+}
+
+.cs-admin-mini-stat-label {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-600);
+}
+
+.cs-admin-mini-stat-value {
+  margin: 0.25rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.cs-admin-med-grid {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-admin-ph-grid {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-admin-callout {
+  margin-top: 2rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-teal-200);
+  background-color: var(--color-teal-50);
+  padding: 1.25rem;
+}
+
+.cs-admin-callout-copy {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-700);
+}
+
+.cs-admin-reports-grid {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-admin-report-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-slate-50);
+  padding: 1rem;
+}
+
+.cs-admin-report-value {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.cs-admin-settings-panel {
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-admin-settings-grid {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-admin-setting-link {
+  display: block;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200);
+  padding: 1rem;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cs-admin-setting-link:hover {
+  border-color: var(--color-teal-200);
+  background-color: rgba(240, 253, 250, 0.4);
+}
+
+.cs-admin-setting-title {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.cs-admin-user-filter-form {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cs-admin-user-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.cs-admin-user-empty {
+  padding: 1.5rem 0;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+}
+
+@media (min-width: 640px) {
+  .cs-admin-doc-controls {
+    flex-direction: row;
+  }
+
+  .cs-admin-providers-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-admin-provider-form,
+  .cs-admin-provider-edit-form,
+  .cs-admin-appt-filters,
+  .cs-admin-med-grid,
+  .cs-admin-reports-grid,
+  .cs-admin-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-admin-col-span-2-sm,
+  .cs-admin-edit-title,
+  .cs-admin-col-span-all-resp {
+    grid-column: 1 / -1;
+  }
+
+  .cs-admin-col-span-2-sm {
+    grid-column: span 2 / span 2;
+  }
+
+  .cs-admin-booking-row,
+  .cs-admin-user-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-admin-user-filter-form {
+    grid-template-columns: 1fr 180px 180px auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .cs-admin-header-search {
+    display: flex;
+  }
+
+  .cs-admin-ph-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .cs-admin-tasks-split {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+
+  .cs-admin-doc-row,
+  .cs-admin-provider-item {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cs-admin-provider-form,
+  .cs-admin-provider-edit-form {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cs-admin-edit-title,
+  .cs-admin-col-span-all-resp {
+    grid-column: 1 / -1;
+  }
+
+  .cs-admin-appt-filters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .cs-admin-med-grid,
+  .cs-admin-ph-grid,
+  .cs-admin-reports-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

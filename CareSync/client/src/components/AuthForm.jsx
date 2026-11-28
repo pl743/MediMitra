@@ -58,45 +58,45 @@ export function AuthForm({ mode }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
-      <div className="mx-auto grid max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_70px_rgba(24,58,69,0.08)] md:grid-cols-[0.85fr_1.15fr]">
-        <aside className="hidden flex-col justify-between bg-ink p-9 text-white md:flex lg:p-11">
+    <div className="container-page">
+      <div className="cs-auth-card">
+        <aside className="cs-auth-aside">
           <div>
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-teal-100">
+            <span className="cs-auth-badge">
               <ShieldCheck aria-hidden="true" size={24} />
             </span>
-            <p className="mt-8 text-xs font-bold uppercase tracking-[0.16em] text-teal-200">Care, connected</p>
-            <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight">
+            <p className="cs-auth-aside-eyebrow">Care, connected</p>
+            <h2 className="cs-auth-aside-title">
               A more considered way to manage your care journey.
             </h2>
-            <p className="mt-4 text-sm leading-7 text-slate-300">
+            <p className="cs-auth-aside-copy">
               Your CareSync account brings your platform experience together in one place.
             </p>
           </div>
-          <p className="mt-10 border-t border-white/10 pt-5 text-xs leading-5 text-slate-400">
+          <p className="cs-auth-aside-note">
             Sign in only on a device you trust. Your session is managed with secure cookies.
           </p>
         </aside>
 
-        <section className="p-6 sm:p-9 lg:p-11">
+        <section className="cs-auth-panel">
           <p className="eyebrow">{isRegister ? 'Join CareSync' : 'Welcome back'}</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink">
+          <h1 className="cs-auth-title">
             {isRegister ? 'Create your account' : 'Sign in to CareSync'}
           </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
+          <p className="cs-auth-subtitle">
             {isRegister
               ? 'Enter your details to get started. Provider accounts may require verification.'
               : 'Use the email and password associated with your account.'}
           </p>
 
-          <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
+          <form className="cs-auth-form" onSubmit={handleSubmit}>
             {isRegister && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-semibold text-slate-700" htmlFor="firstName">
+              <div className="cs-auth-name-grid">
+                <label className="cs-field-label" htmlFor="firstName">
                   First name
                   <input
                     autoComplete="given-name"
-                    className="form-control mt-1.5"
+                    className="form-control cs-field-control"
                     id="firstName"
                     maxLength={50}
                     minLength={2}
@@ -107,11 +107,11 @@ export function AuthForm({ mode }) {
                     value={values.firstName}
                   />
                 </label>
-                <label className="block text-sm font-semibold text-slate-700" htmlFor="lastName">
+                <label className="cs-field-label" htmlFor="lastName">
                   Last name
                   <input
                     autoComplete="family-name"
-                    className="form-control mt-1.5"
+                    className="form-control cs-field-control"
                     id="lastName"
                     maxLength={50}
                     minLength={2}
@@ -125,11 +125,11 @@ export function AuthForm({ mode }) {
               </div>
             )}
 
-            <label className="block text-sm font-semibold text-slate-700" htmlFor="email">
+            <label className="cs-field-label" htmlFor="email">
               Email address
               <input
                 autoComplete="email"
-                className="form-control mt-1.5"
+                className="form-control cs-field-control"
                 id="email"
                 name="email"
                 onChange={updateValue}
@@ -140,11 +140,11 @@ export function AuthForm({ mode }) {
             </label>
 
             {isRegister && (
-              <label className="block text-sm font-semibold text-slate-700" htmlFor="phone">
-                Phone <span className="font-normal text-slate-500">(optional)</span>
+              <label className="cs-field-label" htmlFor="phone">
+                Phone <span className="cs-field-optional">(optional)</span>
                 <input
                   autoComplete="tel"
-                  className="form-control mt-1.5"
+                  className="form-control cs-field-control"
                   id="phone"
                   maxLength={15}
                   name="phone"
@@ -155,11 +155,11 @@ export function AuthForm({ mode }) {
               </label>
             )}
 
-            <label className="block text-sm font-semibold text-slate-700" htmlFor="password">
+            <label className="cs-field-label" htmlFor="password">
               Password
               <input
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
-                className="form-control mt-1.5"
+                className="form-control cs-field-control"
                 id="password"
                 maxLength={72}
                 minLength={isRegister ? 8 : 1}
@@ -171,33 +171,33 @@ export function AuthForm({ mode }) {
                 value={values.password}
               />
               {isRegister && (
-                <span className="mt-1.5 block text-xs font-normal leading-5 text-slate-500">
+                <span className="cs-field-help">
                   Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.
                 </span>
               )}
             </label>
 
             {isRegister && (
-              <label className="block text-sm font-semibold text-slate-700" htmlFor="role">
+              <label className="cs-field-label" htmlFor="role">
                 Account type
-                <select className="form-control mt-1.5" id="role" name="role" onChange={updateValue} value={values.role}>
+                <select className="form-control cs-field-control" id="role" name="role" onChange={updateValue} value={values.role}>
                   <option value="patient">Patient</option>
                   <option value="doctor">Doctor</option>
                   <option value="lab_staff">Lab staff</option>
                   <option value="pharmacist">Pharmacist</option>
                 </select>
-                <span className="mt-1.5 block text-xs font-normal text-slate-500">
+                <span className="cs-field-help">
                   Provider accounts are subject to approval by an administrator.
                 </span>
               </label>
             )}
 
-            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
+            {error && <p className="cs-auth-error" role="alert">{error}</p>}
 
-            <button className="btn-primary min-h-12 w-full justify-center px-5" disabled={isSubmitting} type="submit">
+            <button className="btn-primary cs-auth-submit" disabled={isSubmitting} type="submit">
               {isSubmitting ? (
                 <>
-                  <LoaderCircle aria-hidden="true" className="animate-spin" size={17} />
+                  <LoaderCircle aria-hidden="true" className="cs-spin" size={17} />
                   {isRegister ? 'Creating account…' : 'Signing in…'}
                 </>
               ) : (
@@ -209,7 +209,7 @@ export function AuthForm({ mode }) {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
+          <p className="cs-auth-switch">
             {isRegister ? 'Already have an account?' : 'New to CareSync?'}{' '}
             <Link className="quiet-link" to={isRegister ? '/login' : '/register'}>
               {isRegister ? 'Sign in' : 'Create an account'}

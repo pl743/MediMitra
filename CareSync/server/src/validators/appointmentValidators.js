@@ -1,28 +1,64 @@
 /**
- * appointmentValidators.js — Zod schemas for appointment requests.
+ * appointmentValidators.js — Simple JavaScript validators for appointment requests.
  */
 
-import { z } from 'zod';
+import {
+  assignIfDefined,
+  finishValidation,
+  isPlainObject,
+  optionalString,
+  requireEnum,
+  requireString,
+  validateObjectId,
+} from '../utils/validation.js';
 
-const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID format');
+export function createAppointmentSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const createAppointmentSchema = z.object({
-  slotId: objectIdSchema,
-  reasonForVisit: z.string().trim().max(500).optional(),
-});
+  assignIfDefined(data, 'slotId', validateObjectId(raw.slotId, 'slotId', errors));
+  assignIfDefined(data, 'reasonForVisit', optionalString(raw, 'reasonForVisit', errors, { max: 500 }));
 
-export const rescheduleSchema = z.object({
-  newSlotId: objectIdSchema,
-});
+  return finishValidation(errors, data);
+}
 
-export const cancelAppointmentSchema = z.object({
-  reason: z.string().trim().max(500).optional(),
-});
+export function rescheduleSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
 
-export const updateAppointmentStatusSchema = z.object({
-  status: z.enum(['confirmed', 'completed', 'no_show']),
-});
+  assignIfDefined(data, 'newSlotId', validateObjectId(raw.newSlotId, 'newSlotId', errors));
 
-export const updateConsultationNotesSchema = z.object({
-  consultationNotes: z.string().trim().max(2000),
-});
+  return finishValidation(errors, data);
+}
+
+export function cancelAppointmentSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { max: 500 }));
+
+  return finishValidation(errors, data);
+}
+
+export function updateAppointmentStatusSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['confirmed', 'completed', 'no_show'], errors));
+
+  return finishValidation(errors, data);
+}
+
+export function updateConsultationNotesSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'consultationNotes', requireString(raw, 'consultationNotes', errors, { max: 2000 }));
+
+  return finishValidation(errors, data);
+}
