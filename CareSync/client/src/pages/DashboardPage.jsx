@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -637,24 +637,27 @@ export function DashboardPage() {
           </section>
 
           {/* Quick Explore */}
-          <section className="cs-panel-card">
+          <section aria-label="Quick actions" className="cs-stack-sm">
             <p className="cs-section-kicker">Quick Actions</p>
-            <div className="cs-quick-actions">
-              <Link className="btn-secondary" to="/doctors">
-                <Stethoscope aria-hidden="true" size={16} /> Find Doctors
-              </Link>
-              <Link className="btn-secondary" to="/lab-tests">
-                <Microscope aria-hidden="true" size={16} /> Browse Lab Tests
-              </Link>
-              <Link className="btn-secondary" to="/medicines">
-                <Pill aria-hidden="true" size={16} /> Search Medicines
-              </Link>
-              <Link className="btn-secondary" to="/medical-records">
-                <FileCheck2 aria-hidden="true" size={16} /> Medical Records
-              </Link>
-              <Link className="btn-secondary" to="/consents">
-                <CheckCircle2 aria-hidden="true" size={16} /> Manage Consent
-              </Link>
+            <div className="cs-stat-grid-3">
+              {[
+                { label: 'Find Doctors', description: 'Search verified specialists and book slots', icon: Stethoscope, to: '/doctors' },
+                { label: 'Browse Lab Tests', description: 'Explore diagnostic tests and book home or lab visits', icon: Microscope, to: '/lab-tests' },
+                { label: 'Search Medicines', description: 'Check pharmacy stock and reserve medicines', icon: Pill, to: '/medicines' },
+                { label: 'Medical Records', description: 'View published lab reports and visit summaries', icon: FileCheck2, to: '/medical-records' },
+                { label: 'Manage Consent', description: 'Control who can access your health records', icon: CheckCircle2, to: '/consents' },
+              ].map(({ label, description, icon: Icon, to }) => (
+                <Link className="cs-quick-action-card" key={to} to={to}>
+                  <span className="cs-quick-action-icon">
+                    <Icon aria-hidden="true" size={18} />
+                  </span>
+                  <span className="cs-quick-action-body">
+                    <span className="cs-quick-action-title">{label}</span>
+                    <span className="cs-quick-action-desc">{description}</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" className="cs-quick-action-arrow" size={16} />
+                </Link>
+              ))}
             </div>
           </section>
         </>

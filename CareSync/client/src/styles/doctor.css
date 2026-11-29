@@ -1,7 +1,7 @@
-/* Doctor Dashboard Portal Styles */
+﻿/* Doctor Dashboard Portal Styles */
 
 .cs-doctor-select {
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 0.5rem 0.75rem;
@@ -147,10 +147,11 @@
 }
 
 .cs-doctor-mobile-card {
-  border-radius: 0.75rem;
-  border: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.7);
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
 }
 
 .cs-doctor-mobile-top {
@@ -246,6 +247,13 @@
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.05);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.cs-doctor-appt-card:hover {
+  border-color: var(--color-teal-200);
+  box-shadow: 0 6px 20px rgba(15, 42, 67, 0.08);
 }
 
 .cs-doctor-appt-text {
@@ -393,10 +401,11 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
 }
 
 .cs-slot-time {
@@ -417,10 +426,11 @@
 }
 
 .cs-doctor-rx-card {
-  border-radius: 0.75rem;
-  border: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.7);
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
 }
 
 .cs-doctor-rx-meds {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   ArrowRight, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
   Clock3, Download, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
@@ -700,7 +700,7 @@ export function DoctorDashboardPage() {
               type="button"
             >
               <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
-              {!sidebarCollapsed && <span>{label}</span>}
+              {!sidebarCollapsed && <span className="cs-sidebar-link-label">{label}</span>}
             </button>
           ))}
           <Link
@@ -711,7 +711,7 @@ export function DoctorDashboardPage() {
             to="/notifications"
           >
             <Bell aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
-            {!sidebarCollapsed && <span>Notifications</span>}
+            {!sidebarCollapsed && <span className="cs-sidebar-link-label">Notifications</span>}
           </Link>
           {navigation.slice(6).map(({ id, label, icon: Icon }) => (
             <button
@@ -723,7 +723,7 @@ export function DoctorDashboardPage() {
               type="button"
             >
               <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
-              {!sidebarCollapsed && <span>{label}</span>}
+              {!sidebarCollapsed && <span className="cs-sidebar-link-label">{label}</span>}
             </button>
           ))}
           <button
@@ -804,12 +804,12 @@ export function DoctorDashboardPage() {
                 <>
                   <section aria-label="Practice statistics" className="cs-stat-grid-4">
                     {[
-                      { label: "Today's appointments", value: todaySchedule.length, description: 'Visits scheduled for today', icon: CalendarDays, tone: 'cs-tone-teal' },
-                      { label: 'Total patients', value: patients.length, description: 'Patients associated with your appointments', icon: Users, tone: 'cs-tone-blue' },
-                      { label: 'Pending requests', value: pendingCount, description: 'Appointments awaiting your response', icon: Clock3, tone: 'cs-tone-amber' },
-                      { label: 'Completed consultations', value: completedCount, description: 'Completed appointments in your schedule', icon: Check, tone: 'cs-tone-indigo' },
-                    ].map(({ label, value, description, icon: Icon, tone }) => (
-                      <article className="cs-stat-card" key={label}>
+                      { label: "Today's appointments", value: todaySchedule.length, description: 'Visits scheduled for today', icon: CalendarDays, tone: 'cs-tone-teal', target: 'appointments' },
+                      { label: 'Total patients', value: patients.length, description: 'Patients associated with your appointments', icon: Users, tone: 'cs-tone-blue', target: 'patients' },
+                      { label: 'Pending requests', value: pendingCount, description: 'Appointments awaiting your response', icon: Clock3, tone: 'cs-tone-amber', target: 'appointments' },
+                      { label: 'Completed consultations', value: completedCount, description: 'Completed appointments in your schedule', icon: Check, tone: 'cs-tone-indigo', target: 'appointments' },
+                    ].map(({ label, value, description, icon: Icon, tone, target }) => (
+                      <button className="cs-stat-card" key={label} onClick={() => setSection(target)} type="button">
                         <div className="cs-stat-card-top">
                           <span className={`cs-stat-tile ${tone}`}><Icon aria-hidden="true" size={20} /></span>
                           <span className="cs-stat-arrow"><ArrowRight aria-hidden="true" size={18} /></span>
@@ -817,7 +817,7 @@ export function DoctorDashboardPage() {
                         <p className="cs-stat-label">{label}</p>
                         <p className="cs-stat-value">{value}</p>
                         <p className="cs-stat-desc">{description}</p>
-                      </article>
+                      </button>
                     ))}
                   </section>
 

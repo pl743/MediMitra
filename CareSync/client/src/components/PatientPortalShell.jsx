@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -118,7 +118,7 @@ export function PatientPortalShell({ children }) {
 
       <aside
         aria-label="Patient portal navigation"
-        className={`cs-sidebar${sidebarCollapsed ? ' cs-sidebar--collapsed' : ''}${mobileMenuOpen ? ' cs-sidebar--open' : ''}`}
+        className={`cs-sidebar cs-sidebar--narrow${sidebarCollapsed ? ' cs-sidebar--collapsed' : ''}${mobileMenuOpen ? ' cs-sidebar--open' : ''}`}
       >
         <div className="cs-sidebar-brand-row">
           <Link
@@ -153,7 +153,7 @@ export function PatientPortalShell({ children }) {
               <NavLink
                 className={({ isActive }) => {
                   const active = isItemActive(item, isActive);
-                  return `cs-sidebar-link${sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''}${active ? ' cs-sidebar-link--active' : ''}`;
+                  return `cs-sidebar-link cs-sidebar-link--roomy${sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''}${active ? ' cs-sidebar-link--active' : ''}`;
                 }}
                 end={item.end}
                 key={item.to}
@@ -163,7 +163,7 @@ export function PatientPortalShell({ children }) {
               >
                 <span className="cs-sidebar-link-main">
                   <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
-                  {!sidebarCollapsed && <span>{item.label}</span>}
+                  {!sidebarCollapsed && <span className="cs-sidebar-link-label">{item.label}</span>}
                 </span>
                 {!sidebarCollapsed && item.showBadge && unreadCount > 0 && (
                   <span className="cs-sidebar-badge">
@@ -175,7 +175,7 @@ export function PatientPortalShell({ children }) {
           })}
 
           <button
-            className={`cs-sidebar-link cs-sidebar-link--logout${sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''}`}
+            className={`cs-sidebar-link cs-sidebar-link--logout cs-sidebar-link--roomy${sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''}`}
             onClick={handleLogout}
             title={sidebarCollapsed ? 'Logout' : undefined}
             type="button"
@@ -195,7 +195,7 @@ export function PatientPortalShell({ children }) {
         </button>
       </aside>
 
-      <div className={`cs-portal-content-wrap${sidebarCollapsed ? ' cs-portal-content-wrap--collapsed' : ''}`}>
+      <div className={`cs-portal-content-wrap cs-portal-content-wrap--narrow${sidebarCollapsed ? ' cs-portal-content-wrap--collapsed' : ''}`}>
         <header className="cs-portal-header">
           <div className="cs-portal-header-left">
             <button
