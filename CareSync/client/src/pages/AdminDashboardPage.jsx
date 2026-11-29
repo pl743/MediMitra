@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   Activity, ArrowLeft, ArrowRight, BadgeCheck, Bell, Building2, CalendarDays,
-  ChevronLeft, ChevronRight, ClipboardCheck, LayoutDashboard, Menu, Pill,
+  ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, LayoutDashboard, LogOut, Menu, Pill,
   RefreshCw, Search, Settings, ShieldCheck, Stethoscope, Users, X,
 } from 'lucide-react';
 import {
@@ -10,7 +10,8 @@ import {
 } from 'recharts';
 import { ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { LabReportVerificationPanel } from '../components/LabReportVerificationPanel.jsx';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const initialData = {
@@ -125,8 +126,15 @@ function getPharmacyInventorySummary(inventory) {
   return [...summaries.values()].sort((first, second) => first.name.localeCompare(second.name));
 }
 
+function adminFullName(user) {
+  return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Admin';
+}
+
 export function AdminDashboardPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState(initialData);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -156,6 +164,17 @@ export function AdminDashboardPage() {
   const [editingProvider, setEditingProvider] = useState(null);
   const [catalogSaving, setCatalogSaving] = useState(false);
   const pharmacyInventorySummary = getPharmacyInventorySummary(data.inventory);
+  const adminName = adminFullName(user);
+  const adminInitials = adminName.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase();
+
+  async function handleLogout() {
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch {
+      setActionError('We could not log you out. Please try again.');
+    }
+  }
   useEffect(() => {
     let active = true;
     const appointmentQuery = { page: appointmentPage, limit: 10 };
@@ -443,7 +462,7 @@ export function AdminDashboardPage() {
       )}
       <aside className={`cs-sidebar cs-sidebar--narrow ${sidebarCollapsed ? 'cs-sidebar--collapsed' : ''} ${mobileMenuOpen ? 'cs-sidebar--open' : ''}`}>
         <div className="cs-sidebar-brand-row">
-          <button className="cs-sidebar-brand-link cs-admin-brand-btn" onClick={() => setSection('overview')} type="button">
+          <button className="cs-sidebar-brand-link cs-admin-brand-btn" onClick={() => { setSection('overview'); setMobileMenuOpen(false); }} type="button">
             <span className="cs-sidebar-logo"><ShieldCheck size={21} /></span>
             {!sidebarCollapsed && <span><span className="cs-sidebar-brand-title">CareSync</span><span className="cs-sidebar-brand-sub">Healthcare Administration</span></span>}
           </button>
@@ -460,9 +479,18 @@ export function AdminDashboardPage() {
               type="button"
             >
               <Icon aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
-              {!sidebarCollapsed && <span>{label}</span>}
+              {!sidebarCollapsed && <span className="cs-sidebar-link-label">{label}</span>}
             </button>
           ))}
+          <button
+            className={`cs-sidebar-link cs-sidebar-link--logout cs-sidebar-link--roomy${sidebarCollapsed ? ' cs-sidebar-link--collapsed' : ''}`}
+            onClick={handleLogout}
+            title={sidebarCollapsed ? 'Log out' : undefined}
+            type="button"
+          >
+            <LogOut aria-hidden="true" className="cs-sidebar-link-icon" size={18} />
+            {!sidebarCollapsed && <span className="cs-sidebar-link-label">Log out</span>}
+          </button>
         </nav>
         <button
           aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -478,14 +506,41 @@ export function AdminDashboardPage() {
         <header className="cs-portal-header">
           <div className="cs-portal-header-left">
             <button aria-label="Open navigation" className="cs-portal-menu-btn" onClick={() => setMobileMenuOpen(true)} type="button"><Menu size={20} /></button>
-            <div>
-              <p className="cs-portal-welcome">Welcome back, Admin</p>
-              <p className="cs-portal-subline">{currentDate}</p>
+            <div className="cs-portal-heading-wrap">
+              <p className="cs-portal-welcome">Welcome back, {adminName}</p>
+              <p className="cs-portal-subline">{currentDate} <span aria-hidden="true">·</span> CareSync Healthcare Administration</p>
             </div>
           </div>
           <div className="cs-portal-header-right">
             <button aria-label="Search" className="cs-admin-header-search" onClick={() => setSection('users')} type="button"><Search size={16} /><span>Search users</span></button>
-            <button aria-label="Notifications" className="cs-portal-bell cs-admin-bell-btn" type="button"><Bell size={18} /><span className="cs-admin-bell-dot" /></button>
+            <Link aria-label="Notifications" className="cs-portal-bell" to="/notifications">
+              <Bell aria-hidden="true" size={18} />
+            </Link>
+            <div className="cs-portal-profile-wrap">
+              <button
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Open admin profile menu"
+                className="cs-portal-profile-btn"
+                onClick={() => setProfileMenuOpen((open) => !open)}
+                type="button"
+              >
+                <span className="cs-portal-avatar">{adminInitials}</span>
+                <span className="cs-portal-profile-name">{adminName}</span>
+                <ChevronDown aria-hidden="true" size={15} />
+              </button>
+              {profileMenuOpen && (
+                <div className="cs-portal-dropdown cs-portal-dropdown--narrow" role="menu">
+                  <div className="cs-portal-dropdown-head">
+                    <p className="cs-portal-dropdown-name">{adminName}</p>
+                    <p className="cs-portal-dropdown-role">Administrator</p>
+                  </div>
+                  <Link className="cs-portal-dropdown-link cs-portal-dropdown-link--first" onClick={() => setProfileMenuOpen(false)} role="menuitem" to="/profile">My profile</Link>
+                  <button className="cs-portal-dropdown-btn" onClick={() => { setSection('settings'); setProfileMenuOpen(false); }} role="menuitem" type="button">Platform settings</button>
+                  <button className="cs-portal-dropdown-logout" onClick={() => { setProfileMenuOpen(false); handleLogout(); }} role="menuitem" type="button">Log out</button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <main className="cs-portal-main">
@@ -505,24 +560,24 @@ export function AdminDashboardPage() {
               <>
                 <div className="cs-stat-grid-4">
                   {[
-                    ['Total Patients', data.analytics.patients, Users, 'Registered patient accounts', 'users'],
-                    ['Total Doctors', data.analytics.doctors, Stethoscope, 'Doctors on the platform', 'doctors'],
-                    ['Total Appointments', data.analytics.appointments, CalendarDays, 'All appointment records', 'appointments'],
-                    ['Pending Verifications', data.analytics.pendingDoctors, BadgeCheck, 'Doctor applications awaiting review', 'doctors'],
-                    ['Lab Bookings', data.analytics.labBookings, ClipboardCheck, 'All diagnostic bookings', 'labs'],
-                    ['Registered Labs', data.analytics.registeredLabs || 0, Building2, 'Laboratories in the directory', 'providers'],
-                    ['Registered Pharmacies', data.analytics.pharmacies, Building2, 'Pharmacy providers', 'providers'],
-                    ['Active Users', data.analytics.activeUsers || 0, Activity, 'Currently active accounts', 'users'],
-                  ].map(([label, count, Icon, description, target]) => (
-                    <article className="cs-admin-kpi-card" key={label}>
+                    ['Total Patients', data.analytics.patients, Users, 'Registered patient accounts', 'users', 'cs-tone-teal'],
+                    ['Total Doctors', data.analytics.doctors, Stethoscope, 'Doctors on the platform', 'doctors', 'cs-tone-blue'],
+                    ['Total Appointments', data.analytics.appointments, CalendarDays, 'All appointment records', 'appointments', 'cs-tone-indigo'],
+                    ['Pending Verifications', data.analytics.pendingDoctors, BadgeCheck, 'Doctor applications awaiting review', 'doctors', 'cs-tone-amber'],
+                    ['Lab Bookings', data.analytics.labBookings, ClipboardCheck, 'All diagnostic bookings', 'labs', 'cs-tone-emerald'],
+                    ['Registered Labs', data.analytics.registeredLabs || 0, Building2, 'Laboratories in the directory', 'providers', 'cs-tone-cyan'],
+                    ['Registered Pharmacies', data.analytics.pharmacies, Building2, 'Pharmacy providers', 'providers', 'cs-tone-teal'],
+                    ['Active Users', data.analytics.activeUsers || 0, Activity, 'Currently active accounts', 'users', 'cs-tone-blue'],
+                  ].map(([label, count, Icon, description, target, tone]) => (
+                    <button className="cs-stat-card" key={label} onClick={() => setSection(target)} type="button">
                       <div className="cs-stat-card-top">
-                        <span className="cs-stat-tile cs-stat-tile--sm cs-tone-teal"><Icon size={19} /></span>
-                        <button aria-label={`View ${label}`} className="cs-admin-kpi-arrow-btn" onClick={() => setSection(target)} type="button"><ArrowRight size={17} /></button>
+                        <span className={`cs-stat-tile ${tone}`}><Icon aria-hidden="true" size={20} /></span>
+                        <span className="cs-stat-arrow"><ArrowRight aria-hidden="true" size={18} /></span>
                       </div>
                       <p className="cs-stat-label">{label}</p>
                       <p className="cs-stat-value">{count}</p>
                       <p className="cs-stat-desc">{description}</p>
-                    </article>
+                    </button>
                   ))}
                 </div>
                 {(() => {
@@ -607,7 +662,7 @@ export function AdminDashboardPage() {
                     </div>
                   </article>
                 </section>
-                <section className="cs-panel-sm cs-mt-6 cs-admin-panel-flat">
+                <section className="cs-panel-sm cs-mt-6">
                   <h2 className="cs-heading-lg-ink">Recent administrative activity</h2>
                   {data.logs.length === 0 ? <p className="cs-copy-slate cs-admin-mt-4">No administrative activity recorded.</p> : (
                     <ul className="cs-admin-log-list">

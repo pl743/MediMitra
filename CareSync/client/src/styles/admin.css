@@ -1,4 +1,4 @@
-/* Administrator Portal Dashboard, Analytics, Providers, Catalog, Audit & User Styles */
+﻿/* Administrator Portal Dashboard, Analytics, Providers, Catalog, Audit & User Styles */
 
 .cs-admin-brand-btn {
   border: 0;
@@ -14,10 +14,6 @@
 
 .cs-admin-nav-btn.cs-sidebar-link--collapsed {
   justify-content: center;
-}
-
-.cs-admin-nav-btn:not(.cs-sidebar-link--active):hover {
-  background-color: rgba(255, 255, 255, 0.08);
 }
 
 .cs-admin-header-search {
@@ -94,23 +90,25 @@
 .cs-admin-pie-wrap {
   margin-top: 1rem;
   display: flex;
-  height: 16rem;
+  min-height: 16rem;
+  flex-direction: column;
   align-items: center;
+  gap: 0.75rem;
 }
 
 .cs-admin-pie-box {
-  width: 50%;
-  height: 100%;
+  width: 100%;
+  height: 13rem;
 }
 
 .cs-admin-pie-legend {
   list-style: none;
   margin: 0;
   padding: 0;
-  width: 50%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.625rem;
 }
 
 .cs-admin-pie-item {
@@ -215,6 +213,7 @@
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-admin-table-card--mt3 {
@@ -467,6 +466,7 @@
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 1rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-admin-pager-row {
@@ -523,10 +523,11 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
 }
 
 .cs-admin-monitor-note {
@@ -537,10 +538,11 @@
 }
 
 .cs-admin-mini-stat {
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
   background-color: #ffffff;
   padding: 1rem;
+  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
 }
 
 .cs-admin-mini-stat-label {
@@ -591,7 +593,7 @@
 }
 
 .cs-admin-report-card {
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
   background-color: var(--color-slate-50);
   padding: 1rem;
@@ -658,6 +660,21 @@
 }
 
 @media (min-width: 640px) {
+  .cs-admin-pie-wrap {
+    height: 16rem;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .cs-admin-pie-box {
+    width: 50%;
+    height: 100%;
+  }
+
+  .cs-admin-pie-legend {
+    width: 50%;
+    gap: 0.75rem;
+  }
   .cs-admin-doc-controls {
     flex-direction: row;
   }
