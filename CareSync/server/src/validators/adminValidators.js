@@ -128,24 +128,30 @@ export function updateProviderSchema(raw) {
   return finishValidation(errors, data);
 }
 
+
 export function doctorVerificationSchema(raw) {
   if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
   const errors = [];
   const data = {};
 
   assignIfDefined(data, 'status', requireEnum(raw, 'status', ['verified', 'rejected'], errors));
-  assignIfDefined(data, 'providerId', validateObjectId(raw.providerId, 'providerId', errors, { optional: true }));
+  assignIfDefined(
+    data,
+    'providerId',
+    validateObjectId(raw.providerId, 'providerId', errors, { optional: true })
+  );
   assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { min: 3, max: 500 }));
 
-  // providerId is optional; Admin verifies the doctor's profile independently
-    addError(errors, 'providerId', 'A verified clinic or hospital must be assigned before approval');
-  }
+  // Doctor profile verification is independent of clinic/hospital association.
+  // Admin does not need to assign a provider to verify a doctor.
+
   if (data.status === 'rejected' && !data.reason) {
     addError(errors, 'reason', 'A rejection reason is required');
   }
 
   return finishValidation(errors, data);
 }
+
 
 export function adminAppointmentsQuerySchema(raw) {
   if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
