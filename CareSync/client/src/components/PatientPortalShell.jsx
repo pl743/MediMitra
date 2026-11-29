@@ -131,7 +131,7 @@ export function PatientPortalShell({ children }) {
             </span>
             {!sidebarCollapsed && (
               <span>
-                <span className="cs-sidebar-brand-title">CareSync</span>
+                <span className="cs-sidebar-brand-title">MediMitra</span>
                 <span className="cs-sidebar-brand-sub">Patient Portal</span>
               </span>
             )}
@@ -211,7 +211,7 @@ export function PatientPortalShell({ children }) {
                 Welcome back, {fullName}
               </p>
               <p className="cs-portal-subline">
-                {currentDate} <span aria-hidden="true">·</span> CareSync Patient Health Coordination
+                {currentDate} <span aria-hidden="true">·</span> MediMitra Patient Health Coordination
               </p>
             </div>
           </div>

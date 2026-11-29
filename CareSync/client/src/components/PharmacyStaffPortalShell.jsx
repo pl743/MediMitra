@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -226,7 +226,7 @@ export function PharmacyStaffPortalShell({ children }) {
             </span>
             {!sidebarCollapsed && (
               <span>
-                <span className="cs-sidebar-brand-title">CareSync</span>
+                <span className="cs-sidebar-brand-title">MediMitra</span>
                 <span className="cs-sidebar-brand-sub">Pharmacy Workspace</span>
               </span>
             )}
@@ -301,8 +301,8 @@ export function PharmacyStaffPortalShell({ children }) {
                 Welcome back, {fullName(user)}
               </p>
               <p className="cs-portal-subline">
-                {currentDate} <span aria-hidden="true">·</span> Pharmacy Staff{' '}
-                <span aria-hidden="true">·</span> {pharmacyName || 'CareSync Pharmacy Workspace'}
+                {currentDate} <span aria-hidden="true">┬╖</span> Pharmacy Staff{' '}
+                <span aria-hidden="true">┬╖</span> {pharmacyName || 'MediMitra Pharmacy Workspace'}
               </p>
             </div>
           </div>
@@ -344,7 +344,7 @@ export function PharmacyStaffPortalShell({ children }) {
                   <div className="cs-portal-dropdown-head">
                     <p className="cs-portal-dropdown-name">{fullName(user)}</p>
                     <p className="cs-portal-dropdown-role">
-                      Pharmacy Staff · {pharmacyName || 'Unassigned pharmacy'}
+                      Pharmacy Staff ┬╖ {pharmacyName || 'Unassigned pharmacy'}
                     </p>
                   </div>
                   <Link

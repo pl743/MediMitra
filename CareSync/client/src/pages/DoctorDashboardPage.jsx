@@ -685,7 +685,7 @@ export function DoctorDashboardPage() {
         <div className="cs-sidebar-brand-row">
           <button className="cs-sidebar-brand-link" onClick={() => { setSection('overview'); setMobileMenuOpen(false); }} type="button">
             <span className="cs-sidebar-logo"><Stethoscope aria-hidden="true" size={21} /></span>
-            {!sidebarCollapsed && <span><span className="cs-sidebar-brand-title">CareSync</span><span className="cs-sidebar-brand-sub">Doctor Workspace</span></span>}
+            {!sidebarCollapsed && <span><span className="cs-sidebar-brand-title">MediMitra</span><span className="cs-sidebar-brand-sub">Doctor Workspace</span></span>}
           </button>
           <button aria-label="Close navigation" className="cs-sidebar-close-btn" onClick={() => setMobileMenuOpen(false)} type="button"><X size={20} /></button>
         </div>
@@ -752,7 +752,7 @@ export function DoctorDashboardPage() {
             <button aria-label="Open navigation" className="cs-portal-menu-btn" onClick={() => setMobileMenuOpen(true)} type="button"><Menu size={20} /></button>
             <div className="cs-portal-heading-wrap">
               <p className="cs-portal-welcome">Welcome back, Dr. {fullName(user)}</p>
-              <p className="cs-portal-subline">{currentDate} <span aria-hidden="true">·</span> {profile?.specialty || 'CareSync Doctor Workspace'}</p>
+              <p className="cs-portal-subline">{currentDate} <span aria-hidden="true">·</span> {profile?.specialty || 'MediMitra Doctor Workspace'}</p>
             </div>
           </div>
           <div className="cs-portal-header-right">

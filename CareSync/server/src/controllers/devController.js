@@ -1,4 +1,4 @@
-import { env } from '../config/env.js';
+﻿import { env } from '../config/env.js';
 import { sendTestEmail } from '../services/emailService.js';
 
 export async function sendDevelopmentTestEmail(req, res, next) {
@@ -12,7 +12,7 @@ export async function sendDevelopmentTestEmail(req, res, next) {
       const statusCode = result.reason === 'provider_error' ? 502 : 503;
       return res.status(statusCode).json({
         success: false,
-        message: 'CareSync could not send the test email.',
+        message: 'MediMitra could not send the test email.',
       });
     }
 

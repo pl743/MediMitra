@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { FileText, Printer, Search, Send, X } from 'lucide-react';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -11,7 +11,7 @@ function doctorName(prescription) {
 
 function downloadPrescriptionSummary(prescription) {
   const lines = [
-    'CareSync — Prescription Summary (Read-Only Patient Copy)',
+    'MediMitra ΓÇö Prescription Summary (Read-Only Patient Copy)',
     `Prescribing Doctor: ${doctorName(prescription)}`,
     `Issued At: ${new Date(prescription.issuedAt).toLocaleString()}`,
     `Diagnosis: ${prescription.diagnosis}`,
@@ -19,7 +19,7 @@ function downloadPrescriptionSummary(prescription) {
     'Prescribed Medicines:',
     ...(prescription.medicines || []).map(
       (m, index) =>
-        `${index + 1}. ${m.name} — ${m.dosage} | ${m.frequency} | ${m.duration}${
+        `${index + 1}. ${m.name} ΓÇö ${m.dosage} | ${m.frequency} | ${m.duration}${
           m.instructions ? ` (${m.instructions})` : ''
         }`
     ),
@@ -161,7 +161,7 @@ export function MyPrescriptionsPage() {
                       <p className="cs-record-meta cs-record-meta--mt">
                         Issued {new Date(prescription.issuedAt).toLocaleString()}
                         {prescription.appointmentId?.bookingDetails?.slotStartTime
-                          ? ` · Consultation ${new Date(
+                          ? ` ┬╖ Consultation ${new Date(
                               prescription.appointmentId.bookingDetails.slotStartTime
                             ).toLocaleDateString()}`
                           : ''}
@@ -204,7 +204,7 @@ export function MyPrescriptionsPage() {
                       >
                         <p className="cs-rx-med-name">{medicine.name}</p>
                         <p className="cs-rx-med-dose">
-                          {medicine.dosage} · {medicine.frequency} · {medicine.duration}
+                          {medicine.dosage} ┬╖ {medicine.frequency} ┬╖ {medicine.duration}
                         </p>
                         {medicine.instructions && (
                           <p className="cs-rx-med-note">{medicine.instructions}</p>
@@ -260,7 +260,7 @@ export function MyPrescriptionsPage() {
               <select className="form-control cs-form-control-mt" onChange={(e) => setSelectedPharmacyId(e.target.value)} required value={selectedPharmacyId}>
                 <option value="">Choose pharmacy</option>
                 {pharmacies.map((p) => (
-                  <option key={p._id} value={p._id}>{p.name} · {p.address?.city}</option>
+                  <option key={p._id} value={p._id}>{p.name} ┬╖ {p.address?.city}</option>
                 ))}
               </select>
             </label>
@@ -278,7 +278,7 @@ export function MyPrescriptionsPage() {
             {orderError && <p className="cs-modal-err-text" role="alert">{orderError}</p>}
             <div className="cs-modal-footer--plain">
               <button className="btn-secondary" onClick={() => setOrderModal(null)} type="button">Cancel</button>
-              <button className="btn-primary" disabled={ordering} type="submit">{ordering ? 'Submitting…' : 'Submit Order'}</button>
+              <button className="btn-primary" disabled={ordering} type="submit">{ordering ? 'SubmittingΓÇª' : 'Submit Order'}</button>
             </div>
           </form>
         </div>

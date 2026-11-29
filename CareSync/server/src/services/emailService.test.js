@@ -94,8 +94,8 @@ describe('Resend email service', () => {
     expect(mockSend).toHaveBeenCalledWith({
       from: 'CareSync <onboarding@resend.dev>',
       to: 'owner@example.com',
-      subject: 'CareSync Email Test',
-      text: 'Your CareSync Resend email integration is working.',
+      subject: 'MediMitra Email Test',
+      text: 'Your MediMitra Resend email integration is working.',
     });
   });
 

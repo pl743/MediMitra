@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
@@ -349,7 +349,7 @@ export function AppShell() {
             </div>
           </div>
           <div className="cs-footer-bottom">
-            <p className="cs-footer-meta">© {currentYear} CareSync. All rights reserved.</p>
+            <p className="cs-footer-meta">© {currentYear} MediMitra. All rights reserved.</p>
             <p className="cs-footer-meta">Smart Healthcare Management System</p>
           </div>
         </div>

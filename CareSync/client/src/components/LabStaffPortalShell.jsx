@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   Activity,
   Bell,
@@ -82,7 +82,7 @@ export function LabStaffPortalShell({ children }) {
             </span>
             {!collapsed && (
               <span>
-                <span className="cs-sidebar-brand-title">CareSync</span>
+                <span className="cs-sidebar-brand-title">MediMitra</span>
                 <span className="cs-sidebar-brand-sub">Laboratory Portal</span>
               </span>
             )}
@@ -151,7 +151,7 @@ export function LabStaffPortalShell({ children }) {
             <div className="cs-portal-heading-wrap">
               <p className="cs-portal-welcome">{title}</p>
               <p className="cs-portal-subline">
-                {user?.firstName} {user?.lastName} · Assigned laboratory workspace
+                {user?.firstName} {user?.lastName} ┬╖ Assigned laboratory workspace
               </p>
             </div>
           </div>

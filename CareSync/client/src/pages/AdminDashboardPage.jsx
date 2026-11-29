@@ -464,7 +464,7 @@ export function AdminDashboardPage() {
         <div className="cs-sidebar-brand-row">
           <button className="cs-sidebar-brand-link cs-admin-brand-btn" onClick={() => { setSection('overview'); setMobileMenuOpen(false); }} type="button">
             <span className="cs-sidebar-logo"><ShieldCheck size={21} /></span>
-            {!sidebarCollapsed && <span><span className="cs-sidebar-brand-title">CareSync</span><span className="cs-sidebar-brand-sub">Healthcare Administration</span></span>}
+            {!sidebarCollapsed && <span><span className="cs-sidebar-brand-title">MediMitra</span><span className="cs-sidebar-brand-sub">Healthcare Administration</span></span>}
           </button>
           <button className="cs-sidebar-close-btn" onClick={() => setMobileMenuOpen(false)} type="button"><X size={20} /></button>
         </div>
@@ -508,7 +508,7 @@ export function AdminDashboardPage() {
             <button aria-label="Open navigation" className="cs-portal-menu-btn" onClick={() => setMobileMenuOpen(true)} type="button"><Menu size={20} /></button>
             <div className="cs-portal-heading-wrap">
               <p className="cs-portal-welcome">Welcome back, {adminName}</p>
-              <p className="cs-portal-subline">{currentDate} <span aria-hidden="true">·</span> CareSync Healthcare Administration</p>
+              <p className="cs-portal-subline">{currentDate} <span aria-hidden="true">·</span> MediMitra Healthcare Administration</p>
             </div>
           </div>
           <div className="cs-portal-header-right">
@@ -546,7 +546,7 @@ export function AdminDashboardPage() {
         <main className="cs-portal-main">
           <div className="cs-portal-intro">
             <p className="cs-page-kicker">{adminSections.find(([id]) => id === section)?.[1]}</p>
-            <p className="cs-page-desc">Monitor CareSync operations and platform activity.</p>
+            <p className="cs-page-desc">Monitor MediMitra operations and platform activity.</p>
           </div>
       {actionError && <p className="cs-error-inline cs-mb-5" role="alert">{actionError}</p>}
       {actionNotice && <p className="cs-notice-inline cs-mb-5" role="status">{actionNotice}</p>}
@@ -1085,7 +1085,7 @@ export function AdminDashboardPage() {
                     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
                     const anchor = document.createElement('a');
                     anchor.href = url;
-                    anchor.download = 'caresync-admin-report.csv';
+                    anchor.download = 'medimitra-admin-report.csv';
                     anchor.click();
                     URL.revokeObjectURL(url);
                   }}

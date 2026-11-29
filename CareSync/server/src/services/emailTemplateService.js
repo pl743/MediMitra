@@ -1,9 +1,9 @@
-import { env } from '../config/env.js';
+﻿import { env } from '../config/env.js';
 
 const eventContent = {
   welcome: {
-    subject: 'Welcome to CareSync',
-    heading: 'Welcome to CareSync',
+    subject: 'Welcome to MediMitra',
+    heading: 'Welcome to MediMitra',
     portalPath: '/login',
   },
   appointment_requested_patient: {
@@ -99,16 +99,16 @@ export function createEmailContent(job) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 12px">
       <tr><td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden">
-          <tr><td style="background:#087f72;padding:22px 28px;color:#fff;font-size:22px;font-weight:700">CareSync</td></tr>
+          <tr><td style="background:#087f72;padding:22px 28px;color:#fff;font-size:22px;font-weight:700">MediMitra</td></tr>
           <tr><td style="padding:28px">
             <h1 style="margin:0 0 16px;font-size:22px">${content.heading}</h1>
             <p style="margin:0 0 12px">Hello ${escapeHtml(job.data.recipientName)},</p>
             <p style="margin:0 0 18px;line-height:1.6">${escapeHtml(job.data.message)}</p>
             ${details ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#f7faf9;margin-bottom:22px">${details}</table>` : ''}
-            <a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#087f72;color:#fff;text-decoration:none;padding:12px 18px;border-radius:6px">Open CareSync</a>
-            <p style="margin:24px 0 0;color:#61717a;font-size:13px;line-height:1.5">Sign in to your CareSync portal to view your account. For your privacy, this email does not include medical records.</p>
+            <a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#087f72;color:#fff;text-decoration:none;padding:12px 18px;border-radius:6px">Open MediMitra</a>
+            <p style="margin:24px 0 0;color:#61717a;font-size:13px;line-height:1.5">Sign in to your MediMitra portal to view your account. For your privacy, this email does not include medical records.</p>
           </td></tr>
-          <tr><td style="padding:16px 28px;background:#f7faf9;color:#61717a;font-size:12px">CareSync notifications</td></tr>
+          <tr><td style="padding:16px 28px;background:#f7faf9;color:#61717a;font-size:12px">MediMitra notifications</td></tr>
         </table>
       </td></tr>
     </table>

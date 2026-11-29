@@ -1,4 +1,4 @@
-import { Provider } from '../models/Provider.js';
+﻿import { Provider } from '../models/Provider.js';
 import { User } from '../models/User.js';
 import { queueEmailSafely } from './emailOutboxService.js';
 import { logger } from '../utils/logger.js';
@@ -67,7 +67,7 @@ export async function queueWelcomeEmail(user) {
     idempotencyKey: `welcome:${user._id}`,
     data: {
       recipientName: getFullName(user),
-      message: 'Your CareSync account is ready. Sign in to manage your healthcare bookings.',
+      message: 'Your MediMitra account is ready. Sign in to manage your healthcare bookings.',
     },
   });
 }
@@ -197,7 +197,7 @@ export async function queueLabBookingStatusEmail(booking) {
     relatedRecordId: booking._id,
     idempotencyKey: `${eventType}:${booking._id}:${booking.status}:${transitionId}`,
     message: isReportReady
-      ? 'Your report is ready. Sign in to CareSync to access it securely.'
+      ? 'Your report is ready. Sign in to MediMitra to access it securely.'
       : 'Your lab booking has a new status. Sign in to view the latest details.',
     details: [
       { label: 'Laboratory', value: labName },

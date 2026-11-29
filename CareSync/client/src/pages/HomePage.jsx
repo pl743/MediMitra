@@ -133,7 +133,7 @@ export function HomePage() {
               Your Healthcare, <span className="cs-hero-title-accent">Connected and Simplified.</span>
             </h1>
             <p className="cs-hero-desc">
-              CareSync brings doctor appointments, diagnostic lab bookings, digital prescriptions, pharmacy availability, and consent-controlled medical records into one unified healthcare platform.
+              MediMitra brings doctor appointments, diagnostic lab bookings, digital prescriptions, pharmacy availability, and consent-controlled medical records into one unified healthcare platform.
             </p>
             <div className="cs-hero-actions">
               <Link className="btn-primary btn-lg btn-block" to="/register">
@@ -153,7 +153,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div aria-label="Illustration of CareSync healthcare coordination workspace" className="cs-hero-visual" role="img">
+          <div aria-label="Illustration of MediMitra healthcare coordination workspace" className="cs-hero-visual" role="img">
             <div className="cs-hero-ring" />
             <div className="cs-hero-blob" />
             <div className="cs-hero-frame">
@@ -268,7 +268,7 @@ export function HomePage() {
             <h2 className="cs-services-heading">Built with privacy and clear access boundaries</h2>
           </div>
           <p className="cs-services-subtitle">
-            CareSync enforces strict role separation and explicit patient consent before medical records are shared.
+            MediMitra enforces strict role separation and explicit patient consent before medical records are shared.
           </p>
         </div>
         <div className="cs-services-grid">
@@ -292,7 +292,7 @@ export function HomePage() {
             </span>
             <div>
               <h2 className="cs-privacy-heading">Ready to coordinate your healthcare in one place?</h2>
-              <p className="cs-privacy-text">Create your CareSync account or sign in to access your role-based portal.</p>
+              <p className="cs-privacy-text">Create your MediMitra account or sign in to access your role-based portal.</p>
             </div>
           </div>
           <div className="cs-privacy-actions">

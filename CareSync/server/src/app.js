@@ -1,4 +1,4 @@
-/**
+﻿/**
  * app.js — Express application configuration.
  *
  * This file sets up all middleware and mounts routes.
@@ -75,7 +75,7 @@ app.use(enforceCsrfOrigin);
 app.get('/api/v1/health', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'CareSync API is running',
+    message: 'MediMitra API is running',
     timestamp: new Date().toISOString(),
     environment: env.NODE_ENV,
   });

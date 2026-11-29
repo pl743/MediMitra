@@ -59,7 +59,7 @@ export function AuthForm({ mode }) {
       setError(
         getApiErrorMessage(
           requestError,
-          'We could not reach CareSync. Check that the backend is running and try again.'
+          'We could not reach MediMitra. Check that the backend is running and try again.'
         )
       );
     } finally {
@@ -83,7 +83,7 @@ export function AuthForm({ mode }) {
                 : 'A more considered way to manage your care journey.'}
             </h2>
             <p className="cs-auth-aside-copy">
-              Your CareSync account connects appointments, diagnostic lab bookings, prescriptions, and consent-controlled medical records.
+              Your MediMitra account connects appointments, diagnostic lab bookings, prescriptions, and consent-controlled medical records.
             </p>
             <ul className="cs-auth-aside-list">
               <li className="cs-auth-aside-list-item">
@@ -115,14 +115,14 @@ export function AuthForm({ mode }) {
             </Link>
           </div>
 
-          <p className="eyebrow cs-auth-kicker">{isRegister ? 'Join CareSync' : 'Welcome back'}</p>
+          <p className="eyebrow cs-auth-kicker">{isRegister ? 'Join MediMitra' : 'Welcome back'}</p>
           <h1 className="cs-auth-title">
-            {isRegister ? 'Create your account' : 'Sign in to CareSync'}
+            {isRegister ? 'Create your account' : 'Sign in to MediMitra'}
           </h1>
           <p className="cs-auth-subtitle">
             {isRegister
               ? 'Enter your details to get started. Provider accounts require administrator verification.'
-              : 'Use the email and password associated with your CareSync account.'}
+              : 'Use the email and password associated with your MediMitra account.'}
           </p>
 
           <form className="cs-auth-form" onSubmit={handleSubmit}>
@@ -290,7 +290,7 @@ export function AuthForm({ mode }) {
           </form>
 
           <p className="cs-auth-switch">
-            {isRegister ? 'Already have an account?' : 'New to CareSync?'}{' '}
+            {isRegister ? 'Already have an account?' : 'New to MediMitra?'}{' '}
             <Link className="quiet-link" to={isRegister ? '/login' : '/register'}>
               {isRegister ? 'Sign in' : 'Create an account'}
             </Link>

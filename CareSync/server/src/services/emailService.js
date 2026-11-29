@@ -1,4 +1,4 @@
-import { Resend } from 'resend';
+﻿import { Resend } from 'resend';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { createEmailContent } from './emailTemplateService.js';
@@ -85,8 +85,8 @@ export async function sendTestEmail() {
     const { data, error } = await getResendClient().emails.send({
       from: env.EMAIL_FROM,
       to: recipient,
-      subject: 'CareSync Email Test',
-      text: 'Your CareSync Resend email integration is working.',
+      subject: 'MediMitra Email Test',
+      text: 'Your MediMitra Resend email integration is working.',
     });
 
     if (error || !data?.id) {
