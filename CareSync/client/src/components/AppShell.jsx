@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
@@ -8,11 +8,20 @@ import { PharmacyStaffPortalShell } from './PharmacyStaffPortalShell.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
 
+const currentYear = new Date().getFullYear();
+
 const navigation = [
   { to: '/', label: 'Home', end: true },
   { to: '/doctors', label: 'Doctors' },
   { to: '/lab-tests', label: 'Lab tests' },
   { to: '/medicines', label: 'Medicines' },
+];
+
+const publicNavigation = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/#features', label: 'Features' },
+  { to: '/#how-it-works', label: 'How It Works' },
+  { to: '/#trust-security', label: 'About Us' },
 ];
 
 const doctorNavigation = [
@@ -92,7 +101,7 @@ export function AppShell() {
       ? [{ to: '/pharmacy', label: 'Pharmacy portal' }, { to: '/notifications', label: 'Notifications' }]
       : user
         ? [...navigation, { to: '/notifications', label: 'Notifications' }]
-    : navigation;
+    : publicNavigation;
   const navigate = useNavigate();
 
   async function handleLogout() {
@@ -170,18 +179,24 @@ export function AppShell() {
         <div className="cs-header-inner">
           <Brand />
           <nav aria-label="Main navigation" className="cs-desktop-nav">
-            {links.map((item) => (
-              <NavLink
-                className={({ isActive }) =>
-                  `cs-nav-link${isActive ? ' cs-nav-link--active' : ''}`
-                }
-                end={item.end}
-                key={item.to}
-                to={item.to}
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {links.map((item) =>
+              item.to.includes('#') ? (
+                <Link className="cs-nav-link" key={item.to} to={item.to}>
+                  {item.label}
+                </Link>
+              ) : (
+                <NavLink
+                  className={({ isActive }) =>
+                    `cs-nav-link${isActive ? ' cs-nav-link--active' : ''}`
+                  }
+                  end={item.end}
+                  key={item.to}
+                  to={item.to}
+                >
+                  {item.label}
+                </NavLink>
+              )
+            )}
           </nav>
           <div className="cs-desktop-actions">
             {user ? (
@@ -196,10 +211,10 @@ export function AppShell() {
             ) : (
               <>
                 <Link className="quiet-link cs-login-link" to="/login">
-                  Log in
+                  Login
                 </Link>
                 <Link className="btn-primary btn-header-cta" to="/register">
-                  Create account
+                  Get Started
                 </Link>
               </>
             )}
@@ -217,19 +232,25 @@ export function AppShell() {
         {isMenuOpen && (
           <nav aria-label="Mobile navigation" className="cs-mobile-nav">
             <div className="cs-mobile-nav-inner">
-              {links.map((item) => (
-                <NavLink
-                  className={({ isActive }) =>
-                    `cs-mobile-nav-link${isActive ? ' cs-mobile-nav-link--active' : ''}`
-                  }
-                  end={item.end}
-                  key={item.to}
-                  onClick={closeMenu}
-                  to={item.to}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+              {links.map((item) =>
+                item.to.includes('#') ? (
+                  <Link className="cs-mobile-nav-link" key={item.to} onClick={closeMenu} to={item.to}>
+                    {item.label}
+                  </Link>
+                ) : (
+                  <NavLink
+                    className={({ isActive }) =>
+                      `cs-mobile-nav-link${isActive ? ' cs-mobile-nav-link--active' : ''}`
+                    }
+                    end={item.end}
+                    key={item.to}
+                    onClick={closeMenu}
+                    to={item.to}
+                  >
+                    {item.label}
+                  </NavLink>
+                )
+              )}
               {user ? (
                 <>
                   <Link className="cs-mobile-nav-link" onClick={closeMenu} to={getRoleDashboardPath(user.role)}>
@@ -289,18 +310,48 @@ export function AppShell() {
 
       <footer className="cs-footer">
         <div className="cs-footer-inner">
-          <div>
-            <Brand footer />
-            <p className="cs-footer-tagline">
-              Thoughtful tools for a more connected healthcare experience.
-            </p>
-            {user?.isDemoAccount && (
-              <p className="cs-footer-demo-note" role="note">
-                Demonstration account: all records shown are fictional and are not medical advice.
+          <div className="cs-footer-grid">
+            <div>
+              <Brand footer />
+              <p className="cs-footer-tagline">
+                A unified healthcare coordination platform connecting patients, doctors, diagnostic laboratories, and pharmacies.
               </p>
-            )}
+              {user?.isDemoAccount && (
+                <p className="cs-footer-demo-note" role="note">
+                  Demonstration account: all records shown are fictional and are not medical advice.
+                </p>
+              )}
+            </div>
+            <div>
+              <p className="cs-footer-heading">Platform</p>
+              <ul className="cs-footer-links">
+                <li><Link className="cs-footer-link" to="/">Home</Link></li>
+                <li><Link className="cs-footer-link" to="/#features">Features</Link></li>
+                <li><Link className="cs-footer-link" to="/#how-it-works">How It Works</Link></li>
+                <li><Link className="cs-footer-link" to="/doctors">Find Doctors</Link></li>
+                <li><Link className="cs-footer-link" to="/lab-tests">Lab Tests</Link></li>
+                <li><Link className="cs-footer-link" to="/medicines">Medicines</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="cs-footer-heading">Account</p>
+              <ul className="cs-footer-links">
+                {user ? (
+                  <li><Link className="cs-footer-link" to={getRoleDashboardPath(user.role)}>Go to Dashboard</Link></li>
+                ) : (
+                  <>
+                    <li><Link className="cs-footer-link" to="/login">Login</Link></li>
+                    <li><Link className="cs-footer-link" to="/register">Get Started / Register</Link></li>
+                  </>
+                )}
+                <li><Link className="cs-footer-link" to="/#trust-security">Trust &amp; Security</Link></li>
+              </ul>
+            </div>
           </div>
-          <p className="cs-footer-meta">CareSync · Smart Healthcare Coordination Platform</p>
+          <div className="cs-footer-bottom">
+            <p className="cs-footer-meta">© {currentYear} CareSync. All rights reserved.</p>
+            <p className="cs-footer-meta">Smart Healthcare Management System</p>
+          </div>
         </div>
       </footer>
     </div>

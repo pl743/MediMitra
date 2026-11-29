@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Brand } from './Brand.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage } from '../services/api.js';
 import { getRoleDashboardPath } from '../utils/roleNavigation.js';
@@ -14,9 +15,12 @@ export function AuthForm({ mode }) {
     lastName: '',
     email: '',
     password: '',
+    confirmPassword: '',
     phone: '',
     role: 'patient',
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -27,6 +31,12 @@ export function AuthForm({ mode }) {
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+
+    if (isRegister && values.password !== values.confirmPassword) {
+      setError('Passwords do not match. Please enter the same password in both fields.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -62,31 +72,57 @@ export function AuthForm({ mode }) {
       <div className="cs-auth-card">
         <aside className="cs-auth-aside">
           <div>
-            <span className="cs-auth-badge">
+            <Brand footer />
+            <span className="cs-auth-badge cs-auth-badge--spaced">
               <ShieldCheck aria-hidden="true" size={24} />
             </span>
             <p className="cs-auth-aside-eyebrow">Care, connected</p>
             <h2 className="cs-auth-aside-title">
-              A more considered way to manage your care journey.
+              {isRegister
+                ? 'Start coordinating your healthcare in one place.'
+                : 'A more considered way to manage your care journey.'}
             </h2>
             <p className="cs-auth-aside-copy">
-              Your CareSync account brings your platform experience together in one place.
+              Your CareSync account connects appointments, diagnostic lab bookings, prescriptions, and consent-controlled medical records.
             </p>
+            <ul className="cs-auth-aside-list">
+              <li className="cs-auth-aside-list-item">
+                <CheckCircle2 aria-hidden="true" size={16} />
+                <span>Role-based portals for patients and providers</span>
+              </li>
+              <li className="cs-auth-aside-list-item">
+                <CheckCircle2 aria-hidden="true" size={16} />
+                <span>Record-specific patient consent controls</span>
+              </li>
+              <li className="cs-auth-aside-list-item">
+                <CheckCircle2 aria-hidden="true" size={16} />
+                <span>Secure cookie-backed session handling</span>
+              </li>
+            </ul>
           </div>
           <p className="cs-auth-aside-note">
-            Sign in only on a device you trust. Your session is managed with secure cookies.
+            Sign in only on a device you trust. Your session is managed with secure HTTP-only cookies.
           </p>
         </aside>
 
         <section className="cs-auth-panel">
-          <p className="eyebrow">{isRegister ? 'Join CareSync' : 'Welcome back'}</p>
+          <div className="cs-auth-panel-top">
+            <div className="cs-auth-mobile-brand">
+              <Brand />
+            </div>
+            <Link className="quiet-link cs-auth-back-link" to="/">
+              <ArrowLeft aria-hidden="true" size={15} /> Back to home
+            </Link>
+          </div>
+
+          <p className="eyebrow cs-auth-kicker">{isRegister ? 'Join CareSync' : 'Welcome back'}</p>
           <h1 className="cs-auth-title">
             {isRegister ? 'Create your account' : 'Sign in to CareSync'}
           </h1>
           <p className="cs-auth-subtitle">
             {isRegister
-              ? 'Enter your details to get started. Provider accounts may require verification.'
-              : 'Use the email and password associated with your account.'}
+              ? 'Enter your details to get started. Provider accounts require administrator verification.'
+              : 'Use the email and password associated with your CareSync account.'}
           </p>
 
           <form className="cs-auth-form" onSubmit={handleSubmit}>
@@ -95,6 +131,7 @@ export function AuthForm({ mode }) {
                 <label className="cs-field-label" htmlFor="firstName">
                   First name
                   <input
+                    autoCapitalize="words"
                     autoComplete="given-name"
                     className="form-control cs-field-control"
                     id="firstName"
@@ -102,14 +139,15 @@ export function AuthForm({ mode }) {
                     minLength={2}
                     name="firstName"
                     onChange={updateValue}
+                    placeholder="e.g. Aarav"
                     required
-                    autoCapitalize="words"
                     value={values.firstName}
                   />
                 </label>
                 <label className="cs-field-label" htmlFor="lastName">
                   Last name
                   <input
+                    autoCapitalize="words"
                     autoComplete="family-name"
                     className="form-control cs-field-control"
                     id="lastName"
@@ -117,8 +155,8 @@ export function AuthForm({ mode }) {
                     minLength={2}
                     name="lastName"
                     onChange={updateValue}
+                    placeholder="e.g. Kulkarni"
                     required
-                    autoCapitalize="words"
                     value={values.lastName}
                   />
                 </label>
@@ -133,6 +171,7 @@ export function AuthForm({ mode }) {
                 id="email"
                 name="email"
                 onChange={updateValue}
+                placeholder="you@example.com"
                 required
                 type="email"
                 value={values.email}
@@ -149,6 +188,7 @@ export function AuthForm({ mode }) {
                   maxLength={15}
                   name="phone"
                   onChange={updateValue}
+                  placeholder="e.g. +91 9876543210"
                   type="tel"
                   value={values.phone}
                 />
@@ -157,25 +197,65 @@ export function AuthForm({ mode }) {
 
             <label className="cs-field-label" htmlFor="password">
               Password
-              <input
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                className="form-control cs-field-control"
-                id="password"
-                maxLength={72}
-                minLength={isRegister ? 8 : 1}
-                name="password"
-                onChange={updateValue}
-                pattern={isRegister ? '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,72}' : undefined}
-                required
-                type="password"
-                value={values.password}
-              />
+              <div className="cs-password-wrap cs-field-control">
+                <input
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  className="form-control cs-password-input"
+                  id="password"
+                  maxLength={72}
+                  minLength={isRegister ? 8 : 1}
+                  name="password"
+                  onChange={updateValue}
+                  pattern={isRegister ? '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,72}' : undefined}
+                  placeholder={isRegister ? 'Create a strong password' : 'Enter your password'}
+                  required
+                  type={showPassword ? 'text' : 'password'}
+                  value={values.password}
+                />
+                <button
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="cs-password-toggle"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  type="button"
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" size={17} /> : <Eye aria-hidden="true" size={17} />}
+                </button>
+              </div>
               {isRegister && (
                 <span className="cs-field-help">
                   Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.
                 </span>
               )}
             </label>
+
+            {isRegister && (
+              <label className="cs-field-label" htmlFor="confirmPassword">
+                Confirm password
+                <div className="cs-password-wrap cs-field-control">
+                  <input
+                    autoComplete="new-password"
+                    className="form-control cs-password-input"
+                    id="confirmPassword"
+                    maxLength={72}
+                    minLength={8}
+                    name="confirmPassword"
+                    onChange={updateValue}
+                    placeholder="Re-enter your password"
+                    required
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={values.confirmPassword}
+                  />
+                  <button
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="cs-password-toggle"
+                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                    type="button"
+                  >
+                    {showConfirmPassword ? <EyeOff aria-hidden="true" size={17} /> : <Eye aria-hidden="true" size={17} />}
+                  </button>
+                </div>
+              </label>
+            )}
 
             {isRegister && (
               <label className="cs-field-label" htmlFor="role">
