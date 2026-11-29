@@ -39,6 +39,7 @@ export function DoctorProfilePage() {
 
   const profileLoading = profileResult?.doctorId !== doctorId || profileResult?.attempt !== profileAttempt;
   const doctor = profileLoading ? null : profileResult.doctor;
+  const approvedProviders = profileLoading ? [] : (profileResult.approvedProviders?.length ? profileResult.approvedProviders : (doctor?.providerId ? [doctor.providerId] : []));
   const profileError = profileLoading ? '' : profileResult.error;
   const slotsLoading = slotsResult?.doctorId !== doctorId || slotsResult?.attempt !== slotsAttempt;
   const slots = slotsLoading ? [] : slotsResult.slots;
@@ -50,7 +51,7 @@ export function DoctorProfilePage() {
       .get(`/doctors/${doctorId}`)
       .then(({ data }) => {
         if (active) {
-          setProfileResult({ doctorId, attempt: profileAttempt, doctor: data.data.doctor, error: '' });
+          setProfileResult({ doctorId, attempt: profileAttempt, doctor: data.data.doctor, approvedProviders: data.data.approvedProviders || [], error: '' });
         }
       })
       .catch((requestError) => {
@@ -240,16 +241,32 @@ export function DoctorProfilePage() {
                 <dd className="cs-detail-dd-strong">{doctor.experience} years</dd>
               </div>
             )}
-            {doctor.providerId?.name && (
+            {approvedProviders.length > 0 && (
               <div className="cs-detail-span-2">
-                <dt>Provider</dt>
-                <dd className="cs-detail-dd-strong">{doctor.providerId.name}</dd>
-                {doctor.providerId.address?.city && (
-                  <dd className="cs-detail-dd-location">
-                    <MapPin aria-hidden="true" size={14} />
-                    {[doctor.providerId.address.city, doctor.providerId.address.state].filter(Boolean).join(', ')}
-                  </dd>
-                )}
+                <dt>Approved Clinics &amp; Hospitals</dt>
+                <dd className="cs-stack-sm cs-mt-2">
+                  {approvedProviders.map((wp) => (
+                    <div className="cs-panel-sm" key={wp._id || wp.name}>
+                      <div className="cs-detail-dd-strong">
+                        {wp.name}{' '}
+                        {wp.type && (
+                          <span className="cs-pill cs-tone-teal cs-caps">{wp.type}</span>
+                        )}
+                      </div>
+                      {wp.department && (
+                        <div className="cs-copy-slate">
+                          {wp.department}{wp.designation ? ` · ${wp.designation}` : ''}
+                        </div>
+                      )}
+                      {wp.address && (
+                        <div className="cs-detail-dd-location">
+                          <MapPin aria-hidden="true" size={14} />
+                          {[wp.address.street, wp.address.city, wp.address.state, wp.address.pincode].filter(Boolean).join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </dd>
               </div>
             )}
             {doctor.languages?.length > 0 && (

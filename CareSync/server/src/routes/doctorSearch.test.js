@@ -9,6 +9,7 @@ const {
   mockProviderCountDocuments,
   mockDoctorProfileFind,
   mockDoctorProfileCountDocuments,
+  mockDoctorProviderFind,
 } = vi.hoisted(() => {
   const users = [
     {
@@ -322,6 +323,7 @@ const {
   const doctorProfileCountDocuments = vi.fn(async (filter = {}) =>
     profiles.filter((doc) => matchesFilter(doc, filter)).length
   );
+  const doctorProviderFind = vi.fn(() => makeQuery([]));
   const providerCountDocuments = vi.fn(async (filter = {}) =>
     providers.filter((doc) => matchesFilter(doc, filter)).length
   );
@@ -332,9 +334,15 @@ const {
     mockProviderCountDocuments: providerCountDocuments,
     mockDoctorProfileFind: doctorProfileFind,
     mockDoctorProfileCountDocuments: doctorProfileCountDocuments,
+    mockDoctorProviderFind: doctorProviderFind,
   };
 });
 
+vi.mock('../models/DoctorProvider.js', () => ({
+  DoctorProvider: {
+    find: mockDoctorProviderFind,
+  },
+}));
 vi.mock('../models/User.js', () => ({
   User: {
     find: mockUserFind,

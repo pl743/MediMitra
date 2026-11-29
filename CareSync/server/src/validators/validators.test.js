@@ -83,7 +83,7 @@ describe('Plain JS request validators', () => {
     expect(nullManager.data.managedBy).toBeNull();
 
     expect(updateProviderSchema({}).success).toBe(false);
-    expect(doctorVerificationSchema({ status: 'verified' }).success).toBe(false);
+    expect(doctorVerificationSchema({ status: 'verified' }).success).toBe(true);
     expect(doctorVerificationSchema({ status: 'rejected', reason: 'no' }).success).toBe(false);
     expect(doctorVerificationSchema({ status: 'verified', providerId: validId }).success).toBe(true);
   });

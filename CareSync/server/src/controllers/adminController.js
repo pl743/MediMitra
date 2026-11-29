@@ -1,6 +1,7 @@
 import { Appointment } from '../models/Appointment.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { DoctorProfile } from '../models/DoctorProfile.js';
+import { DoctorProvider } from '../models/DoctorProvider.js';
 import { ImportJob } from '../models/ImportJob.js';
 import { Inventory } from '../models/Inventory.js';
 import { LabBooking } from '../models/LabBooking.js';
@@ -209,21 +210,13 @@ export async function getDoctors(req, res, next) {
 
 export async function verifyDoctor(req, res, next) {
   try {
-    const { status, providerId, reason } = req.validatedData ?? req.body;
+    const { status, reason } = req.validatedData ?? req.body;
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
     const doctor = await User.findOne({ _id: req.params.id, role: 'doctor' });
     if (!doctor) throw new AppError('Doctor not found', 404);
     const profile = await DoctorProfile.findOne({ userId: doctor._id });
     if (status === 'verified') {
       if (!profile) throw new AppError('A doctor profile is required before verification', 409);
-      const provider = await Provider.findOne({
-        _id: providerId,
-        type: { $in: ['clinic', 'hospital'] },
-        isActive: true,
-        verificationStatus: 'verified',
-      }).select('_id');
-      if (!provider) throw new AppError('Select an active, verified clinic or hospital', 400);
-      profile.providerId = provider._id;
       profile.verificationStatus = 'verified';
       profile.rejectionReason = undefined;
       profile.verifiedAt = new Date();
@@ -247,7 +240,6 @@ export async function verifyDoctor(req, res, next) {
       resourceId: doctor._id,
       metadata: {
         status,
-        providerId: status === 'verified' ? String(providerId) : undefined,
         reason: status === 'rejected' ? reason : undefined,
       },
     });
@@ -333,11 +325,15 @@ export async function getProviders(req, res, next) {
     const filter = {};
 
     if (query.type !== undefined) {
-      const types = ['hospital', 'clinic', 'laboratory', 'pharmacy'];
-      if (typeof query.type !== 'string' || !types.includes(query.type)) {
-        throw new AppError('Invalid provider type', 400);
+      if (query.type === 'clinic_hospital') {
+        filter.type = { $in: ['clinic', 'hospital'] };
+      } else {
+        const types = ['hospital', 'clinic', 'laboratory', 'pharmacy'];
+        if (typeof query.type !== 'string' || !types.includes(query.type)) {
+          throw new AppError('Invalid provider type', 400);
+        }
+        filter.type = query.type;
       }
-      filter.type = query.type;
     }
     if (query.verificationStatus !== undefined) {
       const statuses = ['pending', 'verified', 'rejected'];
@@ -347,15 +343,73 @@ export async function getProviders(req, res, next) {
       }
       filter.verificationStatus = query.verificationStatus;
     }
+    if (query.isActive !== undefined) {
+      filter.isActive = query.isActive === 'true';
+    }
+    if (query.city) {
+      filter['address.city'] = { $regex: query.city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    }
+    if (query.state) {
+      filter['address.state'] = { $regex: query.state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    }
+    if (query.q) {
+      filter.name = { $regex: query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    }
 
-    const [providers, total] = await Promise.all([
-      Provider.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    const [providers, total, distinctCities, distinctStates] = await Promise.all([
+      Provider.find(filter)
+        .populate('createdBy', 'firstName lastName email phone')
+        .populate('verifiedBy', 'firstName lastName')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
       Provider.countDocuments(filter),
+      Provider.distinct('address.city', filter.type ? { type: filter.type } : {}),
+      Provider.distinct('address.state', filter.type ? { type: filter.type } : {}),
     ]);
+
+    const providerIds = providers.map((p) => p._id);
+    const associations = providerIds.length > 0
+      ? await DoctorProvider.find({ providerId: { $in: providerIds } })
+        .populate('doctorId', 'firstName lastName email phone')
+        .lean()
+      : [];
+
+    const creatorIds = providers.map((p) => p.createdBy?._id).filter(Boolean);
+    const doctorProfiles = creatorIds.length > 0
+      ? await DoctorProfile.find({ userId: { $in: creatorIds } })
+        .select('userId specialty experience qualifications verificationStatus')
+        .lean()
+      : [];
+    const profileByDoctorId = new Map(doctorProfiles.map((dp) => [String(dp.userId), dp]));
+
+    const assocsByProvider = new Map();
+    for (const assoc of associations) {
+      const key = String(assoc.providerId);
+      const list = assocsByProvider.get(key) || [];
+      list.push(assoc);
+      assocsByProvider.set(key, list);
+    }
+
+    const enrichedProviders = providers.map((p) => ({
+      ...p,
+      associations: assocsByProvider.get(String(p._id)) || [],
+      submittingDoctorProfile: p.createdBy?._id
+        ? profileByDoctorId.get(String(p.createdBy._id)) || null
+        : null,
+    }));
 
     res.status(200).json({
       success: true,
-      data: { providers, pagination: { page, limit, total, pages: Math.ceil(total / limit) } },
+      data: {
+        providers: enrichedProviders,
+        filterOptions: {
+          cities: distinctCities.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+          states: distinctStates.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+        },
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      },
     });
   } catch (error) {
     next(error);
@@ -364,18 +418,52 @@ export async function getProviders(req, res, next) {
 
 export async function verifyProvider(req, res, next) {
   try {
-    const { status } = req.validatedData ?? req.body;
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid provider ID format', 400);
+    const { status, reason } = req.validatedData ?? req.body;
 
     const provider = await Provider.findById(req.params.id);
     if (!provider) throw new AppError('Provider not found', 404);
     if (provider.verificationStatus === status) {
       throw new AppError(`Provider is already ${status}`, 409);
     }
+    if (status === 'rejected' && ['clinic', 'hospital'].includes(provider.type) && !reason?.trim()) {
+      throw new AppError('A rejection reason is required when rejecting a clinic or hospital', 400);
+    }
 
     provider.verificationStatus = status;
     provider.verifiedAt = status === 'verified' ? new Date() : undefined;
     provider.verifiedBy = status === 'verified' ? req.user.id : undefined;
+    provider.rejectionReason = status === 'rejected' ? (reason?.trim() || undefined) : undefined;
+    if (status === 'verified') {
+      provider.isActive = true;
+    }
     await provider.save();
+
+    if (status === 'verified') {
+      await DoctorProvider.updateMany(
+        { providerId: provider._id, status: { $in: ['pending', 'rejected'] } },
+        {
+          $set: {
+            status: 'active',
+            reviewedBy: req.user.id,
+            reviewedAt: new Date(),
+          },
+          $unset: { rejectionReason: 1 },
+        }
+      );
+    } else if (status === 'rejected') {
+      await DoctorProvider.updateMany(
+        { providerId: provider._id, status: { $in: ['pending', 'active'] } },
+        {
+          $set: {
+            status: 'rejected',
+            rejectionReason: reason?.trim() || undefined,
+            reviewedBy: req.user.id,
+            reviewedAt: new Date(),
+          },
+        }
+      );
+    }
 
     if (provider.managedBy) {
       await User.findOneAndUpdate({
@@ -383,11 +471,99 @@ export async function verifyProvider(req, res, next) {
         role: { $ne: 'doctor' },
       }, { isVerified: status === 'verified' }, { runValidators: true });
     }
+
+    // Notify submitting / associated doctors
+    try {
+      const assocDoctors = await DoctorProvider.find({ providerId: provider._id }).distinct('doctorId');
+      const recipientIds = new Set(assocDoctors.map(String));
+      if (provider.createdBy) recipientIds.add(String(provider.createdBy));
+
+      await Promise.all(
+        [...recipientIds].map((userId) =>
+          createNotification({
+            userId,
+            type: status === 'verified' ? 'provider_approved' : 'provider_rejected',
+            title: status === 'verified' ? `${provider.name} Approved` : `${provider.name} Rejected`,
+            message:
+              status === 'verified'
+                ? `Your ${provider.type} "${provider.name}" has been approved by Admin and is now active.`
+                : `Your ${provider.type} "${provider.name}" was rejected. Reason: ${reason?.trim() || 'Please review details and resubmit.'}`,
+            relatedModel: 'Provider',
+            relatedId: provider._id,
+          })
+        )
+      );
+    } catch (notifyError) {
+      logger.error(
+        { error: notifyError.message, providerId: String(provider._id) },
+        'Provider verification updated, but notification failed'
+      );
+    }
+
     await writeAuditLog(req, {
       action: 'admin.verify_provider',
       resourceType: 'Provider',
       resourceId: provider._id,
-      metadata: { status },
+      metadata: { status, reason: status === 'rejected' ? reason : undefined },
+    });
+
+    res.status(200).json({ success: true, data: { provider } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProviderStatus(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid provider ID format', 400);
+    const { isActive } = req.validatedData ?? req.body;
+
+    const provider = await Provider.findById(req.params.id);
+    if (!provider) throw new AppError('Provider not found', 404);
+
+    provider.isActive = isActive;
+    await provider.save();
+
+    if (!isActive) {
+      await DoctorProvider.updateMany(
+        { providerId: provider._id, status: 'active' },
+        { $set: { status: 'inactive' } }
+      );
+      try {
+        const assocDoctors = await DoctorProvider.find({ providerId: provider._id }).distinct('doctorId');
+        const recipientIds = new Set(assocDoctors.map(String));
+        if (provider.createdBy) recipientIds.add(String(provider.createdBy));
+
+        await Promise.all(
+          [...recipientIds].map((userId) =>
+            createNotification({
+              userId,
+              type: 'provider_deactivated',
+              title: `${provider.name} Deactivated`,
+              message: `Your ${provider.type} "${provider.name}" has been deactivated by Admin.`,
+              relatedModel: 'Provider',
+              relatedId: provider._id,
+            })
+          )
+        );
+      } catch (notifyError) {
+        logger.error(
+          { error: notifyError.message, providerId: String(provider._id) },
+          'Provider deactivated, but notification failed'
+        );
+      }
+    } else if (provider.verificationStatus === 'verified') {
+      await DoctorProvider.updateMany(
+        { providerId: provider._id, status: 'inactive' },
+        { $set: { status: 'active' } }
+      );
+    }
+
+    await writeAuditLog(req, {
+      action: 'admin.update_provider_status',
+      resourceType: 'Provider',
+      resourceId: provider._id,
+      metadata: { isActive },
     });
 
     res.status(200).json({ success: true, data: { provider } });

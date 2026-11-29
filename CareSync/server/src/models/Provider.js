@@ -42,8 +42,13 @@ const providerSchema = new mongoose.Schema(
     website: { type: String, trim: true },
     description: { type: String, maxlength: 500 },
     operatingHours: { type: String }, // e.g., "Mon-Sat 9AM-6PM"
-    // The user account that manages this provider
+    // The user account that manages this provider (lab staff / pharmacist)
     managedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    // The doctor who submitted this clinic or hospital
+    createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
@@ -52,6 +57,16 @@ const providerSchema = new mongoose.Schema(
       type: String,
       enum: ['pending', 'verified', 'rejected'],
       default: 'pending',
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+    registrationDocument: {
+      type: String,
+      trim: true,
+      maxlength: 500,
     },
     verifiedAt: Date,
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -62,7 +77,9 @@ const providerSchema = new mongoose.Schema(
 
 // Indexes for directory search
 providerSchema.index({ type: 1, 'address.city': 1 });
+providerSchema.index({ 'address.state': 1 });
 providerSchema.index({ name: 'text', 'address.city': 'text' });
 providerSchema.index({ verificationStatus: 1 });
+providerSchema.index({ createdBy: 1 });
 
 export const Provider = mongoose.model('Provider', providerSchema);

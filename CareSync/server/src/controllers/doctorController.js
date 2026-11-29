@@ -4,6 +4,7 @@
  */
 
 import { DoctorProfile } from '../models/DoctorProfile.js';
+import { DoctorProvider } from '../models/DoctorProvider.js';
 import { DoctorSlot } from '../models/DoctorSlot.js';
 import { Provider } from '../models/Provider.js';
 import { User } from '../models/User.js';
@@ -92,6 +93,7 @@ export async function getDoctors(req, res, next) {
     const specialty = normalizeText(req.query.specialty);
     const providerName = normalizeText(req.query.providerName);
     const city = normalizeText(req.query.city);
+    const state = normalizeText(req.query.state);
     const acceptingPatients = req.query.acceptingPatients;
     const maxFee = req.query.maxFee;
 
@@ -142,14 +144,32 @@ export async function getDoctors(req, res, next) {
     };
     if (providerName) providerFilter.name = flexibleRegex(providerName);
     if (city) providerFilter['address.city'] = flexibleRegex(city);
+    if (state) providerFilter['address.state'] = flexibleRegex(state);
 
     const [eligibleUserIds, eligibleProviderIds] = await Promise.all([
       User.find(userFilter).distinct('_id'),
       Provider.find(providerFilter).distinct('_id'),
     ]);
 
+    const activeAssocDoctorIds = eligibleProviderIds.length > 0
+      ? await DoctorProvider.find({
+        providerId: { $in: eligibleProviderIds },
+        status: 'active',
+        doctorId: { $in: eligibleUserIds },
+      }).distinct('doctorId')
+      : [];
     profileFilter.userId = { $in: eligibleUserIds };
-    profileFilter.providerId = { $in: eligibleProviderIds };
+    if (activeAssocDoctorIds.length > 0) {
+      andClauses.push({
+        $or: [
+          { providerId: { $in: eligibleProviderIds } },
+          { userId: { $in: activeAssocDoctorIds } },
+        ],
+      });
+    } else {
+        if (activeAssocDoctorIds.length === 0) profileFilter.providerId = { $in: eligibleProviderIds };
+    }
+      if (activeAssocDoctorIds.length === 0) profileFilter.providerId = { $in: eligibleProviderIds };
     if (andClauses.length > 0) {
       profileFilter.$and = andClauses;
     }
@@ -168,7 +188,7 @@ export async function getDoctors(req, res, next) {
     res.status(200).json({
       success: true,
       data: {
-        doctors,
+        doctors: await enrichDoctorsWithProviders(doctors),
         pagination: {
           page: pageNum,
           limit: limitNum,
@@ -191,16 +211,21 @@ export async function getDoctorFilterOptions(req, res, next) {
         isActive: true,
         verificationStatus: 'verified',
       })
-        .select('_id name type address.city')
+        .select('_id name type address.city address.state')
         .sort({ name: 1 })
         .lean(),
     ]);
 
     const providerIds = eligibleProviders.map((provider) => provider._id);
+    const assocDocIdsForFilter = providerIds.length > 0
+      ? await DoctorProvider.find({ status: 'active', providerId: { $in: providerIds }, doctorId: { $in: eligibleUserIds } }).distinct('doctorId')
+      : [];
     const profiles = await DoctorProfile.find({
       verificationStatus: 'verified',
       userId: { $in: eligibleUserIds },
-      providerId: { $in: providerIds },
+      ...(assocDocIdsForFilter.length > 0
+        ? { $or: [{ providerId: { $in: providerIds } }, { userId: { $in: assocDocIdsForFilter } }] }
+        : { providerId: { $in: providerIds } }),
     })
       .select('specialty')
       .lean();
@@ -214,10 +239,15 @@ export async function getDoctorFilterOptions(req, res, next) {
     }
 
     const cityMap = new Map();
+    const stateMap = new Map();
     for (const provider of eligibleProviders) {
       const cityVal = normalizeText(provider.address?.city);
       if (cityVal && !cityMap.has(cityVal.toLowerCase())) {
         cityMap.set(cityVal.toLowerCase(), cityVal);
+      }
+      const stateVal = normalizeText(provider.address?.state);
+      if (stateVal && !stateMap.has(stateVal.toLowerCase())) {
+        stateMap.set(stateVal.toLowerCase(), stateVal);
       }
     }
 
@@ -226,6 +256,7 @@ export async function getDoctorFilterOptions(req, res, next) {
       data: {
         specialties: [...specialtyMap.values()].sort((a, b) => a.localeCompare(b)),
         cities: [...cityMap.values()].sort((a, b) => a.localeCompare(b)),
+        states: [...stateMap.values()].sort((a, b) => a.localeCompare(b)),
         clinics: eligibleProviders.map((p) => ({
           _id: p._id,
           name: p.name,
@@ -243,6 +274,7 @@ export async function getClinics(req, res, next) {
   try {
     const q = normalizeText(req.query.q);
     const city = normalizeText(req.query.city);
+    const state = normalizeText(req.query.state);
     const department = normalizeText(req.query.department || req.query.specialty);
     const type = normalizeText(req.query.type).toLowerCase();
 
@@ -257,6 +289,7 @@ export async function getClinics(req, res, next) {
 
     if (q) providerFilter.name = flexibleRegex(q);
     if (city) providerFilter['address.city'] = flexibleRegex(city);
+    if (state) providerFilter['address.state'] = flexibleRegex(state);
 
     const eligibleUserIds = await User.find({
       role: 'doctor',
@@ -297,6 +330,26 @@ export async function getClinics(req, res, next) {
         .lean()
       : [];
 
+    const assocRecords = clinicIds.length > 0
+      ? await DoctorProvider.find({
+        status: 'active',
+        providerId: { $in: clinicIds },
+        doctorId: { $in: eligibleUserIds },
+      })
+        .populate('doctorId', 'firstName lastName')
+        .lean()
+      : [];
+    const assocDoctorIds = assocRecords.map((a) => a.doctorId?._id).filter(Boolean);
+    const assocProfiles = assocDoctorIds.length > 0
+      ? await DoctorProfile.find({
+        verificationStatus: 'verified',
+        userId: { $in: assocDoctorIds },
+      })
+        .select('userId specialty qualifications consultationFee acceptingPatients')
+        .lean()
+      : [];
+    const assocProfileByUser = new Map(assocProfiles.map((p) => [String(p.userId), p]));
+
     const doctorsByClinic = new Map();
     for (const profile of doctorProfiles) {
       if (!profile.userId) continue;
@@ -310,6 +363,26 @@ export async function getClinics(req, res, next) {
         qualifications: profile.qualifications || [],
         consultationFee: profile.consultationFee,
         acceptingPatients: profile.acceptingPatients !== false,
+      });
+      doctorsByClinic.set(key, list);
+    }
+
+    for (const assoc of assocRecords) {
+      if (!assoc.doctorId?._id) continue;
+      const prof = assocProfileByUser.get(String(assoc.doctorId._id));
+      if (!prof) continue;
+      const key = String(assoc.providerId);
+      const list = doctorsByClinic.get(key) || [];
+      if (list.some((d) => String(d.userId) === String(assoc.doctorId._id))) continue;
+      list.push({
+        _id: prof._id,
+        userId: assoc.doctorId._id,
+        name: `Dr. ${assoc.doctorId.firstName || ''} ${assoc.doctorId.lastName || ''}`.trim(),
+        specialty: assoc.department || prof.specialty,
+        designation: assoc.designation,
+        qualifications: prof.qualifications || [],
+        consultationFee: prof.consultationFee,
+        acceptingPatients: prof.acceptingPatients !== false,
       });
       doctorsByClinic.set(key, list);
     }
@@ -348,23 +421,28 @@ export async function getClinics(req, res, next) {
 export async function getDoctorById(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
-    const profile = await DoctorProfile.findOne({ userId: req.params.id })
-      .populate('userId', 'firstName lastName email phone isActive isVerified')
-      .populate('providerId', 'name address phone operatingHours type isActive verificationStatus');
+    const [profile, activeAssocs] = await Promise.all([
+      DoctorProfile.findOne({ userId: req.params.id })
+        .populate('userId', 'firstName lastName email phone isActive isVerified')
+        .populate('providerId', 'name address phone operatingHours type isActive verificationStatus'),
+      DoctorProvider.find({ doctorId: req.params.id, status: 'active' })
+        .populate('providerId', 'name address phone operatingHours type isActive verificationStatus')
+        .lean(),
+    ]);
+
+    const approvedProviders = collectApprovedProviders(profile, activeAssocs);
 
     if (
       !profile ||
       !profile.userId?.isActive ||
       !profile.userId?.isVerified ||
       profile.verificationStatus !== 'verified' ||
-      !profile.providerId?.isActive ||
-      profile.providerId?.verificationStatus !== 'verified'
-      || !['clinic', 'hospital'].includes(profile.providerId?.type)
+      approvedProviders.length === 0
     ) {
       throw new AppError('Doctor not found', 404);
     }
 
-    res.status(200).json({ success: true, data: { doctor: profile } });
+    res.status(200).json({ success: true, data: { doctor: profile, approvedProviders } });
   } catch (error) {
     next(error);
   }
@@ -373,17 +451,21 @@ export async function getDoctorById(req, res, next) {
 export async function getDoctorSlots(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid doctor ID format', 400);
-    const profile = await DoctorProfile.findOne({ userId: req.params.id })
-      .populate('userId', 'isActive isVerified')
-      .populate('providerId', 'type isActive verificationStatus');
+    const [profile, activeAssocs] = await Promise.all([
+      DoctorProfile.findOne({ userId: req.params.id })
+        .populate('userId', 'isActive isVerified')
+        .populate('providerId', 'type isActive verificationStatus'),
+      DoctorProvider.find({ doctorId: req.params.id, status: 'active' })
+        .populate('providerId', 'type isActive verificationStatus')
+        .lean(),
+    ]);
+    const approvedProviders = collectApprovedProviders(profile, activeAssocs);
     if (
       !profile ||
       !profile.userId?.isActive ||
       !profile.userId?.isVerified ||
       profile.verificationStatus !== 'verified' ||
-      !profile.providerId?.isActive ||
-      profile.providerId?.verificationStatus !== 'verified'
-      || !['clinic', 'hospital'].includes(profile.providerId?.type)
+      approvedProviders.length === 0
     ) {
       throw new AppError('Doctor not found', 404);
     }
@@ -497,12 +579,23 @@ export async function createSlots(req, res, next) {
       User.findOne({ _id: doctorId, role: 'doctor', isActive: true, isVerified: true }).select('_id'),
       DoctorProfile.findOne({ userId: doctorId }),
     ]);
-    if (!profile?.providerId) throw new AppError('Doctor profile and provider assignment are required', 404);
+    if (!profile) throw new AppError('Doctor profile is required', 404);
     if (!doctor || profile.verificationStatus !== 'verified') {
       throw new AppError('Doctor verification is required before publishing availability', 403);
     }
+    const requestedProviderId = req.validatedData.providerId || profile.providerId;
+    if (!requestedProviderId) {
+      throw new AppError('Doctor profile and provider assignment are required', 404);
+    }
+    const isPrimaryProvider = profile.providerId && String(profile.providerId) === String(requestedProviderId);
+    const hasActiveAssoc = isPrimaryProvider
+      ? true
+      : Boolean(await DoctorProvider.findOne({ doctorId, providerId: requestedProviderId, status: 'active' }).select('_id'));
+    if (!hasActiveAssoc) {
+      throw new AppError('You are not actively associated with the selected clinic or hospital', 403);
+    }
     const provider = await Provider.findOne({
-      _id: profile.providerId,
+      _id: requestedProviderId,
       type: { $in: ['clinic', 'hospital'] },
       isActive: true,
       verificationStatus: 'verified',
@@ -511,7 +604,7 @@ export async function createSlots(req, res, next) {
 
     const slotDocs = slots.map((s) => ({
       doctorId,
-      providerId: profile.providerId,
+      providerId: provider._id,
       startTime: new Date(s.startTime),
       endTime: new Date(s.endTime),
     }));
@@ -625,6 +718,324 @@ export async function updateDoctorProfile(req, res, next) {
     await profile.save();
     const user = await User.findById(req.user.id).select('firstName lastName email phone role isVerified');
     res.status(200).json({ success: true, data: { profile, user } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+function collectApprovedProviders(profile, activeAssocs = []) {
+  const list = [];
+  const seen = new Set();
+
+  for (const assoc of activeAssocs) {
+    const p = assoc?.providerId;
+    if (!p || !p.isActive || p.verificationStatus !== 'verified' || !['clinic', 'hospital'].includes(p.type)) {
+      continue;
+    }
+    const id = String(p._id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    list.push({
+      _id: p._id,
+      name: p.name,
+      type: p.type,
+      address: p.address,
+      phone: p.phone,
+      operatingHours: p.operatingHours,
+      department: assoc.department,
+      designation: assoc.designation,
+    });
+  }
+
+  const primary = profile?.providerId;
+  if (
+    primary &&
+    primary.isActive &&
+    primary.verificationStatus === 'verified' &&
+    ['clinic', 'hospital'].includes(primary.type) &&
+    !seen.has(String(primary._id))
+  ) {
+    list.unshift({
+      _id: primary._id,
+      name: primary.name,
+      type: primary.type,
+      address: primary.address,
+      phone: primary.phone,
+      operatingHours: primary.operatingHours,
+    });
+  }
+
+  return list;
+}
+
+async function enrichDoctorsWithProviders(doctors) {
+  const doctorUserIds = doctors.map((d) => d.userId?._id).filter(Boolean);
+  const activeAssocs = doctorUserIds.length > 0
+    ? await DoctorProvider.find({ doctorId: { $in: doctorUserIds }, status: 'active' })
+      .populate('providerId', 'name type address phone operatingHours verificationStatus isActive')
+      .lean()
+    : [];
+
+  const assocsByDoctor = new Map();
+  for (const assoc of activeAssocs) {
+    const key = String(assoc.doctorId);
+    const arr = assocsByDoctor.get(key) || [];
+    arr.push(assoc);
+    assocsByDoctor.set(key, arr);
+  }
+
+  return doctors.map((doc) => {
+    const uid = String(doc.userId?._id || '');
+    return {
+      ...doc,
+      approvedProviders: collectApprovedProviders(doc, assocsByDoctor.get(uid) || []),
+    };
+  });
+}
+
+function buildDuplicateProviderQuery({ name, address }, excludeId = null) {
+  const query = {
+    type: { $in: ['clinic', 'hospital'] },
+    name: { $regex: `^${escapeRegex(normalizeText(name))}$`, $options: 'i' },
+    'address.city': { $regex: `^${escapeRegex(normalizeText(address.city))}$`, $options: 'i' },
+    'address.state': { $regex: `^${escapeRegex(normalizeText(address.state))}$`, $options: 'i' },
+    'address.pincode': normalizeText(address.pincode),
+  };
+  if (excludeId) {
+    query._id = { $ne: excludeId };
+  }
+  return query;
+}
+
+export async function getMyProviders(req, res, next) {
+  try {
+    const [associations, profile] = await Promise.all([
+      DoctorProvider.find({ doctorId: req.user.id })
+        .populate(
+          'providerId',
+          'name type address phone description registrationDocument verificationStatus rejectionReason isActive createdBy verifiedAt createdAt updatedAt'
+        )
+        .sort({ updatedAt: -1 })
+        .lean(),
+      DoctorProfile.findOne({ userId: req.user.id })
+        .populate(
+          'providerId',
+          'name type address phone description registrationDocument verificationStatus rejectionReason isActive createdBy verifiedAt createdAt updatedAt'
+        )
+        .lean(),
+    ]);
+
+    const items = associations
+      .filter((assoc) => assoc.providerId)
+      .map((assoc) => ({
+        _id: assoc._id,
+        provider: assoc.providerId,
+        department: assoc.department,
+        designation: assoc.designation || '',
+        registrationDocument: assoc.registrationDocument || assoc.providerId.registrationDocument || '',
+        associationStatus: assoc.status,
+        rejectionReason: assoc.providerId.rejectionReason || assoc.rejectionReason || '',
+        isOwner: String(assoc.providerId.createdBy || '') === String(req.user.id),
+        createdAt: assoc.createdAt,
+        updatedAt: assoc.updatedAt,
+      }));
+
+    if (
+      profile?.providerId &&
+      ['clinic', 'hospital'].includes(profile.providerId.type) &&
+      !items.some((item) => String(item.provider._id) === String(profile.providerId._id))
+    ) {
+      items.push({
+        _id: `primary-${profile.providerId._id}`,
+        provider: profile.providerId,
+        department: profile.specialty || 'General',
+        designation: 'Primary Practice',
+        registrationDocument: profile.providerId.registrationDocument || '',
+        associationStatus:
+          profile.providerId.isActive && profile.providerId.verificationStatus === 'verified'
+            ? 'active'
+            : profile.providerId.verificationStatus,
+        rejectionReason: profile.providerId.rejectionReason || '',
+        isOwner: String(profile.providerId.createdBy || '') === String(req.user.id),
+        createdAt: profile.providerId.createdAt,
+        updatedAt: profile.providerId.updatedAt,
+      });
+    }
+
+    res.status(200).json({ success: true, data: { providers: items } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function submitMyProvider(req, res, next) {
+  try {
+    const {
+      name,
+      type,
+      address,
+      phone,
+      description,
+      department,
+      designation,
+      registrationDocument,
+    } = req.validatedData;
+
+    const existingProvider = await Provider.findOne(buildDuplicateProviderQuery({ name, address }));
+    if (existingProvider) {
+      const existingAssoc = await DoctorProvider.findOne({
+        doctorId: req.user.id,
+        providerId: existingProvider._id,
+      });
+      if (existingAssoc) {
+        throw new AppError(
+          'You have already submitted or been associated with this clinic or hospital.',
+          409
+        );
+      }
+
+      const association = await DoctorProvider.create({
+        doctorId: req.user.id,
+        providerId: existingProvider._id,
+        department,
+        designation,
+        registrationDocument,
+        status: 'pending',
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Linked to existing clinic/hospital and submitted for Admin approval.',
+        data: { provider: existingProvider, association, reusedExistingProvider: true },
+      });
+    }
+
+    const provider = await Provider.create({
+      name,
+      type,
+      address,
+      phone,
+      description,
+      registrationDocument,
+      createdBy: req.user.id,
+      verificationStatus: 'pending',
+      isActive: true,
+    });
+
+    const association = await DoctorProvider.create({
+      doctorId: req.user.id,
+      providerId: provider._id,
+      department,
+      designation,
+      registrationDocument,
+      status: 'pending',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Clinic/Hospital submitted for Admin approval.',
+      data: { provider, association, reusedExistingProvider: false },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateMyProvider(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid provider ID format', 400);
+
+    const [provider, association] = await Promise.all([
+      Provider.findById(req.params.id),
+      DoctorProvider.findOne({ doctorId: req.user.id, providerId: req.params.id }),
+    ]);
+
+    if (!provider || !association) {
+      throw new AppError('Clinic or hospital submission not found', 404);
+    }
+    if (String(provider.createdBy || '') !== String(req.user.id)) {
+      throw new AppError('You can only edit clinics or hospitals that you submitted', 403);
+    }
+    if (!['pending', 'rejected'].includes(provider.verificationStatus)) {
+      throw new AppError('Approved clinics or hospitals cannot be edited directly', 403);
+    }
+
+    const data = req.validatedData;
+    const nextName = data.name ?? provider.name;
+    const nextAddress = {
+      street: data.address?.street ?? provider.address?.street,
+      city: data.address?.city ?? provider.address?.city,
+      state: data.address?.state ?? provider.address?.state,
+      pincode: data.address?.pincode ?? provider.address?.pincode,
+    };
+
+    const duplicate = await Provider.findOne(
+      buildDuplicateProviderQuery({ name: nextName, address: nextAddress }, provider._id)
+    ).select('_id');
+    if (duplicate) {
+      throw new AppError('Another clinic or hospital with this name and location already exists', 409);
+    }
+
+    if (data.name !== undefined) provider.name = data.name;
+    if (data.type !== undefined) provider.type = data.type;
+    if (data.address !== undefined) provider.address = nextAddress;
+    if (data.phone !== undefined) provider.phone = data.phone;
+    if (data.description !== undefined) provider.description = data.description;
+    if (data.registrationDocument !== undefined) provider.registrationDocument = data.registrationDocument;
+
+    if (data.department !== undefined) association.department = data.department;
+    if (data.designation !== undefined) association.designation = data.designation;
+    if (data.registrationDocument !== undefined) association.registrationDocument = data.registrationDocument;
+
+    await Promise.all([provider.save(), association.save()]);
+
+    res.status(200).json({
+      success: true,
+      message: 'Submission updated successfully.',
+      data: { provider, association },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resubmitMyProvider(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid provider ID format', 400);
+
+    const [provider, association] = await Promise.all([
+      Provider.findById(req.params.id),
+      DoctorProvider.findOne({ doctorId: req.user.id, providerId: req.params.id }),
+    ]);
+
+    if (!provider || !association) {
+      throw new AppError('Clinic or hospital submission not found', 404);
+    }
+    if (String(provider.createdBy || '') !== String(req.user.id)) {
+      throw new AppError('You can only resubmit clinics or hospitals that you submitted', 403);
+    }
+    if (provider.verificationStatus !== 'rejected') {
+      throw new AppError('Only rejected submissions can be resubmitted', 409);
+    }
+
+    provider.verificationStatus = 'pending';
+    provider.rejectionReason = undefined;
+    provider.verifiedAt = undefined;
+    provider.verifiedBy = undefined;
+
+    association.status = 'pending';
+    association.rejectionReason = undefined;
+    association.reviewedAt = undefined;
+    association.reviewedBy = undefined;
+
+    await Promise.all([provider.save(), association.save()]);
+
+    res.status(200).json({
+      success: true,
+      message: 'Submission resubmitted for Admin approval.',
+      data: { provider, association },
+    });
   } catch (error) {
     next(error);
   }

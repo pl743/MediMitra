@@ -1,6 +1,7 @@
 import { Appointment } from '../models/Appointment.js';
 import { DoctorSlot } from '../models/DoctorSlot.js';
 import { DoctorProfile } from '../models/DoctorProfile.js';
+import { DoctorProvider } from '../models/DoctorProvider.js';
 import { AppError } from '../utils/AppError.js';
 import { createNotification } from '../services/notificationService.js';
 import { addJourneyEvent } from '../services/careJourneyService.js';
@@ -36,14 +37,20 @@ export async function bookAppointment(req, res, next) {
         .populate('userId', 'firstName lastName role isActive isVerified')
         .populate('providerId', 'name type isActive verificationStatus');
 
+      const activeAssoc = doctorProfile && String(doctorProfile.providerId?._id) !== String(slot.providerId)
+        ? await DoctorProvider.findOne({ doctorId: slot.doctorId, providerId: slot.providerId, status: 'active' })
+          .populate('providerId', 'name type isActive verificationStatus')
+        : null;
+      const effectiveProvider = String(doctorProfile?.providerId?._id) === String(slot.providerId)
+        ? doctorProfile?.providerId
+        : activeAssoc?.providerId;
       const verifiedDoctor = doctorProfile?.verificationStatus === 'verified'
         && doctorProfile.userId?.role === 'doctor'
         && doctorProfile.userId?.isActive
         && doctorProfile.userId?.isVerified
-        && doctorProfile.providerId?.isActive
-        && doctorProfile.providerId?.verificationStatus === 'verified'
-        && ['clinic', 'hospital'].includes(doctorProfile.providerId?.type)
-        && String(doctorProfile.providerId?._id) === String(slot.providerId);
+        && effectiveProvider?.isActive
+        && effectiveProvider?.verificationStatus === 'verified'
+        && ['clinic', 'hospital'].includes(effectiveProvider?.type);
       if (!verifiedDoctor) {
         throw new AppError('This doctor is not accepting public appointments', 409);
       }
@@ -61,7 +68,7 @@ export async function bookAppointment(req, res, next) {
           doctorName: doctorProfile?.userId
             ? `${doctorProfile.userId.firstName} ${doctorProfile.userId.lastName}`
             : 'Doctor',
-          providerName: doctorProfile?.providerId?.name,
+          providerName: effectiveProvider?.name,
           consultationFee: doctorProfile?.consultationFee,
         },
       });

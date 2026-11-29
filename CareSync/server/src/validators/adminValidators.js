@@ -16,6 +16,7 @@ import {
 
 const ROLES = ['patient', 'doctor', 'lab_staff', 'pharmacist', 'admin'];
 const PROVIDER_TYPES = ['hospital', 'clinic', 'laboratory', 'pharmacy'];
+const ADMIN_PROVIDER_FILTER_TYPES = [...PROVIDER_TYPES, 'clinic_hospital'];
 const VERIFICATION_STATUSES = ['pending', 'verified', 'rejected'];
 
 export function adminListSchema(raw) {
@@ -25,13 +26,15 @@ export function adminListSchema(raw) {
 
   assignIfDefined(data, 'role', validateEnum(raw.role, 'role', ROLES, errors));
   assignIfDefined(data, 'isActive', validateEnum(raw.isActive, 'isActive', ['true', 'false'], errors));
-  assignIfDefined(data, 'type', validateEnum(raw.type, 'type', PROVIDER_TYPES, errors));
+  assignIfDefined(data, 'type', validateEnum(raw.type, 'type', ADMIN_PROVIDER_FILTER_TYPES, errors));
   assignIfDefined(
     data,
     'verificationStatus',
     validateEnum(raw.verificationStatus, 'verificationStatus', VERIFICATION_STATUSES, errors)
   );
   assignIfDefined(data, 'action', optionalString(raw, 'action', errors, { min: 1, max: 100 }));
+  assignIfDefined(data, 'city', optionalString(raw, 'city', errors, { max: 80 }));
+  assignIfDefined(data, 'state', optionalString(raw, 'state', errors, { max: 80 }));
   assignIfDefined(data, 'q', optionalString(raw, 'q', errors, { max: 100 }));
   assignIfDefined(data, 'from', optionalString(raw, 'from', errors, { trim: false, datetime: true }));
   assignIfDefined(data, 'to', optionalString(raw, 'to', errors, { trim: false, datetime: true }));
@@ -57,6 +60,7 @@ export function providerVerificationSchema(raw) {
   const data = {};
 
   assignIfDefined(data, 'status', requireEnum(raw, 'status', ['verified', 'rejected'], errors));
+  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { min: 3, max: 500 }));
 
   return finishValidation(errors, data);
 }
@@ -133,7 +137,7 @@ export function doctorVerificationSchema(raw) {
   assignIfDefined(data, 'providerId', validateObjectId(raw.providerId, 'providerId', errors, { optional: true }));
   assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { min: 3, max: 500 }));
 
-  if (data.status === 'verified' && !data.providerId) {
+  // providerId is optional; Admin verifies the doctor's profile independently
     addError(errors, 'providerId', 'A verified clinic or hospital must be assigned before approval');
   }
   if (data.status === 'rejected' && !data.reason) {
@@ -163,6 +167,16 @@ export function adminAppointmentsQuerySchema(raw) {
   if (data.from && data.to && !(new Date(data.to) > new Date(data.from))) {
     addError(errors, '', 'to must be after from');
   }
+
+  return finishValidation(errors, data);
+}
+
+export function providerStatusSchema(raw) {
+  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
+  const errors = [];
+  const data = {};
+
+  assignIfDefined(data, 'isActive', requireBoolean(raw, 'isActive', errors));
 
   return finishValidation(errors, data);
 }

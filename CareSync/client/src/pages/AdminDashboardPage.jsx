@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity, ArrowLeft, ArrowRight, BadgeCheck, Bell, Building2, CalendarDays,
   ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, LayoutDashboard, LogOut, Menu, Pill,
@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { LabReportVerificationPanel } from '../components/LabReportVerificationPanel.jsx';
+import { AdminClinicManagementSection } from '../components/AdminClinicManagementSection.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
@@ -40,6 +41,7 @@ const adminSections = [
   ['overview', 'Overview', LayoutDashboard],
   ['users', 'User Management', Users],
   ['doctors', 'Doctor Verification', Stethoscope],
+  ['clinics', 'Clinic & Hospital Management', Building2],
   ['appointments', 'Appointments', CalendarDays],
   ['labs', 'Lab Management', Building2],
   ['labbookings', 'Lab Bookings', ClipboardCheck],
@@ -683,6 +685,7 @@ export function AdminDashboardPage() {
               </>
             )}
 
+            {section === 'clinics' && <AdminClinicManagementSection onProviderUpdated={() => setReloadKey((key) => key + 1)} />}
             {section === 'doctors' && (
               <section className="cs-panel-sm">
                 <h2 className="cs-heading-lg-ink">Doctor applications</h2>

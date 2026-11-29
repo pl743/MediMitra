@@ -1,6 +1,6 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ArrowRight, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
+  ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
   Clock3, Download, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
   Save, ShieldCheck, Stethoscope, Trash2, UserRound, Users, X,
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
+import { DoctorClinicsSection } from '../components/DoctorClinicsSection.jsx';
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -20,6 +21,7 @@ const navigation = [
   { id: 'prescriptions', label: 'Prescriptions', icon: FileText },
   { id: 'records', label: 'Medical Records', icon: ShieldCheck },
   { id: 'availability', label: 'Availability & Schedule', icon: Clock3 },
+  { id: 'clinics', label: 'My Clinics & Hospitals', icon: Building2 },
   { id: 'profile', label: 'My Profile', icon: UserRound },
 ];
 
@@ -1341,6 +1343,7 @@ export function DoctorDashboardPage() {
             </section>
           )}
 
+          {section === 'clinics' && <DoctorClinicsSection />}
           {section === 'profile' && (
             <section>
               {profileError ? <ErrorState message={profileError} onRetry={loadDashboard} /> : profileForm ? (

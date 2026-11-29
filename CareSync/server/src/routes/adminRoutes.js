@@ -13,6 +13,7 @@ import {
   createProviderSchema,
   doctorVerificationSchema,
   providerVerificationSchema,
+  providerStatusSchema,
   updateProviderSchema,
   userStatusSchema,
 } from '../validators/adminValidators.js';
@@ -33,6 +34,7 @@ router.get('/providers', validateQuery(adminListSchema), adminController.getProv
 router.post('/providers', validate(createProviderSchema), adminController.createProvider);
 router.put('/providers/:id', validate(updateProviderSchema), adminController.updateProvider);
 router.patch('/providers/:id/verification', validate(providerVerificationSchema), adminController.verifyProvider);
+router.patch('/providers/:id/status', validate(providerStatusSchema), adminController.updateProviderStatus);
 router.post('/imports', adminController.handleImport);
 router.get('/imports', adminController.getImportJobs);
 router.get('/audit-logs', validateQuery(adminListSchema), adminController.getAuditLogs);

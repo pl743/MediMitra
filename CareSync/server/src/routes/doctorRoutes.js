@@ -16,6 +16,8 @@ import {
   createDoctorSlotsSchema,
   createDoctorProfileSchema,
   doctorSlotsQuerySchema,
+  submitDoctorProviderSchema,
+  updateDoctorProviderSchema,
   updateDoctorProfileSchema,
   updateDoctorSlotSchema,
 } from '../validators/doctorValidators.js';
@@ -28,6 +30,10 @@ router.get('/filters', doctorController.getDoctorFilterOptions);
 router.get('/clinics', doctorController.getClinics);
 router.get('/profile', authenticate, authorize('doctor'), doctorController.getMyProfile);
 router.get('/slots/my', authenticate, authorize('doctor'), validateQuery(doctorSlotsQuerySchema), doctorController.getMySlots);
+router.get('/my-providers', authenticate, authorize('doctor'), doctorController.getMyProviders);
+router.post('/my-providers', authenticate, authorize('doctor'), validate(submitDoctorProviderSchema), doctorController.submitMyProvider);
+router.put('/my-providers/:id', authenticate, authorize('doctor'), validate(updateDoctorProviderSchema), doctorController.updateMyProvider);
+router.post('/my-providers/:id/resubmit', authenticate, authorize('doctor'), doctorController.resubmitMyProvider);
 router.get('/:id', doctorController.getDoctorById);
 router.get('/:id/slots', doctorController.getDoctorSlots);
 

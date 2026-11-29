@@ -61,8 +61,8 @@ function doctorName(doctor) {
 export function DoctorsPage() {
   // Doctor search state
   const [doctors, setDoctors] = useState([]);
-  const [filters, setFilters] = useState({ q: '', specialty: '', providerName: '', city: '' });
-  const [appliedFilters, setAppliedFilters] = useState({ q: '', specialty: '', providerName: '', city: '' });
+  const [filters, setFilters] = useState({ q: '', specialty: '', providerName: '', city: '', state: '' });
+  const [appliedFilters, setAppliedFilters] = useState({ q: '', specialty: '', providerName: '', city: '', state: '' });
   const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, pages: 0 });
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -83,6 +83,7 @@ export function DoctorsPage() {
   const [filterOptions, setFilterOptions] = useState({
     specialties: [],
     cities: [],
+    states: [],
     clinics: [],
   });
 
@@ -95,6 +96,7 @@ export function DoctorsPage() {
           setFilterOptions({
             specialties: data.data.specialties || [],
             cities: data.data.cities || [],
+            states: data.data.states || [],
             clinics: data.data.clinics || [],
           });
         }
@@ -311,13 +313,24 @@ export function DoctorsPage() {
               suggestions={citySuggestions}
               value={filters.city}
             />
+            <SuggestionInput
+              id="doctor-state"
+              label="State"
+              name="state"
+              onChange={updateFilter}
+              onClear={() => applyDoctorFilterValue('state', '')}
+              onSelect={(value) => applyDoctorFilterValue('state', value)}
+              placeholder="State"
+              suggestions={filterOptions.states || []}
+              value={filters.state}
+            />
           </div>
           <div className="cs-filter-actions">
             <button className="btn-primary cs-btn-search" type="submit">Search doctors</button>
             <button
               className="btn-secondary cs-btn-search"
               onClick={() => {
-                const cleared = { q: '', specialty: '', providerName: '', city: '' };
+                const cleared = { q: '', specialty: '', providerName: '', city: '', state: '' };
                 setFilters(cleared);
                 setAppliedFilters(cleared);
                 setPage(1);
@@ -364,12 +377,26 @@ export function DoctorsPage() {
                     {doctor.qualifications?.length > 0 && (
                       <p className="cs-card-text">{doctor.qualifications.join(' · ')}</p>
                     )}
-                    {doctor.providerId?.name && <p className="cs-card-provider">{doctor.providerId.name}</p>}
-                    {doctor.providerId?.address?.city && (
-                      <p className="cs-card-city">
-                        {[doctor.providerId.address.city, doctor.providerId.address.state].filter(Boolean).join(', ')}
-                      </p>
-                    )}
+                    {(() => {
+                      const workplaces = doctor.approvedProviders?.length
+                        ? doctor.approvedProviders
+                        : doctor.providerId?.name
+                          ? [doctor.providerId]
+                          : [];
+                      return workplaces.map((wp) => (
+                        <div className="cs-mt-2" key={wp._id || wp.name}>
+                          <p className="cs-card-provider">
+                            {wp.name}
+                            {wp.type ? ` · ${wp.type.charAt(0).toUpperCase() + wp.type.slice(1)}` : ''}
+                          </p>
+                          {(wp.address?.city || wp.address?.state) && (
+                            <p className="cs-card-city">
+                              {[wp.address?.street, wp.address?.city, wp.address?.state].filter(Boolean).join(', ')}
+                            </p>
+                          )}
+                        </div>
+                      ));
+                    })()}
                     {typeof doctor.consultationFee === 'number' && (
                       <p className="cs-card-fee">
                         Consultation fee <span className="cs-card-fee-value">{doctor.consultationFee}</span>
