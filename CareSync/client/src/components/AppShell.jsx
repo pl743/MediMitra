@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Brand.jsx';
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { PatientPortalShell } from './PatientPortalShell.jsx';
 import { LabStaffPortalShell } from './LabStaffPortalShell.jsx';
 import { PharmacyStaffPortalShell } from './PharmacyStaffPortalShell.jsx';
@@ -75,7 +76,7 @@ const roleNavigation = {
   ],
 };
 
-export function AppShell() {
+export function AppShell({ theme, onToggleTheme }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const { user, logout } = useAuth();
@@ -144,7 +145,7 @@ export function AppShell() {
     )
   ) {
     return (
-      <LabStaffPortalShell>
+      <LabStaffPortalShell theme={theme} onToggleTheme={onToggleTheme}>
         <Outlet />
       </LabStaffPortalShell>
     );
@@ -156,7 +157,7 @@ export function AppShell() {
     !location.pathname.startsWith('/register')
   ) {
     return (
-      <PharmacyStaffPortalShell>
+      <PharmacyStaffPortalShell theme={theme} onToggleTheme={onToggleTheme}>
         <Outlet />
       </PharmacyStaffPortalShell>
     );
@@ -167,7 +168,7 @@ export function AppShell() {
     patientPortalPrefixes.some((prefix) => location.pathname.startsWith(prefix))
   ) {
     return (
-      <PatientPortalShell>
+      <PatientPortalShell theme={theme} onToggleTheme={onToggleTheme}>
         <Outlet />
       </PatientPortalShell>
     );
@@ -199,6 +200,7 @@ export function AppShell() {
             )}
           </nav>
           <div className="cs-desktop-actions">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             {user ? (
               <>
                 <Link className="quiet-link cs-dashboard-link" to={getRoleDashboardPath(user.role)}>
@@ -219,15 +221,18 @@ export function AppShell() {
               </>
             )}
           </div>
-          <button
-            aria-expanded={isMenuOpen}
-            aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="focus-ring cs-menu-toggle"
-            onClick={() => setIsMenuOpen((open) => !open)}
-            type="button"
-          >
-            {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          <div className="cs-mobile-header-actions">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            <button
+              aria-expanded={isMenuOpen}
+              aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="focus-ring cs-menu-toggle"
+              onClick={() => setIsMenuOpen((open) => !open)}
+              type="button"
+            >
+              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
         {isMenuOpen && (
           <nav aria-label="Mobile navigation" className="cs-mobile-nav">

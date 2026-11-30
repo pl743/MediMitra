@@ -48,7 +48,7 @@
 .cs-filter-panel {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
 }
 
@@ -175,7 +175,7 @@
   overflow-y: auto;
   border-radius: 0.75rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface-elevated);
   box-shadow: var(--shadow-lg);
 }
 
@@ -252,7 +252,7 @@
   flex-direction: column;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
   box-shadow: var(--shadow-sm);
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -422,8 +422,8 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: 0.75rem;
-  background-color: #eff2fb;
-  color: #3730a3;
+  background-color: var(--color-indigo-bg);
+  color: var(--color-indigo-text);
 }
 
 .cs-icon-tile-indigo--lg {
@@ -511,11 +511,11 @@
 
 .cs-badge-amber {
   border-radius: 9999px;
-  background-color: #fffbeb;
+  background-color: var(--color-amber-bg);
   padding: 0.25rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #78350f;
+  color: var(--color-amber-ink);
 }
 
 .cs-badge-slate {
@@ -704,7 +704,7 @@
   position: absolute;
   inset: 0;
   border-radius: 0.75rem;
-  background-color: rgba(255, 255, 255, 0.7);
+  background-color: var(--color-header-bg);
   padding: 1rem;
   font-size: 0.875rem;
   font-weight: 600;
@@ -728,7 +728,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-slate-900);
 }
 
 .cs-offer-city {
@@ -755,11 +755,11 @@
 }
 
 .cs-offer-stock--ok {
-  color: #065f46;
+  color: var(--color-emerald-ink);
 }
 
 .cs-offer-stock--stale {
-  color: #78350f;
+  color: var(--color-amber-ink);
 }
 
 .cs-offer-form {
@@ -815,7 +815,7 @@
 .cs-detail-card {
   border-radius: 1.5rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.5rem;
   box-shadow: var(--shadow-sm);
 }
@@ -1136,12 +1136,12 @@
 
 .cs-alert-warn {
   border-radius: 0.75rem;
-  border: 1px solid #fde68a;
-  background-color: #fffbeb;
+  border: 1px solid var(--color-amber-border);
+  background-color: var(--color-amber-bg);
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
   line-height: 1.5rem;
-  color: #451a03;
+  color: var(--color-amber-dark);
 }
 
 .cs-alert-warn--lg {

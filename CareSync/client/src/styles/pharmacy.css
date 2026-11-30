@@ -33,15 +33,15 @@
 }
 
 .cs-toast-item--warning {
-  border-color: #fde68a;
-  background-color: #fffbeb;
-  color: #451a03;
+  border-color: var(--color-amber-border);
+  background-color: var(--color-amber-bg);
+  color: var(--color-amber-dark);
 }
 
 .cs-toast-item--info {
-  border-color: #bfdbfe;
-  background-color: #eff6ff;
-  color: #172554;
+  border-color: var(--color-blue-border);
+  background-color: var(--color-blue-bg);
+  color: var(--color-blue-ink);
 }
 
 .cs-toast-icon {
@@ -139,7 +139,7 @@
 }
 
 .cs-ph-stock-val--teal { color: var(--color-teal-800); }
-.cs-ph-stock-val--amber { color: #b45309; }
+.cs-ph-stock-val--amber { color: var(--color-amber-text); }
 .cs-ph-stock-val--rose { color: var(--color-rose-700); }
 
 .cs-ph-donut-layout {
@@ -165,7 +165,7 @@
 .cs-ph-table-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
 
@@ -192,7 +192,7 @@
 
 .cs-ph-table thead {
   border-bottom: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.6);
+  background-color: var(--color-surface-subtle);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -227,7 +227,7 @@
 }
 
 .cs-ph-table tbody tr:hover {
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: var(--color-surface-subtle);
 }
 
 .cs-ph-table td {
@@ -271,7 +271,7 @@
 .cs-ph-mobile-card {
   border-radius: 0.75rem;
   border: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: var(--color-surface-subtle);
   padding: 1rem;
 }
 
@@ -294,7 +294,7 @@
   gap: 0.75rem;
   border-radius: 0.75rem;
   border: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: var(--color-surface-subtle);
   padding: 0.875rem;
 }
 
@@ -385,7 +385,7 @@
   gap: 0.75rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -408,7 +408,7 @@
 
 .cs-ph-tab-btn-dark--outline {
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
 }
 
 .cs-ph-tab-btn-dark--outline:hover {
@@ -416,13 +416,13 @@
 }
 
 .cs-ph-tab-btn-dark--active {
-  border-color: var(--color-teal-800);
-  background-color: var(--color-teal-800);
-  color: #ffffff;
+  border-color: var(--color-btn-primary-bg);
+  background-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
 }
 
 .cs-ph-tab-btn-dark--active:hover {
-  background-color: var(--color-teal-800);
+  background-color: var(--color-btn-primary-bg);
 }
 
 /* Purchase Request Rows & Dispensing Logs */
@@ -558,13 +558,13 @@
   align-items: center;
   gap: 0.375rem;
   font-size: 0.75rem;
-  color: #7c2d12;
+  color: var(--color-amber-text);
 }
 
 .cs-ph-stale-note {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;
-  color: #78350f;
+  color: var(--color-amber-ink);
 }
 
 .cs-ph-reserved-row {
@@ -684,7 +684,7 @@
   gap: 1rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
   box-shadow: var(--shadow-sm);
 }
@@ -699,7 +699,7 @@
 .cs-ph-sub-warn {
   margin: 0.25rem 0 0;
   font-weight: 500;
-  color: #78350f;
+  color: var(--color-amber-ink);
 }
 
 .cs-ph-activity-row {
@@ -708,7 +708,7 @@
   gap: 1rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -732,7 +732,7 @@
 }
 
 .cs-ph-expiry-flag--soon {
-  color: #92400e;
+  color: var(--color-amber-text);
 }
 
 .cs-ph-link-inline {
@@ -778,7 +778,7 @@
 .cs-ph-right-avail-ok {
   margin: 0;
   font-weight: 600;
-  color: #047857;
+  color: var(--color-emerald-text);
 }
 
 .cs-ph-right-avail-bad {
@@ -789,7 +789,7 @@
 
 .cs-ph-expired-warn {
   margin: 0;
-  color: #92400e;
+  color: var(--color-amber-text);
 }
 
 .cs-ph-modal-head {
@@ -816,7 +816,7 @@
 }
 
 .cs-tone-rose-100 {
-  background-color: #ffe4e6;
+  background-color: var(--color-rose-50);
   color: var(--color-rose-900);
 }
 

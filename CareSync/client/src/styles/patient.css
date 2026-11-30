@@ -11,10 +11,10 @@
   width: 100%;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
   text-align: left;
-  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.05);
+  box-shadow: var(--shadow-md);
   text-decoration: none;
   transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
@@ -127,11 +127,11 @@
 }
 
 .cs-icon-blue {
-  color: #1d4ed8;
+  color: var(--color-blue-text);
 }
 
 .cs-icon-indigo {
-  color: #4338ca;
+  color: var(--color-indigo-text);
 }
 
 .cs-upcoming-reason {
@@ -189,7 +189,7 @@
 }
 
 .cs-range-btn--active {
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   color: var(--color-navy);
   box-shadow: var(--shadow-sm);
 }
@@ -437,13 +437,13 @@
   position: relative;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
   box-shadow: var(--shadow-sm);
 }
 
 .cs-timeline-item--focused {
-  border-color: #14b8a6;
+  border-color: var(--color-teal-600);
   box-shadow: 0 0 0 2px var(--color-teal-100);
 }
 
@@ -541,7 +541,7 @@
   margin-top: 1.25rem;
   border-radius: 0.75rem;
   border: 1px solid var(--color-teal-200);
-  background-color: rgba(240, 253, 250, 0.7);
+  background-color: var(--color-teal-50);
   padding: 1rem;
   font-size: 0.75rem;
   color: var(--color-teal-950);
@@ -594,7 +594,7 @@
   gap: 0.75rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -657,9 +657,9 @@
 .cs-rx-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.5rem;
-  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-rx-head {
@@ -676,8 +676,8 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: 0.75rem;
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: var(--color-blue-bg);
+  color: var(--color-blue-text);
 }
 
 .cs-rx-body {
@@ -753,7 +753,7 @@
   gap: 1rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -897,13 +897,13 @@
 .cs-waitlist-exp {
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
-  color: #92400e;
+  color: var(--color-amber-text);
 }
 
 .cs-waitlist-appt {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;
-  color: #065f46;
+  color: var(--color-emerald-ink);
 }
 
 .cs-notif-toolbar {
@@ -925,14 +925,14 @@
 .cs-notif-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
   box-shadow: var(--shadow-sm);
 }
 
 .cs-notif-card--unread {
   border-color: var(--color-teal-200);
-  background-color: rgba(240, 253, 250, 0.5);
+  background-color: var(--color-teal-50);
 }
 
 .cs-notif-row {

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { useAuth } from '../context/useAuth.js';
 
 const navigation = [
@@ -42,7 +43,7 @@ const pageTitles = {
   '/lab-dashboard/catalog': 'Laboratory settings',
 };
 
-export function LabStaffPortalShell({ children }) {
+export function LabStaffPortalShell({ children, theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -155,13 +156,16 @@ export function LabStaffPortalShell({ children }) {
               </p>
             </div>
           </div>
-          <Link
-            aria-label="Open notifications"
-            className="cs-portal-bell"
-            to="/notifications"
-          >
-            <Bell aria-hidden="true" size={18} />
-          </Link>
+          <div className="cs-portal-header-right">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            <Link
+              aria-label="Open notifications"
+              className="cs-portal-bell"
+              to="/notifications"
+            >
+              <Bell aria-hidden="true" size={18} />
+            </Link>
+          </div>
         </header>
         <main className="cs-portal-main">
           {logoutError && (

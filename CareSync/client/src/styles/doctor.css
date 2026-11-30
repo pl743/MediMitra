@@ -3,7 +3,7 @@
 .cs-doctor-select {
   border-radius: 0.75rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 0.5rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 600;
@@ -108,7 +108,7 @@
 }
 
 .cs-doctor-table tbody tr:hover {
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: var(--color-surface-subtle);
 }
 
 .cs-doctor-table td {
@@ -149,9 +149,9 @@
 .cs-doctor-mobile-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-doctor-mobile-top {
@@ -245,15 +245,15 @@
 .cs-doctor-appt-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.05);
+  box-shadow: var(--shadow-sm);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .cs-doctor-appt-card:hover {
   border-color: var(--color-teal-200);
-  box-shadow: 0 6px 20px rgba(15, 42, 67, 0.08);
+  box-shadow: var(--shadow-md);
 }
 
 .cs-doctor-appt-text {
@@ -287,7 +287,7 @@
   gap: 0.75rem;
   border-radius: 0.75rem;
   border: 1px solid var(--color-slate-100);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 0.75rem;
   text-align: left;
   cursor: pointer;
@@ -344,7 +344,7 @@
   margin-top: 1rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-100);
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: var(--color-surface-subtle);
   padding: 1rem;
 }
 
@@ -403,9 +403,9 @@
   gap: 0.75rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-slot-time {
@@ -428,9 +428,9 @@
 .cs-doctor-rx-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-doctor-rx-meds {
