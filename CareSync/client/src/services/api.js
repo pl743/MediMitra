@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1',
+  baseURL: import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000/api/v1',
   withCredentials: true,
   headers: {
     Accept: 'application/json',
@@ -63,8 +63,15 @@ function parseFilenameFromDisposition(disposition, fallbackFilename) {
 export async function downloadAuthorizedPdf(url, fallbackFilename = 'lab-report.pdf') {
   const response = await withAuthRefresh(() => api.get(url, { responseType: 'blob' }));
   const rawBlob = response.data;
+  const responseContentType = response.headers?.['content-type']
+    ?.split(';', 1)[0]
+    .trim()
+    .toLowerCase();
+  const blobContentType = rawBlob instanceof Blob
+    ? rawBlob.type.split(';', 1)[0].trim().toLowerCase()
+    : '';
 
-  if (rawBlob instanceof Blob && rawBlob.type?.includes('application/json')) {
+  if (rawBlob instanceof Blob && (responseContentType === 'application/json' || blobContentType === 'application/json')) {
     const text = await rawBlob.text();
     let message = 'The report could not be downloaded.';
     try {
@@ -76,12 +83,17 @@ export async function downloadAuthorizedPdf(url, fallbackFilename = 'lab-report.
     throw new Error(message);
   }
 
-  const pdfBlob = rawBlob instanceof Blob
-    ? new Blob([rawBlob], { type: 'application/pdf' })
-    : new Blob([rawBlob], { type: 'application/pdf' });
+  if ((responseContentType || blobContentType) !== 'application/pdf') {
+    throw new Error('The server did not return a PDF report.');
+  }
+
+  const pdfBlob = new Blob([rawBlob], { type: 'application/pdf' });
 
   if (!pdfBlob.size) {
     throw new Error('The downloaded PDF file is empty.');
+  }
+  if (await pdfBlob.slice(0, 5).text() !== '%PDF-') {
+    throw new Error('The downloaded file is not a valid PDF report.');
   }
 
   const filename = parseFilenameFromDisposition(

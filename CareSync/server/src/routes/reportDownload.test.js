@@ -21,6 +21,7 @@ const ids = {
 };
 
 const testFilename = 'demo-64b000000000000000000206.pdf';
+const testPdfContent = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const storageDir = path.isAbsolute(env.REPORT_STORAGE_DIR)
   ? env.REPORT_STORAGE_DIR
@@ -91,7 +92,7 @@ describe('lab report PDF download authorization and streaming', () => {
 
   beforeAll(async () => {
     await mkdir(storageDir, { recursive: true });
-    await writeFile(testPdfPath, Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'));
+    await writeFile(testPdfPath, testPdfContent);
   });
 
   afterAll(async () => {
@@ -266,5 +267,61 @@ describe('lab report PDF download authorization and streaming', () => {
     expect(res.status).toBe(404);
     expect(res.body.message).toBe('Report file could not be retrieved');
     expect(JSON.stringify(res.body)).not.toContain('CareSync');
+  });
+
+  it('rejects invalid stored file references without resolving them as paths', async () => {
+    mockReportFindById.mockReturnValue(
+      selectResult({
+        _id: ids.report,
+        patientId: ids.patient,
+        labId: ids.lab,
+        labBookingId: ids.booking,
+        storedFilename: '../outside.pdf',
+        status: 'published',
+      })
+    );
+
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe('Report file not found');
+  });
+
+  it('rejects stored bytes that do not have a PDF signature', async () => {
+    let res;
+    try {
+      await writeFile(testPdfPath, Buffer.from('<html>not a PDF</html>'));
+      res = await request(app)
+        .get(`/api/v1/reports/${ids.report}/download`)
+        .set('Cookie', authCookie(ids.patient, 'patient'));
+    } finally {
+      await writeFile(testPdfPath, testPdfContent);
+    }
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('Stored report file is not a valid PDF');
+  });
+
+  it('rejects a PDF whose stored size no longer matches its database metadata', async () => {
+    mockReportFindById.mockReturnValue(
+      selectResult({
+        _id: ids.report,
+        patientId: ids.patient,
+        labId: ids.lab,
+        labBookingId: ids.booking,
+        storedFilename: testFilename,
+        fileSize: 1,
+        status: 'published',
+      })
+    );
+
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('Stored report file does not match its saved metadata');
   });
 });

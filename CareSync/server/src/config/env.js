@@ -1,3 +1,4 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -37,6 +38,12 @@ try {
 }
 if (!/^[1-9]\d*$/.test(uploadMaxBytes)) {
   errors.UPLOAD_MAX_SIZE_BYTES = ['UPLOAD_MAX_SIZE_BYTES must be a positive integer'];
+}
+if (nodeEnv === 'production'
+  && path.posix.normalize(reportStorageDir.replace(/\\/g, '/')) !== '/var/data/reports') {
+  errors.REPORT_STORAGE_DIR = [
+    'Must be /var/data/reports on a persistent Render disk mounted at /var/data',
+  ];
 }
 
 if (Object.keys(errors).length > 0) {

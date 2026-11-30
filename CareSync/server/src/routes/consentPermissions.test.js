@@ -1,7 +1,11 @@
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../config/env.js';
 import { signAccessToken } from '../utils/jwt.js';
 
 const ids = {
@@ -13,6 +17,14 @@ const ids = {
   booking: '64b000000000000000000006',
   consent: '64b000000000000000000007',
 };
+
+const reportFilename = '01234567-89ab-cdef-0123-456789abcdef.pdf';
+const reportContent = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
+const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const reportDirectory = path.isAbsolute(env.REPORT_STORAGE_DIR)
+  ? env.REPORT_STORAGE_DIR
+  : path.resolve(serverRoot, env.REPORT_STORAGE_DIR);
+const reportPath = path.join(reportDirectory, reportFilename);
 
 const {
   mockConsentFind,
@@ -104,10 +116,6 @@ function createApp() {
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
-  app.use((req, res, next) => {
-    res.sendFile = () => res.status(200).end('authorized report');
-    next();
-  });
   app.use('/api/consents', consentRoutes);
   app.use('/api/appointments', appointmentRoutes);
   app.use('/api/reports', reportRoutes);
@@ -138,11 +146,22 @@ const report = {
   patientId: ids.patient,
   labBookingId: ids.booking,
   originalFilename: 'blood-count.pdf',
-  storedFilename: '01234567-89ab-cdef-0123-456789abcdef.pdf',
+  storedFilename: reportFilename,
+  mimeType: 'application/pdf',
+  fileSize: reportContent.length,
   status: 'published',
 };
 
 describe('patient record consent permissions', () => {
+  beforeAll(async () => {
+    await mkdir(reportDirectory, { recursive: true });
+    await writeFile(reportPath, reportContent);
+  });
+
+  afterAll(async () => {
+    await unlink(reportPath).catch(() => {});
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     const userMap = {
