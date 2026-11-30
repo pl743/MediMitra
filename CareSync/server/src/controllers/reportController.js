@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { constants } from 'node:fs';
-import { access, mkdir, open, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
@@ -26,23 +25,23 @@ function reportDirectory() {
     : path.resolve(SERVER_ROOT, env.REPORT_STORAGE_DIR);
 }
 
-async function resolveReadableReportPath(storedFilename) {
+async function openReadableReport(storedFilename) {
   const primaryPath = path.join(reportDirectory(), storedFilename);
-  try {
-    await access(primaryPath, constants.R_OK);
-    return primaryPath;
-  } catch (primaryError) {
-    const cwdPath = path.resolve(process.cwd(), env.REPORT_STORAGE_DIR, storedFilename);
-    if (cwdPath !== primaryPath) {
-      try {
-        await access(cwdPath, constants.R_OK);
-        return cwdPath;
-      } catch {
-        // Fall through and report primary error
-      }
+  const cwdPath = path.resolve(process.cwd(), env.REPORT_STORAGE_DIR, storedFilename);
+  const candidates = [...new Set([primaryPath, cwdPath])];
+  let firstError;
+  let lastNonMissingError;
+
+  for (const candidate of candidates) {
+    try {
+      return await open(candidate, 'r');
+    } catch (error) {
+      firstError ||= error;
+      if (error.code !== 'ENOENT') lastNonMissingError = error;
     }
-    return primaryPath;
   }
+
+  throw lastNonMissingError || firstError || new Error('Report file could not be opened');
 }
 
 async function removeStoredFile(filePath) {
@@ -111,7 +110,7 @@ async function validateStoredPdfArtifact(artifact) {
 
   let fileHandle;
   try {
-    fileHandle = await open(await resolveReadableReportPath(artifact.storedFilename), 'r');
+    fileHandle = await openReadableReport(artifact.storedFilename);
     const stats = await fileHandle.stat();
     if (!stats.isFile()) {
       throw new AppError('The stored report is not a regular file. Re-upload the report before publishing.', 409);
@@ -494,7 +493,7 @@ export async function downloadReport(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
     const report = await LabReport.findById(req.params.id)
-      .select('_id patientId labId labBookingId storedFilename mimeType originalFilename status verificationStatus revision revisionHistory pendingRevision');
+      .select('_id patientId labId labBookingId storedFilename mimeType fileSize originalFilename status verificationStatus revision revisionHistory pendingRevision');
     if (!report) throw new AppError('Report not found', 404);
 
     const reportBooking = await LabBooking.findOne({
@@ -558,19 +557,63 @@ export async function downloadReport(req, res, next) {
     });
     if (!allowed) throw new AppError('Access denied', 403);
 
-    if (!STORED_REPORT_FILENAME_PATTERN.test(fileVersion.storedFilename || '')) throw new AppError('Report file not found', 404);
-    const storedPath = await resolveReadableReportPath(fileVersion.storedFilename);
+    if (!STORED_REPORT_FILENAME_PATTERN.test(fileVersion.storedFilename || '')) {
+      throw new AppError('Report file not found', 404);
+    }
+
+    let fileHandle;
+    let fileStats;
+    try {
+      fileHandle = await openReadableReport(fileVersion.storedFilename);
+      fileStats = await fileHandle.stat();
+      if (!fileStats.isFile()) {
+        throw new AppError('Stored report file is not a regular file', 409);
+      }
+      if (Number.isFinite(fileVersion.fileSize) && fileStats.size !== fileVersion.fileSize) {
+        throw new AppError('Stored report file does not match its saved metadata', 409);
+      }
+      const signature = Buffer.alloc(PDF_SIGNATURE.length);
+      const { bytesRead } = await fileHandle.read(signature, 0, signature.length, 0);
+      if (bytesRead !== PDF_SIGNATURE.length || !signature.equals(PDF_SIGNATURE)) {
+        throw new AppError('Stored report file is not a valid PDF', 409);
+      }
+    } catch (error) {
+      if (fileHandle) await fileHandle.close().catch(() => {});
+      if (error instanceof AppError) throw error;
+      if (error.code === 'ENOENT') {
+        throw new AppError('Report file could not be retrieved', 404);
+      }
+      throw new AppError('Report file could not be retrieved', 500);
+    }
+
+    let reportStream;
+    try {
+      reportStream = fileHandle.createReadStream({ autoClose: true });
+      fileHandle = null;
+    } catch (error) {
+      await fileHandle.close().catch(() => {});
+      throw error;
+    }
+
     res
+      .status(200)
       .type('application/pdf')
       .set('Content-Disposition', `attachment; filename="lab-report-${report._id}.pdf"`)
       .set('Cache-Control', 'private, no-store')
-      .set('X-Content-Type-Options', 'nosniff');
-    res.sendFile(storedPath, (error) => {
-      if (error && !res.headersSent) {
-        res.type('application/json');
-        next(new AppError('Report file could not be retrieved', error.code === 'ENOENT' ? 404 : 500));
+      .set('X-Content-Type-Options', 'nosniff')
+      .set('Content-Length', String(fileStats.size));
+    reportStream.on('error', (error) => {
+      logger.error(
+        { errorCode: error.code || 'UNKNOWN' },
+        'Could not stream a stored lab report'
+      );
+      if (res.headersSent || res.destroyed) {
+        res.destroy();
+      } else {
+        next(new AppError('Report file could not be retrieved', 500));
       }
     });
+    reportStream.pipe(res);
   } catch (error) {
     next(error);
   }
