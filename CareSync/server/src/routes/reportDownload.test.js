@@ -1,8 +1,6 @@
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import cookieParser from 'cookie-parser';
-import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
@@ -66,17 +64,7 @@ vi.mock('../utils/audit.js', () => ({
   writeAuditLog: vi.fn().mockResolvedValue(undefined),
 }));
 
-import reportRoutes from './reportRoutes.js';
-import { errorHandler } from '../middleware/errorHandler.js';
-
-function createTestApp() {
-  const app = express();
-  app.use(express.json());
-  app.use(cookieParser());
-  app.use('/api/v1/reports', reportRoutes);
-  app.use(errorHandler);
-  return app;
-}
+import app from '../app.js';
 
 function authCookie(userId, role) {
   const token = signAccessToken({ id: userId, role, email: `${role}@caresync.test` });
@@ -88,8 +76,6 @@ function selectResult(value) {
 }
 
 describe('lab report PDF preview authorization and streaming', () => {
-  let app;
-
   beforeAll(async () => {
     await mkdir(storageDir, { recursive: true });
     await writeFile(testPdfPath, testPdfContent);
@@ -101,7 +87,6 @@ describe('lab report PDF preview authorization and streaming', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    app = createTestApp();
     mockUserFindById.mockImplementation((id) =>
       selectResult({
         _id: id,
@@ -331,6 +316,16 @@ describe('lab report PDF preview authorization and streaming', () => {
     const res = await request(app).get(`/api/v1/reports/${ids.report}/preview`);
 
     expect(res.status).toBe(401);
+  });
+
+  it('rejects malformed report IDs before querying report data', async () => {
+    const res = await request(app)
+      .get('/api/v1/reports/not-a-report-id/preview')
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Invalid report ID format');
+    expect(mockReportFindById).not.toHaveBeenCalled();
   });
 
   it('does not expose the former attachment-download route', async () => {
