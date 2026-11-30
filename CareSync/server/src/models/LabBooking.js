@@ -3,7 +3,8 @@
  *
  * Status flow:
  *   requested → confirmed → sample_collected → processing → completed
- *            → awaiting_verification → report_ready
+ *            → report_ready
+ * Legacy bookings may still have the awaiting_verification status.
  *            → rejected / cancelled
  */
 

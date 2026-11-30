@@ -20,7 +20,7 @@ const statusTabs = [
   ['sample_collected', 'Sample Collected'],
   ['processing', 'Processing'],
   ['completed', 'Completed'],
-  ['awaiting_verification', 'Awaiting Verification'],
+  ['awaiting_verification', 'Legacy Report Pending'],
   ['report_ready', 'Report Ready'],
   ['rejected', 'Rejected'],
   ['cancelled', 'Cancelled'],
@@ -188,7 +188,10 @@ export function MyLabBookingsPage() {
         <>
           <div className="cs-stack-sm">
             {bookings.map((booking) => {
-              const reportReady = booking.status === 'report_ready' && booking.reportId;
+              const publishedReport = booking.reportId?.status === 'published'
+                || (!booking.reportId?.status && ['approved', undefined].includes(booking.reportId?.verificationStatus));
+              const reportReady = booking.status === 'report_ready' && booking.reportId && publishedReport;
+              const visibleBookingStatus = booking.status === 'report_ready' && !reportReady ? 'completed' : booking.status;
               return (
                 <article
                   className="cs-panel-card--soft cs-panel-card--hover"
@@ -208,10 +211,10 @@ export function MyLabBookingsPage() {
                         </div>
                         <span
                           className={`cs-pill cs-caps ${statusStyle(
-                            booking.status
+                            visibleBookingStatus
                           )}`}
                         >
-                          {booking.status.replaceAll('_', ' ')}
+                          {visibleBookingStatus.replaceAll('_', ' ')}
                         </span>
                         {booking.priority === 'urgent' && <span className="cs-pill cs-tone-rose">Urgent</span>}
                         <span
@@ -221,8 +224,9 @@ export function MyLabBookingsPage() {
                         >
                           {reportReady
                             ? 'Report Published'
-                            : booking.reportId?.verificationStatus === 'pending_verification'
-                              ? 'Under Verification'
+                            : (booking.reportId?.status || booking.reportId?.verificationStatus) === 'draft'
+                              || booking.reportId?.verificationStatus === 'pending_verification'
+                              ? 'Report Draft'
                               : booking.reportId?.verificationStatus === 'rejected'
                                 ? 'Revision Requested'
                                 : 'Report Pending'}

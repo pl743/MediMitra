@@ -37,7 +37,7 @@ export async function getLabDashboard(req, res, next) {
 
     const activeBookingFilter = { status: { $nin: ['cancelled', 'rejected'] } };
     const [statusCounts, todayBookings, todayTotal, managedBookings, managedTotal, collectedToday,
-      samplesCollected, awaitingVerification, urgentRequests, delayedTests, recentActivities,
+      samplesCollected, draftReports, urgentRequests, delayedTests, recentActivities,
       recentUrgentRequests] = await Promise.all([
       LabBooking.aggregate([
         { $match: labFilter },
@@ -81,7 +81,7 @@ export async function getLabDashboard(req, res, next) {
         ...labFilter,
         'sample.status': 'collected',
       }),
-      LabReport.countDocuments({ labId: { $in: labIds }, verificationStatus: 'pending_verification' }),
+      LabReport.countDocuments({ labId: { $in: labIds }, status: 'draft' }),
       LabBooking.countDocuments({
         ...labFilter,
         status: 'requested',
@@ -129,7 +129,7 @@ export async function getLabDashboard(req, res, next) {
           samplesCollected,
           collectedToday,
           inProgress,
-          awaitingVerification,
+          draftReports,
           completed: (bookingsByStatus.completed || 0)
             + (bookingsByStatus.awaiting_verification || 0)
             + (bookingsByStatus.report_ready || 0),

@@ -40,10 +40,44 @@ const labReportSchema = new mongoose.Schema(
     // Summary text (optional)
     summary: { type: String, maxlength: 2000 },
     uploadedAt: { type: Date, default: Date.now },
+    status: {
+      type: String,
+      enum: ['draft', 'published'],
+    },
+    revision: { type: Number, min: 1, default: 1 },
+    revisionReason: { type: String, maxlength: 500 },
+    publishedAt: Date,
+    publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    pendingRevision: {
+      storedFilename: { type: String },
+      originalFilename: { type: String },
+      mimeType: { type: String },
+      fileSize: { type: Number },
+      summary: { type: String, maxlength: 2000 },
+      revisionReason: { type: String, maxlength: 500 },
+      revisionNumber: { type: Number, min: 2 },
+      uploadedAt: Date,
+      uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    },
+    revisionHistory: [{
+      _id: false,
+      storedFilename: { type: String, required: true },
+      originalFilename: String,
+      mimeType: String,
+      fileSize: Number,
+      summary: { type: String, maxlength: 2000 },
+      revision: { type: Number, required: true, min: 1 },
+      revisionReason: { type: String, maxlength: 500 },
+      uploadedAt: Date,
+      uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      publishedAt: Date,
+      publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    }],
+    // Kept to read reports created before direct publication was introduced.
     verificationStatus: {
       type: String,
       enum: ['draft', 'pending_verification', 'rejected', 'approved'],
-      default: 'draft',
+      default: undefined,
     },
     submittedAt: Date,
     verifiedAt: Date,
@@ -54,6 +88,6 @@ const labReportSchema = new mongoose.Schema(
 );
 
 labReportSchema.index({ patientId: 1 });
-labReportSchema.index({ labId: 1, verificationStatus: 1, uploadedAt: -1 });
+labReportSchema.index({ labId: 1, status: 1, uploadedAt: -1 });
 
 export const LabReport = mongoose.model('LabReport', labReportSchema);

@@ -1,22 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { access, mkdir, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { LabReport } from '../models/LabReport.js';
 import { Provider } from '../models/Provider.js';
-import { User } from '../models/User.js';
 import { findActiveConsent } from '../services/consentService.js';
 import { addJourneyEvent } from '../services/careJourneyService.js';
 import { createNotification } from '../services/notificationService.js';
 import { queueLabBookingStatusEmail } from '../services/emailNotificationService.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { AppError } from '../utils/AppError.js';
+import { isPublishedLabReport } from '../utils/labReport.js';
 import { logger } from '../utils/logger.js';
 
 const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const PDF_SIGNATURE = Buffer.from('%PDF-');
+const STORED_REPORT_FILENAME_PATTERN = /^(?:demo-)?[\da-f-]+\.pdf$/i;
 
 function reportDirectory() {
   return path.isAbsolute(env.REPORT_STORAGE_DIR)
@@ -53,17 +55,6 @@ async function removeStoredFile(filePath) {
   }
 }
 
-async function createNotificationSafely(notification) {
-  try {
-    await createNotification(notification);
-  } catch (error) {
-    logger.error(
-      { errorName: error.name, userId: String(notification.userId), relatedId: String(notification.relatedId || '') },
-      'Report workflow changed, but a notification could not be recorded'
-    );
-  }
-}
-
 async function queueBookingEmailSafely(booking) {
   try {
     await queueLabBookingStatusEmail(booking);
@@ -75,21 +66,92 @@ async function queueBookingEmailSafely(booking) {
   }
 }
 
+function hasSubmittedTestResult(booking) {
+  const result = booking.testResult;
+  return result?.status === 'submitted'
+    && ((typeof result.value === 'number' && Number.isFinite(result.value))
+      || (typeof result.value === 'string' && result.value.trim().length > 0));
+}
+
+function publishedReportFilter(report) {
+  return report.status === 'published'
+    ? { status: 'published' }
+    : { status: { $exists: false }, verificationStatus: { $in: ['approved', null] } };
+}
+
+function reportResponse(report) {
+  const output = report.toObject();
+  delete output.storedFilename;
+  if (output.pendingRevision) delete output.pendingRevision.storedFilename;
+  delete output.revisionHistory;
+  return output;
+}
+
+function getPendingRevision(report) {
+  const pendingRevision = report.pendingRevision;
+  if (!pendingRevision) return null;
+  const revisionData = typeof pendingRevision.toObject === 'function'
+    ? pendingRevision.toObject()
+    : pendingRevision;
+  return Object.values(revisionData).some((value) => value !== undefined && value !== null)
+    ? pendingRevision
+    : null;
+}
+
+async function validateStoredPdfArtifact(artifact) {
+  if (!STORED_REPORT_FILENAME_PATTERN.test(artifact.storedFilename || '')) {
+    throw new AppError('The stored report file reference is missing or invalid. Re-upload the report before publishing.', 409);
+  }
+  if (artifact.mimeType !== 'application/pdf') {
+    throw new AppError('The stored report metadata does not identify a PDF file. Re-upload the report before publishing.', 409);
+  }
+  if (!Number.isFinite(artifact.fileSize) || artifact.fileSize <= 0) {
+    throw new AppError('The stored report file size is missing or invalid. Re-upload the report before publishing.', 409);
+  }
+
+  let fileHandle;
+  try {
+    fileHandle = await open(await resolveReadableReportPath(artifact.storedFilename), 'r');
+    const stats = await fileHandle.stat();
+    if (!stats.isFile()) {
+      throw new AppError('The stored report is not a regular file. Re-upload the report before publishing.', 409);
+    }
+    if (stats.size !== artifact.fileSize) {
+      throw new AppError('The stored report file size does not match its upload metadata. Re-upload the report before publishing.', 409);
+    }
+    const signature = Buffer.alloc(PDF_SIGNATURE.length);
+    const { bytesRead } = await fileHandle.read(signature, 0, signature.length, 0);
+    if (bytesRead !== PDF_SIGNATURE.length || !signature.equals(PDF_SIGNATURE)) {
+      throw new AppError('The stored report file is not a valid PDF. Re-upload the report before publishing.', 409);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (error.code === 'ENOENT') {
+      throw new AppError('The uploaded report file is missing from secure storage. Re-upload it before publishing.', 409);
+    }
+    throw new AppError('The report file could not be retrieved for publication', 409);
+  } finally {
+    if (fileHandle) await fileHandle.close();
+  }
+}
+
 export async function uploadReport(req, res, next) {
   let storedPath;
   let previousPath;
   let report;
+  let booking;
   let existingReport;
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.bookingId)) throw new AppError('Invalid booking ID format', 400);
+    if (req.user.role !== 'lab_staff') throw new AppError('Access denied', 403);
     if (!req.file) throw new AppError('A PDF report file is required', 400);
     if (req.file.mimetype !== 'application/pdf' || !req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
       throw new AppError('The uploaded file is not a valid PDF report', 400);
     }
 
-    const booking = await LabBooking.findById(req.params.bookingId);
+    booking = await LabBooking.findById(req.params.bookingId);
     if (!booking) throw new AppError('Lab booking not found', 404);
-    if (req.user.role !== 'admin' && !(await Provider.exists({
+    if (!(await Provider.exists({
       _id: booking.labId,
       type: 'laboratory',
       managedBy: req.user.id,
@@ -97,14 +159,32 @@ export async function uploadReport(req, res, next) {
     }))) {
       throw new AppError('Access denied', 403);
     }
-    if (booking.status !== 'awaiting_verification' || booking.testResult?.status !== 'submitted') {
-      throw new AppError('Submit the completed test result before uploading a report for verification', 409);
+    if (!hasSubmittedTestResult(booking)) {
+      throw new AppError('Submit a completed test result before uploading a report', 409);
     }
-    existingReport = booking.reportId
-      ? await LabReport.findOne({ _id: booking.reportId, labBookingId: booking._id })
-      : null;
-    if (existingReport && existingReport.verificationStatus !== 'rejected') {
-      throw new AppError('A report is already on file and cannot be replaced in its current state', 409);
+
+    existingReport = await LabReport.findOne({ labBookingId: booking._id });
+    if (existingReport && (
+      String(existingReport.patientId) !== String(booking.patientId)
+      || String(existingReport.labId) !== String(booking.labId)
+    )) {
+      throw new AppError('The report is not linked to this booking', 409);
+    }
+
+    const isCorrection = Boolean(existingReport && isPublishedLabReport(existingReport) && booking.status === 'report_ready');
+    if (isCorrection && !req.validatedData.revisionReason?.trim()) {
+      throw new AppError('A reason is required when correcting a published report', 400);
+    }
+    if (isCorrection && getPendingRevision(existingReport)) {
+      throw new AppError('A report correction is already awaiting publication', 409);
+    }
+    if (!isCorrection && !['completed', 'awaiting_verification'].includes(booking.status)) {
+      throw new AppError('Complete the test before uploading its report', 409);
+    }
+    if (existingReport && !isCorrection && !['draft', 'pending_verification', 'rejected'].includes(
+      existingReport.status || existingReport.verificationStatus
+    )) {
+      throw new AppError('A published report must be corrected as a new revision', 409);
     }
 
     const storedFilename = `${randomUUID()}.pdf`;
@@ -113,26 +193,60 @@ export async function uploadReport(req, res, next) {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await writeFile(storedPath, req.file.buffer, { flag: 'wx', mode: 0o600 });
 
-    const reportFields = {
-      uploadedBy: req.user.id,
+    const uploadedAt = new Date();
+    const revisionFields = {
       storedFilename,
       originalFilename: path.basename(req.file.originalname || 'report.pdf').slice(0, 255),
       mimeType: 'application/pdf',
       fileSize: req.file.size,
       summary: req.validatedData.summary,
-      uploadedAt: new Date(),
-      verificationStatus: 'draft',
-      submittedAt: undefined,
-      verifiedAt: undefined,
-      verifiedBy: undefined,
-      verificationReason: undefined,
+      uploadedAt,
+      uploadedBy: req.user.id,
     };
 
-    if (existingReport) {
+    if (isCorrection) {
+      report = await LabReport.findOneAndUpdate(
+        {
+          _id: existingReport._id,
+          ...publishedReportFilter(existingReport),
+          pendingRevision: { $exists: false },
+        },
+        {
+          $set: {
+            status: 'published',
+            pendingRevision: {
+              ...revisionFields,
+              revisionReason: req.validatedData.revisionReason.trim(),
+              revisionNumber: (existingReport.revision || 1) + 1,
+            },
+          },
+          $unset: { verificationStatus: 1 },
+        },
+        { new: true, runValidators: true }
+      );
+      if (!report) throw new AppError('The report changed before the correction could be saved', 409);
+    } else if (existingReport) {
       previousPath = path.join(reportDirectory(), existingReport.storedFilename);
       report = await LabReport.findOneAndUpdate(
-        { _id: existingReport._id, verificationStatus: 'rejected' },
-        { $set: reportFields },
+        {
+          _id: existingReport._id,
+          status: { $ne: 'published' },
+          pendingRevision: { $exists: false },
+        },
+        {
+          $set: {
+            ...revisionFields,
+            status: 'draft',
+            revision: existingReport.revision || 1,
+          },
+          $unset: {
+            verificationStatus: 1,
+            verifiedAt: 1,
+            verifiedBy: 1,
+            verificationReason: 1,
+            submittedAt: 1,
+          },
+        },
         { new: true, runValidators: true }
       );
       if (!report) throw new AppError('The report changed before it could be replaced', 409);
@@ -141,11 +255,13 @@ export async function uploadReport(req, res, next) {
         labBookingId: booking._id,
         patientId: booking.patientId,
         labId: booking.labId,
-        ...reportFields,
+        ...revisionFields,
+        status: 'draft',
+        revision: 1,
       });
 
       const linkedBooking = await LabBooking.findOneAndUpdate(
-        { _id: booking._id, status: 'awaiting_verification', reportId: null },
+        { _id: booking._id, status: { $in: ['completed', 'awaiting_verification'] }, 'testResult.status': 'submitted', reportId: null },
         { $set: { reportId: report._id } },
         { new: true, runValidators: true }
       );
@@ -156,10 +272,14 @@ export async function uploadReport(req, res, next) {
       action: 'lab_report.upload',
       resourceType: 'LabReport',
       resourceId: report._id,
-      metadata: { labBookingId: String(booking._id), fileSize: req.file.size },
+      metadata: {
+        labBookingId: String(booking._id),
+        fileSize: req.file.size,
+        revision: isCorrection ? (existingReport.revision || 1) + 1 : existingReport?.revision || 1,
+      },
     });
     if (previousPath) await removeStoredFile(previousPath);
-    res.status(201).json({ success: true, data: { report } });
+    res.status(201).json({ success: true, data: { report: reportResponse(report) } });
   } catch (error) {
     if (report?._id) {
       try {
@@ -182,11 +302,12 @@ export async function uploadReport(req, res, next) {
   }
 }
 
-export async function submitReportForVerification(req, res, next) {
+export async function publishReport(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
     const report = await LabReport.findById(req.params.id);
     if (!report) throw new AppError('Report not found', 404);
+    if (req.user.role !== 'lab_staff') throw new AppError('Access denied', 403);
     const assignedLab = await Provider.exists({
       _id: report.labId,
       type: 'laboratory',
@@ -194,186 +315,152 @@ export async function submitReportForVerification(req, res, next) {
       isActive: true,
     });
     if (!assignedLab) throw new AppError('Report not found', 404);
-    if (report.verificationStatus !== 'draft') {
-      throw new AppError('Only draft reports can be submitted for verification', 409);
-    }
     const booking = await LabBooking.findOne({
       _id: report.labBookingId,
       patientId: report.patientId,
       labId: report.labId,
       reportId: report._id,
-      status: 'awaiting_verification',
-      'testResult.status': 'submitted',
-    });
-    if (!booking) throw new AppError('The completed booking and submitted test result are required', 409);
-
-    const submitted = await LabReport.findOneAndUpdate(
-      { _id: report._id, verificationStatus: 'draft' },
-      { $set: { verificationStatus: 'pending_verification', submittedAt: new Date() } },
-      { new: true, runValidators: true }
-    );
-    if (!submitted) throw new AppError('The report changed. Refresh and try again.', 409);
-
-    await writeAuditLog(req, {
-      action: 'lab_report.submit',
-      resourceType: 'LabReport',
-      resourceId: report._id,
-      metadata: { labBookingId: String(booking._id) },
-    });
-    const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
-    await Promise.all(admins.map((admin) => createNotificationSafely({
-      userId: admin._id,
-      type: 'general',
-      title: 'Lab report awaits verification',
-      message: 'A completed laboratory report has been submitted for review.',
-      relatedModel: 'LabReport',
-      relatedId: report._id,
-      dedupeKey: `lab-report-review:${report._id}`,
-    })));
-    res.status(200).json({ success: true, data: { report: submitted } });
-  } catch (error) {
-    next(error);
-  }
-}
-
-export async function getVerificationQueue(req, res, next) {
-  try {
-    const reports = await LabReport.find({ verificationStatus: 'pending_verification' })
-      .populate('patientId', 'firstName lastName')
-      .populate('labId', 'name')
-      .populate({
-        path: 'labBookingId',
-        select: 'scheduledAt status testId',
-        populate: { path: 'testId', select: 'name category' },
-      })
-      .select('_id labBookingId patientId labId originalFilename fileSize summary submittedAt')
-      .sort({ submittedAt: 1 })
-      .limit(100)
-      .lean();
-    res.status(200).json({ success: true, data: { reports } });
-  } catch (error) {
-    next(error);
-  }
-}
-
-export async function verifyReport(req, res, next) {
-  try {
-    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
-    const { status, reason } = req.validatedData;
-    const report = await LabReport.findOne({
-      _id: req.params.id,
-      verificationStatus: 'pending_verification',
-    });
-    if (!report) throw new AppError('Pending report not found', 404);
-    const booking = await LabBooking.findOne({
-      _id: report.labBookingId,
-      patientId: report.patientId,
-      labId: report.labId,
-      reportId: report._id,
-      status: 'awaiting_verification',
-      'testResult.status': 'submitted',
     });
     if (!booking) throw new AppError('The report is not linked to an eligible booking', 409);
+    if (!hasSubmittedTestResult(booking)) {
+      throw new AppError('A completed test result is required before publishing', 409);
+    }
+    const pendingRevision = getPendingRevision(report);
+    const artifact = pendingRevision || report;
+    await validateStoredPdfArtifact(artifact);
 
     const now = new Date();
-    const nextBookingStatus = status === 'approved' ? 'report_ready' : 'completed';
-    const updatedBooking = await LabBooking.findOneAndUpdate(
-      { _id: booking._id, status: 'awaiting_verification', reportId: report._id },
-      {
-        $set: {
-          status: nextBookingStatus,
-          ...(status === 'rejected' ? { 'testResult.status': 'draft' } : {}),
-        },
-      },
-      { new: true, runValidators: true }
-    );
-    if (!updatedBooking) throw new AppError('The booking changed before review completed', 409);
+    let publishedReport = report;
+    let updatedBooking = booking;
+    const isCorrection = Boolean(pendingRevision);
 
-    const verifiedReport = await LabReport.findOneAndUpdate(
-      { _id: report._id, verificationStatus: 'pending_verification' },
-      {
-        $set: {
-          verificationStatus: status,
-          verificationReason: status === 'rejected' ? reason : undefined,
-          verifiedAt: now,
-          verifiedBy: req.user.id,
-        },
-      },
-      { new: true, runValidators: true }
-    );
-    if (!verifiedReport) {
-      await LabBooking.findOneAndUpdate(
-        { _id: booking._id, status: nextBookingStatus, reportId: report._id },
+    if (isCorrection) {
+      if (booking.status !== 'report_ready' || !isPublishedLabReport(report) || report.status !== 'published') {
+        throw new AppError('Only a published report can be corrected', 409);
+      }
+      const revision = pendingRevision;
+      publishedReport = await LabReport.findOneAndUpdate(
         {
-          $set: {
-            status: 'awaiting_verification',
-            ...(status === 'rejected' ? { 'testResult.status': 'submitted' } : {}),
+          _id: report._id,
+          ...publishedReportFilter(report),
+          'pendingRevision.revisionNumber': revision.revisionNumber,
+        },
+        {
+          $push: {
+            revisionHistory: {
+              storedFilename: report.storedFilename,
+              originalFilename: report.originalFilename,
+              mimeType: report.mimeType,
+              fileSize: report.fileSize,
+              summary: report.summary,
+              revision: report.revision || 1,
+              revisionReason: report.revisionReason,
+              uploadedAt: report.uploadedAt,
+              uploadedBy: report.uploadedBy,
+              publishedAt: report.publishedAt,
+              publishedBy: report.publishedBy,
+            },
           },
+          $set: {
+            storedFilename: revision.storedFilename,
+            originalFilename: revision.originalFilename,
+            mimeType: revision.mimeType,
+            fileSize: revision.fileSize,
+            summary: revision.summary,
+            revision: revision.revisionNumber,
+            revisionReason: revision.revisionReason,
+            uploadedAt: revision.uploadedAt,
+            uploadedBy: revision.uploadedBy,
+            publishedAt: now,
+            publishedBy: req.user.id,
+          },
+          $unset: { pendingRevision: 1 },
         },
         { new: true, runValidators: true }
       );
-      throw new AppError('The report changed before review completed', 409);
+      if (!publishedReport) throw new AppError('The report correction changed. Refresh and try again.', 409);
+    } else if (isPublishedLabReport(report)) {
+      if (booking.status !== 'report_ready') {
+        updatedBooking = await LabBooking.findOneAndUpdate(
+          {
+            _id: booking._id,
+            status: { $in: ['completed', 'awaiting_verification'] },
+            reportId: report._id,
+            'testResult.status': 'submitted',
+          },
+          { $set: { status: 'report_ready' } },
+          { new: true, runValidators: true }
+        );
+        if (!updatedBooking) throw new AppError('The booking changed before publication completed', 409);
+      }
+    } else {
+      if (!['draft', 'pending_verification'].includes(report.status || report.verificationStatus)
+        || !['completed', 'awaiting_verification'].includes(booking.status)) {
+        throw new AppError('Only a completed report draft can be published', 409);
+      }
+      publishedReport = await LabReport.findOneAndUpdate(
+        { _id: report._id, status: { $ne: 'published' } },
+        {
+          $set: { status: 'published', publishedAt: now, publishedBy: req.user.id, revision: report.revision || 1 },
+          $unset: { verificationStatus: 1, verifiedAt: 1, verifiedBy: 1, verificationReason: 1 },
+        },
+        { new: true, runValidators: true }
+      );
+      if (!publishedReport) throw new AppError('The report changed before publication completed', 409);
+      updatedBooking = await LabBooking.findOneAndUpdate(
+        {
+          _id: booking._id,
+          status: { $in: ['completed', 'awaiting_verification'] },
+          reportId: report._id,
+          'testResult.status': 'submitted',
+        },
+        { $set: { status: 'report_ready' } },
+        { new: true, runValidators: true }
+      );
+      if (!updatedBooking) throw new AppError('The booking changed before publication completed', 409);
     }
 
-    await writeAuditLog(req, {
-      action: status === 'approved' ? 'lab_report.approve' : 'lab_report.reject',
-      resourceType: 'LabReport',
-      resourceId: report._id,
-      metadata: { labBookingId: String(booking._id), reason: status === 'rejected' ? reason : undefined },
-    });
-    if (status === 'approved') {
+    if (publishedReport !== report) {
+      await writeAuditLog(req, {
+        action: isCorrection ? 'lab_report.revise' : 'lab_report.publish',
+        resourceType: 'LabReport',
+        resourceId: report._id,
+        metadata: { labBookingId: String(booking._id), revision: publishedReport.revision || 1 },
+      });
+    }
+    if (!isCorrection) {
       try {
         await addJourneyEvent(String(booking.patientId), {
           type: 'report_ready',
           title: 'Diagnostic report ready',
           refModel: 'LabBooking',
           refId: booking._id,
-          transitionId: now.toISOString(),
+          transitionId: publishedReport.publishedAt?.toISOString() || now.toISOString(),
         });
       } catch (error) {
         logger.warn(
           { error: error.message, labBookingId: String(booking._id) },
-          'Report was approved, but its care journey event could not be recorded'
+          'Report was published, but its care journey event could not be recorded'
         );
       }
-      await createNotificationSafely({
-        userId: booking.patientId,
-        type: 'report_ready',
-        title: 'Your lab report is ready',
-        message: 'Your verified diagnostic report is now available in Medical Records.',
-        relatedModel: 'LabReport',
-        relatedId: report._id,
-        dedupeKey: `lab-report-approved:${report._id}`,
-      });
       await queueBookingEmailSafely(updatedBooking);
-      const lab = await Provider.findById(report.labId).select('managedBy').lean();
-      if (lab?.managedBy) {
-        await createNotificationSafely({
-          userId: lab.managedBy,
-          type: 'lab_report_approved',
-          title: 'Lab report approved',
-          message: 'Your submitted diagnostic report passed verification.',
-          relatedModel: 'LabReport',
-          relatedId: report._id,
-          dedupeKey: `lab-report-approved-staff:${report._id}`,
-        });
-      }
-    } else {
-      const lab = await Provider.findById(report.labId).select('managedBy').lean();
-      if (lab?.managedBy) {
-        await createNotificationSafely({
-          userId: lab.managedBy,
-          type: 'lab_verification_rejected',
-          title: 'Lab report needs revision',
-          message: `A submitted report was returned for revision: ${reason}`,
-          relatedModel: 'LabReport',
-          relatedId: report._id,
-          dedupeKey: `lab-report-rejected:${report._id}:${now.toISOString()}`,
-        });
-      }
     }
+    await createNotification({
+      userId: booking.patientId,
+      type: 'report_ready',
+      title: isCorrection ? 'Your lab report has been updated' : 'Your lab report is ready',
+      message: isCorrection
+        ? 'A corrected version of your diagnostic report is now available in Medical Records.'
+        : 'Your diagnostic report is now available in Medical Records.',
+      relatedModel: 'LabReport',
+      relatedId: report._id,
+      dedupeKey: `lab-report-published:${report._id}:${publishedReport.revision || 1}`,
+    });
 
-    res.status(200).json({ success: true, data: { report: verifiedReport, booking: updatedBooking } });
+    res.status(200).json({
+      success: true,
+      data: { report: reportResponse(publishedReport), booking: updatedBooking },
+    });
   } catch (error) {
     next(error);
   }
@@ -389,11 +476,12 @@ export async function getMyReports(req, res, next) {
       patientId: req.user.id,
       labBookingId: { $in: publishedBookings },
       $or: [
-        { verificationStatus: 'approved' },
-        { verificationStatus: { $exists: false } },
+        { status: 'published' },
+        { status: { $exists: false }, verificationStatus: 'approved' },
+        { status: { $exists: false }, verificationStatus: { $exists: false } },
       ],
     })
-      .select('_id labBookingId originalFilename mimeType fileSize summary uploadedAt')
+      .select('_id labBookingId originalFilename mimeType fileSize summary uploadedAt publishedAt revision revisionReason revisionHistory.revision revisionHistory.originalFilename revisionHistory.publishedAt revisionHistory.revisionReason')
       .sort({ uploadedAt: -1 })
       .lean();
     res.status(200).json({ success: true, data: { reports } });
@@ -406,7 +494,7 @@ export async function downloadReport(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
     const report = await LabReport.findById(req.params.id)
-      .select('_id patientId labId labBookingId storedFilename mimeType originalFilename verificationStatus');
+      .select('_id patientId labId labBookingId storedFilename mimeType originalFilename status verificationStatus revision revisionHistory pendingRevision');
     if (!report) throw new AppError('Report not found', 404);
 
     const reportBooking = await LabBooking.findOne({
@@ -415,11 +503,10 @@ export async function downloadReport(req, res, next) {
       labId: report.labId,
       reportId: report._id,
     }).select('status labId');
-    const isPublished = reportBooking?.status === 'report_ready'
-      && (!report.verificationStatus || report.verificationStatus === 'approved');
+    const isPublished = reportBooking?.status === 'report_ready' && isPublishedLabReport(report);
     const isPatientOwner = report.patientId.toString() === req.user.id;
-    const isPatient = isPatientOwner && isPublished;
-    let consent = !isPatientOwner && isPublished && req.user.role === 'doctor'
+    const isPatient = req.user.role === 'patient' && isPatientOwner && isPublished;
+    const consent = req.user.role === 'doctor' && isPublished
       ? await findActiveConsent({
         recipientId: req.user.id,
         patientId: report.patientId.toString(),
@@ -427,8 +514,7 @@ export async function downloadReport(req, res, next) {
         recordId: report._id,
       })
       : null;
-    const isAdmin = req.user.role === 'admin';
-    const managesLab = Boolean(reportBooking) && !isPatient && !consent && !isAdmin && req.user.role === 'lab_staff'
+    const managesLab = Boolean(reportBooking) && req.user.role === 'lab_staff'
       ? await Provider.exists({
         _id: report.labId,
         type: 'laboratory',
@@ -436,19 +522,44 @@ export async function downloadReport(req, res, next) {
         isActive: true,
       })
       : false;
-    const allowed = isPatient || Boolean(consent) || isAdmin || Boolean(managesLab);
+    const requestedRevision = req.query.revision;
+    let fileVersion;
+    if (requestedRevision !== undefined) {
+      if (requestedRevision === 'draft') {
+        const pendingRevision = getPendingRevision(report);
+        if (managesLab && pendingRevision) fileVersion = pendingRevision;
+      } else if (/^[1-9]\d*$/.test(String(requestedRevision))) {
+        const revisionNumber = Number(requestedRevision);
+        fileVersion = revisionNumber === (report.revision || 1)
+          ? report
+          : report.revisionHistory?.find((revision) => revision.revision === revisionNumber);
+      } else {
+        throw new AppError('Invalid report revision', 400);
+      }
+    } else {
+      fileVersion = report;
+    }
+
+    const canReadPublished = isPatient || Boolean(consent);
+    const canReadDraft = requestedRevision === 'draft' && Boolean(managesLab && fileVersion);
+    const allowed = Boolean(fileVersion) && (canReadPublished || canReadDraft || Boolean(managesLab));
     await writeAuditLog(req, {
       action: 'report.access',
       resourceType: 'LabReport',
       resourceId: report._id,
-      metadata: { consentGranted: Boolean(consent), labManagerAccess: Boolean(managesLab), reportPublished: isPublished },
+      metadata: {
+        consentGranted: Boolean(consent),
+        labManagerAccess: Boolean(managesLab),
+        reportPublished: isPublished,
+        revision: fileVersion?.revision || fileVersion?.revisionNumber || report.revision || 1,
+      },
       success: allowed,
-      failureReason: allowed ? undefined : 'Published patient ownership, lab assignment, administrator role, or active recipient consent required',
+      failureReason: allowed ? undefined : 'Published patient ownership, authorized laboratory assignment, or active recipient consent required',
     });
     if (!allowed) throw new AppError('Access denied', 403);
 
-    if (!/^(?:demo-)?[\da-f-]+\.pdf$/i.test(report.storedFilename || '')) throw new AppError('Report file not found', 404);
-    const storedPath = await resolveReadableReportPath(report.storedFilename);
+    if (!STORED_REPORT_FILENAME_PATTERN.test(fileVersion.storedFilename || '')) throw new AppError('Report file not found', 404);
+    const storedPath = await resolveReadableReportPath(fileVersion.storedFilename);
     res
       .type('application/pdf')
       .set('Content-Disposition', `attachment; filename="lab-report-${report._id}.pdf"`)

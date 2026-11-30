@@ -139,6 +139,7 @@ const report = {
   labBookingId: ids.booking,
   originalFilename: 'blood-count.pdf',
   storedFilename: '01234567-89ab-cdef-0123-456789abcdef.pdf',
+  status: 'published',
 };
 
 describe('patient record consent permissions', () => {
@@ -157,8 +158,8 @@ describe('patient record consent permissions', () => {
     mockConsentFindOneAndUpdate.mockResolvedValue({ _id: ids.consent, isRevoked: true });
     mockAppointmentFindOne.mockImplementation(() => query({ _id: ids.appointment }));
     mockAppointmentFindById.mockImplementation(() => query(appointment));
-    mockReportFindOne.mockImplementation(() => query(report));
-    mockReportFindById.mockImplementation(() => query(report));
+    mockReportFindOne.mockImplementation(() => query({ ...report }));
+    mockReportFindById.mockImplementation(() => query({ ...report }));
     mockBookingExists.mockResolvedValue(true);
     mockBookingFindOne.mockImplementation(() => query({ status: 'report_ready' }));
     mockBookingFindById.mockImplementation(() => query({ status: 'report_ready' }));
@@ -209,6 +210,24 @@ describe('patient record consent permissions', () => {
       });
 
     expect(response.status).toBe(409);
+    expect(mockConsentCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not allow consent to be granted for a report draft', async () => {
+    mockReportFindOne.mockImplementation(() => query({ ...report, status: 'draft' }));
+
+    const response = await request(createApp())
+      .post('/api/consents')
+      .set('Cookie', authCookie(ids.patient, 'patient'))
+      .send({
+        recipientId: ids.doctor,
+        recordType: 'LabReport',
+        recordId: ids.report,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+
+    expect(response.status).toBe(409);
+    expect(mockBookingExists).not.toHaveBeenCalled();
     expect(mockConsentCreate).not.toHaveBeenCalled();
   });
 

@@ -7,6 +7,7 @@ import { CareJourney } from '../models/CareJourney.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { LabReport } from '../models/LabReport.js';
 import { AppError } from '../utils/AppError.js';
+import { isPublishedLabReport } from '../utils/labReport.js';
 
 const appointmentStates = {
   confirmed: ['appointment_confirmed', 'Appointment confirmed'],
@@ -123,9 +124,11 @@ async function buildPatientTimeline(patientId) {
         _id: booking.reportId,
         labBookingId: booking._id,
       })),
-    }).select('_id labBookingId').lean()
+    }).select('_id labBookingId status verificationStatus').lean()
     : [];
-  const verifiedReportBookingIds = new Set(existingReports.map((report) => String(report.labBookingId)));
+  const verifiedReportBookingIds = new Set(
+    existingReports.filter(isPublishedLabReport).map((report) => String(report.labBookingId))
+  );
   for (const [key, event] of eventsByKey) {
     if (event.type === 'report_ready' && !verifiedReportBookingIds.has(String(event.refId))) {
       eventsByKey.delete(key);

@@ -171,7 +171,7 @@ export async function getLabWorkboard(req, res, next) {
         .populate('patientId', 'firstName lastName')
         .populate('labId', 'name')
         .populate('testId', 'name category sampleType resultType resultUnit referenceRange')
-        .populate('reportId', '_id originalFilename uploadedAt verificationStatus verificationReason')
+        .populate('reportId', '_id originalFilename uploadedAt status verificationStatus revision pendingRevision.originalFilename pendingRevision.revisionNumber pendingRevision.revisionReason')
         .sort({ priority: -1, scheduledAt: 1 })
         .skip(skip)
         .limit(limit)
@@ -348,7 +348,7 @@ export async function saveLabResult(req, res, next) {
       throw new AppError('Results can only be entered while processing or after completion', 409);
     }
     if (booking.testResult?.status === 'submitted') {
-      throw new AppError('Submitted results are locked while awaiting verification', 409);
+      throw new AppError('Submitted test results cannot be edited', 409);
     }
 
     const test = await TestCatalog.findById(booking.testId).select('resultType resultUnit referenceRange');
@@ -367,7 +367,7 @@ export async function saveLabResult(req, res, next) {
       throw new AppError('Reference range must match the selected test definition', 400);
     }
     if (submit && booking.status !== 'completed') {
-      throw new AppError('Complete processing before submitting results for verification', 409);
+      throw new AppError('Complete processing before submitting test results', 409);
     }
 
     const now = new Date();
@@ -375,7 +375,7 @@ export async function saveLabResult(req, res, next) {
       { _id: booking._id, status: booking.status, 'testResult.status': { $ne: 'submitted' } },
       {
         $set: {
-          status: submit ? 'awaiting_verification' : booking.status,
+          status: booking.status,
           testResult: {
             value,
             unit: test.resultUnit || unit || '',
