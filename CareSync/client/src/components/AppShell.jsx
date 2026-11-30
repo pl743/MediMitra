@@ -163,6 +163,13 @@ export function AppShell() {
   }
 
   if (
+    (user?.role === 'admin' && location.pathname === '/admin/dashboard') ||
+    (user?.role === 'doctor' && location.pathname === '/doctor')
+  ) {
+    return <Outlet />;
+  }
+
+  if (
     user?.role === 'patient' &&
     patientPortalPrefixes.some((prefix) => location.pathname.startsWith(prefix))
   ) {
