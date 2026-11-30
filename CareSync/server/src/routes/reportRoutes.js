@@ -1,5 +1,5 @@
 /**
- * reportRoutes.js — Protected lab report upload and download.
+ * reportRoutes.js — Protected lab report upload and preview.
  */
 
 import { Router } from 'express';
@@ -43,7 +43,7 @@ router.get('/my', authorize('patient'), reportController.getMyReports);
 router.post('/upload/:bookingId', authorize('lab_staff'), parseReportUpload, validate(reportUploadSchema), reportController.uploadReport);
 router.post('/:id/publish', authorize('lab_staff'), reportController.publishReport);
 
-// Patient (or authorized recipient) downloads their report
-router.get('/:id/download', reportController.downloadReport);
+// Patients, consented doctors, and assigned lab staff preview authorized reports.
+router.get('/:id/preview', reportController.previewReport);
 
 export default router;

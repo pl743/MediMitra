@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
+  Eye,
   FileCheck2,
-  FileDown,
   FileHeart,
   FileText,
   Search,
@@ -11,8 +11,9 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 export function MedicalRecordsPage() {
   const { setUser } = useAuth();
@@ -20,9 +21,7 @@ export function MedicalRecordsPage() {
   const [search, setSearch] = useState('');
   const [recordsResult, setRecordsResult] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [downloadingId, setDownloadingId] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [actionNotice, setActionNotice] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
 
   const loading = recordsResult?.requestKey !== reloadKey;
   const records = loading ? { reports: [], prescriptions: [], consultations: [] } : recordsResult.records;
@@ -61,25 +60,17 @@ export function MedicalRecordsPage() {
     };
   }, [reloadKey, setUser]);
 
-  async function downloadReport(report, revision) {
-    if (downloadingId) return;
-    setDownloadingId(report._id);
-    setActionError('');
-    setActionNotice('');
-    try {
-      await downloadAuthorizedPdf(
-        `/reports/${report._id}/download${revision ? `?revision=${revision}` : ''}`,
-        revision
-          ? report.revisionHistory?.find((item) => item.revision === revision)?.originalFilename || `lab-report-${report._id}-v${revision}.pdf`
-          : report.originalFilename || `lab-report-${report._id}.pdf`
-      );
-      setActionNotice(revision ? `Lab report version ${revision} downloaded.` : 'Lab report PDF downloaded.');
-    } catch (requestError) {
-      if (requestError.response?.status === 401) setUser(null);
-      setActionError(await extractApiErrorMessage(requestError, 'The lab report could not be downloaded.'));
-    } finally {
-      setDownloadingId('');
-    }
+  function openReportPreview(report, revision) {
+    const selectedVersion = revision
+      ? report.revisionHistory?.find((item) => item.revision === revision)
+      : report;
+    setPreviewReport({
+      id: report._id,
+      revision,
+      filename: selectedVersion?.originalFilename
+        || `lab-report-${report._id}${revision ? `-v${revision}` : ''}.pdf`,
+      details: `${revision ? `Previous version ${revision}` : `Published version ${report.revision || 1}`} · Published ${new Date(selectedVersion?.publishedAt || selectedVersion?.uploadedAt || report.publishedAt || report.uploadedAt).toLocaleString()}${selectedVersion?.revisionReason ? ` · ${selectedVersion.revisionReason}` : ''}`,
+    });
   }
 
   const query = search.trim().toLowerCase();
@@ -126,7 +117,7 @@ export function MedicalRecordsPage() {
         <div>
           <p className="cs-page-kicker">Medical Records</p>
           <p className="cs-page-desc">
-            View your published lab reports, prescriptions, and completed consultations. Records are read-only and protected by consent.
+            View your published lab reports, prescriptions, and completed consultations. Your reports remain private unless you explicitly share them.
           </p>
         </div>
         <Link className="btn-secondary cs-btn-pad" to="/consents">
@@ -165,17 +156,6 @@ export function MedicalRecordsPage() {
           />
         </div>
       </div>
-
-      {actionError && (
-        <p className="cs-error-inline" role="alert">
-          {actionError}
-        </p>
-      )}
-      {actionNotice && (
-        <p className="cs-notice-inline" role="status">
-          {actionNotice}
-        </p>
-      )}
 
       {loading && <SkeletonList count={4} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />}
@@ -220,11 +200,10 @@ export function MedicalRecordsPage() {
                           {' '}
                           <button
                             className="quiet-link"
-                            disabled={downloadingId === report._id}
-                            onClick={() => downloadReport(report, version.revision)}
+                            onClick={() => openReportPreview(report, version.revision)}
                             type="button"
                           >
-                            Download
+                            Preview
                           </button>
                         </p>
                       ))}
@@ -232,12 +211,11 @@ export function MedicalRecordsPage() {
                     <div className="cs-page-actions">
                       <button
                         className="btn-primary cs-btn-sm-pad"
-                        disabled={downloadingId === report._id}
-                        onClick={() => downloadReport(report)}
+                        onClick={() => openReportPreview(report)}
                         type="button"
                       >
-                        <FileDown aria-hidden="true" size={14} />
-                        {downloadingId === report._id ? 'Downloading...' : 'Download PDF'}
+                        <Eye aria-hidden="true" size={14} />
+                        Preview report
                       </button>
                       <Link
                         className="btn-secondary cs-btn-sm-pad"
@@ -341,6 +319,13 @@ export function MedicalRecordsPage() {
             </section>
           )}
         </div>
+      )}
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
     </div>
   );

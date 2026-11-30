@@ -489,7 +489,7 @@ export async function getMyReports(req, res, next) {
   }
 }
 
-export async function downloadReport(req, res, next) {
+export async function previewReport(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
     const report = await LabReport.findById(req.params.id)
@@ -598,7 +598,7 @@ export async function downloadReport(req, res, next) {
     res
       .status(200)
       .type('application/pdf')
-      .set('Content-Disposition', `attachment; filename="lab-report-${report._id}.pdf"`)
+      .set('Content-Disposition', `inline; filename="lab-report-${report._id}.pdf"`)
       .set('Cache-Control', 'private, no-store')
       .set('X-Content-Type-Options', 'nosniff')
       .set('Content-Length', String(fileStats.size));

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState, SkeletonCards } from '../components/PageStates.jsx';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
@@ -322,7 +323,7 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
                 </span>
                 <span className="cs-record-meta">{pendingRevision?.originalFilename || report.originalFilename} · Uploaded {formatDate(pendingRevision?.uploadedAt || report.uploadedAt)}</span>
                 {(reportStatus === 'draft' || pendingRevision) && (
-                  <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={() => onPreview(report._id, pendingRevision ? 'draft' : undefined)} type="button">Preview PDF</button>
+                  <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={() => onPreview(report, pendingRevision ? 'draft' : undefined)} type="button">Preview PDF</button>
                 )}
                 {reportStatus === 'draft' && !pendingRevision && (
                   <button className="btn-primary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={publishReport} type="button">Publish to patient</button>
@@ -392,7 +393,7 @@ export function LabStaffPortalPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
   const path = location.pathname.replace('/lab-dashboard/', '');
   const section = path === '/lab-dashboard' || path === 'lab-dashboard' ? 'overview'
     : location.pathname === '/lab-dashboard' ? 'overview'
@@ -462,10 +463,6 @@ export function LabStaffPortalPage() {
     };
   }, [config, from, page, reloadKey, search, section, setUser, statusFilter, to]);
 
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-  }, [previewUrl]);
-
   const bookings = bookingsResult?.bookings || [];
   const pagination = bookingsResult?.pagination;
   const emptyLabel = config?.title || 'records';
@@ -514,22 +511,15 @@ export function LabStaffPortalPage() {
     }
   }
 
-  async function previewReport(reportId, revision) {
+  function openReportPreview(report, revision) {
     setActionError('');
-    try {
-      const { data } = await withAuthRefresh(() => api.get(`/reports/${reportId}/download`, {
-        responseType: 'blob',
-        params: revision ? { revision } : undefined,
-      }));
-      const nextUrl = URL.createObjectURL(data);
-      setPreviewUrl((currentUrl) => {
-        if (currentUrl) URL.revokeObjectURL(currentUrl);
-        return nextUrl;
-      });
-    } catch (requestError) {
-      if (requestError.response?.status === 401) setUser(null);
-      setActionError(getApiErrorMessage(requestError, 'The report could not be previewed.'));
-    }
+    const fileVersion = revision === 'draft' ? report.pendingRevision : report;
+    setPreviewReport({
+      id: report._id,
+      revision,
+      filename: fileVersion?.originalFilename || `lab-report-${report._id}.pdf`,
+      details: `${report.summary || 'Laboratory report'} · ${revision === 'draft' ? 'Correction draft' : report.status} · Uploaded ${formatDate(fileVersion?.uploadedAt || report.uploadedAt)}`,
+    });
   }
 
   function setFilter(update) {
@@ -724,7 +714,7 @@ export function LabStaffPortalPage() {
               busy={busyId === booking._id}
               key={booking._id}
               onAction={performAction}
-              onPreview={previewReport}
+              onPreview={openReportPreview}
               onUpload={uploadReport}
               section={section}
             />
@@ -732,16 +722,12 @@ export function LabStaffPortalPage() {
         </div>
       )}
 
-      {previewUrl && (
-        <div aria-label="Report preview" aria-modal="true" className="cs-modal-overlay cs-modal-overlay--preview" role="dialog">
-          <div className="cs-modal-card--preview">
-            <div className="cs-widget-head cs-mb-3">
-              <h2 className="cs-card-title-navy">Secure report preview</h2>
-              <button className="btn-secondary cs-btn-md-pad cs-btn-flush" onClick={() => setPreviewUrl('')} type="button">Close preview</button>
-            </div>
-            <iframe className="cs-preview-frame" src={previewUrl} title="Laboratory report PDF preview" />
-          </div>
-        </div>
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
 
       {pagination.pages > 1 && (
