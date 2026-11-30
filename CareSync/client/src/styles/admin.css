@@ -42,16 +42,16 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 9999px;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--color-surface);
   background-color: #f43f5e;
 }
 
 .cs-admin-kpi-card {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.25rem;
-  box-shadow: 0 8px 24px rgba(15, 42, 67, 0.05);
+  box-shadow: var(--shadow-md);
 }
 
 .cs-admin-kpi-arrow-btn {
@@ -212,7 +212,7 @@
   overflow-x: auto;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
 
@@ -464,7 +464,7 @@
   gap: 0.75rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -525,9 +525,9 @@
   gap: 0.75rem;
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-admin-monitor-note {
@@ -540,9 +540,9 @@
 .cs-admin-mini-stat {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(15, 42, 67, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .cs-admin-mini-stat-label {
@@ -609,7 +609,7 @@
 .cs-admin-settings-panel {
   border-radius: 1rem;
   border: 1px solid var(--color-slate-200);
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   padding: 1.5rem;
   box-shadow: var(--shadow-sm);
 }
@@ -631,7 +631,7 @@
 
 .cs-admin-setting-link:hover {
   border-color: var(--color-teal-200);
-  background-color: rgba(240, 253, 250, 0.4);
+  background-color: var(--color-surface-hover);
 }
 
 .cs-admin-setting-title {

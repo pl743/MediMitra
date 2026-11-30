@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, withAuthRefresh } from '../services/api.js';
 import { connectSocket } from '../services/socket.js';
@@ -87,7 +88,7 @@ function fullName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Pharmacist';
 }
 
-export function PharmacyStaffPortalShell({ children }) {
+export function PharmacyStaffPortalShell({ children, theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -308,6 +309,7 @@ export function PharmacyStaffPortalShell({ children }) {
           </div>
 
           <div className="cs-portal-header-right">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <Link
               aria-label="Notifications"
               className="cs-portal-bell"
