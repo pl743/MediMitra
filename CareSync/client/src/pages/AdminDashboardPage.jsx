@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { AdminClinicManagementSection } from '../components/AdminClinicManagementSection.jsx';
+import { ThemeToggle } from '../components/ThemeToggle.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
@@ -130,7 +131,7 @@ function adminFullName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Admin';
 }
 
-export function AdminDashboardPage() {
+export function AdminDashboardPage({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState(initialData);
@@ -513,6 +514,7 @@ export function AdminDashboardPage() {
           </div>
           <div className="cs-portal-header-right">
             <button aria-label="Search" className="cs-admin-header-search" onClick={() => setSection('users')} type="button"><Search size={16} /><span>Search users</span></button>
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <Link aria-label="Notifications" className="cs-portal-bell" to="/notifications">
               <Bell aria-hidden="true" size={18} />
             </Link>

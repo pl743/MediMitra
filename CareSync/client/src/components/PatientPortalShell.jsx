@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, withAuthRefresh } from '../services/api.js';
 
@@ -51,7 +52,7 @@ function getInitials(user) {
     .toUpperCase();
 }
 
-export function PatientPortalShell({ children }) {
+export function PatientPortalShell({ children, theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -217,6 +218,7 @@ export function PatientPortalShell({ children }) {
           </div>
 
           <div className="cs-portal-header-right">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <Link
               aria-label="Notifications"
               className="cs-portal-bell"
