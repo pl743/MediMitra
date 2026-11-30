@@ -3,15 +3,16 @@ import {
   ArrowLeft,
   ArrowRight,
   Clock3,
-  FileDown,
+  Eye,
   MapPin,
   Microscope,
   Plus,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const statusTabs = [
   ['', 'All'],
@@ -54,7 +55,7 @@ export function MyLabBookingsPage() {
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [cancellingId, setCancellingId] = useState('');
-  const [downloadingId, setDownloadingId] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
 
@@ -116,21 +117,15 @@ export function MyLabBookingsPage() {
     }
   }
 
-  async function downloadReport(booking) {
+  function openReportPreview(booking) {
     const reportId = booking.reportId?._id || booking.reportId;
-    if (!reportId || booking.status !== 'report_ready' || downloadingId) return;
-    setDownloadingId(booking._id);
+    if (!reportId || booking.status !== 'report_ready') return;
     setActionError('');
-    try {
-      const fallbackName = booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`;
-      await downloadAuthorizedPdf(`/reports/${reportId}/download`, fallbackName);
-      setActionNotice('Lab report PDF downloaded.');
-    } catch (requestError) {
-      if (requestError.response?.status === 401) setUser(null);
-      setActionError(await extractApiErrorMessage(requestError, 'The report could not be downloaded.'));
-    } finally {
-      setDownloadingId('');
-    }
+    setPreviewReport({
+      id: reportId,
+      filename: booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`,
+      details: `${booking.testId?.name || booking.bookingDetails?.testName || 'Diagnostic test'} · ${booking.labId?.name || booking.bookingDetails?.labName || 'Laboratory'} · ${formatScheduledAt(booking.scheduledAt)}`,
+    });
   }
 
   return (
@@ -139,7 +134,7 @@ export function MyLabBookingsPage() {
         <div>
           <p className="cs-page-kicker">Lab Tests &amp; Bookings</p>
           <p className="cs-page-desc">
-            Track diagnostic test requests, laboratory status, and download your published PDF reports.
+            Track diagnostic test requests and preview your published laboratory reports.
           </p>
         </div>
         <Link className="btn-primary cs-btn-pad" to="/lab-tests">
@@ -252,12 +247,11 @@ export function MyLabBookingsPage() {
                       {reportReady && (
                         <button
                           className="btn-primary cs-btn-sm-pad"
-                          disabled={downloadingId === booking._id}
-                          onClick={() => downloadReport(booking)}
+                          onClick={() => openReportPreview(booking)}
                           type="button"
                         >
-                          <FileDown aria-hidden="true" size={14} />
-                          {downloadingId === booking._id ? 'Downloading...' : 'Download Report'}
+                          <Eye aria-hidden="true" size={14} />
+                          Preview report
                         </button>
                       )}
                       {booking.status === 'requested' && (
@@ -301,6 +295,13 @@ export function MyLabBookingsPage() {
             </nav>
           )}
         </>
+      )}
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
     </div>
   );

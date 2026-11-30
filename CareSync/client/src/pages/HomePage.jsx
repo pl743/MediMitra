@@ -87,7 +87,7 @@ const journeySteps = [
   {
     step: '04',
     title: 'Access and share medical records securely',
-    description: 'Download published reports and grant or revoke doctor access with record-specific consent.',
+    description: 'Preview published reports and grant or revoke doctor access with record-specific consent.',
   },
 ];
 
@@ -100,7 +100,7 @@ const securityPillars = [
   {
     icon: ShieldCheck,
     title: 'Patient-Controlled Record Consent',
-    description: 'Doctors can view shared appointments or download lab reports only when granted active, record-specific patient consent.',
+    description: 'Doctors can view shared appointments or preview lab reports only when granted active, record-specific patient consent.',
   },
   {
     icon: Lock,

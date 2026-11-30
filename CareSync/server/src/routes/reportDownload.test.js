@@ -87,7 +87,7 @@ function selectResult(value) {
   return { select: vi.fn().mockResolvedValue(value) };
 }
 
-describe('lab report PDF download authorization and streaming', () => {
+describe('lab report PDF preview authorization and streaming', () => {
   let app;
 
   beforeAll(async () => {
@@ -136,28 +136,29 @@ describe('lab report PDF download authorization and streaming', () => {
     mockProviderExists.mockResolvedValue(false);
   });
 
-  it('allows the owning patient to download their published PDF report', async () => {
+  it('allows the owning patient to preview their published PDF report', async () => {
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
+    expect(res.headers['content-disposition']).toContain('inline');
     expect(res.headers['content-disposition']).toContain(`lab-report-${ids.report}.pdf`);
     expect(res.headers['cache-control']).toContain('no-store');
     expect(Buffer.from(res.body).subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
 
-  it('rejects another patient trying to download the report (IDOR protection)', async () => {
+  it('rejects another patient trying to preview the report (IDOR protection)', async () => {
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.otherPatient, 'patient'));
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe('Access denied');
   });
 
-  it('rejects patient download when the report is an unpublished draft', async () => {
+  it('rejects patient preview when the report is an unpublished draft', async () => {
     mockReportFindById.mockReturnValue(
       selectResult({
         _id: ids.report,
@@ -170,30 +171,31 @@ describe('lab report PDF download authorization and streaming', () => {
     );
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
     expect(res.status).toBe(403);
   });
 
-  it('allows an authorized doctor to download a shared published PDF report', async () => {
+  it('allows an authorized doctor to preview a shared published PDF report', async () => {
     mockFindActiveConsent.mockResolvedValue({ _id: ids.consent });
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
+    expect(res.headers['content-disposition']).toContain('inline');
     expect(res.headers['content-disposition']).toContain(`lab-report-${ids.report}.pdf`);
     expect(Buffer.from(res.body).subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
 
-  it('rejects doctor download when consent is missing, revoked, or expired', async () => {
+  it('rejects doctor preview when consent is missing, revoked, or expired', async () => {
     mockFindActiveConsent.mockResolvedValue(null);
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
     expect(res.status).toBe(403);
@@ -205,16 +207,16 @@ describe('lab report PDF download authorization and streaming', () => {
     });
   });
 
-  it('does not allow administrators to download report contents', async () => {
+  it('does not allow administrators to preview report contents', async () => {
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.admin, 'admin'));
 
     expect(res.status).toBe(403);
     expect(mockProviderExists).not.toHaveBeenCalled();
   });
 
-  it('allows lab staff in the assigned laboratory to preview an unpublished draft', async () => {
+  it('allows assigned lab staff to preview an unpublished draft', async () => {
     mockReportFindById.mockReturnValue(selectResult({
         _id: ids.report,
         patientId: ids.patient,
@@ -232,7 +234,7 @@ describe('lab report PDF download authorization and streaming', () => {
     mockProviderExists.mockResolvedValue(true);
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
 
     expect(res.status).toBe(200);
@@ -242,7 +244,7 @@ describe('lab report PDF download authorization and streaming', () => {
     mockProviderExists.mockResolvedValue(false);
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
 
     expect(res.status).toBe(403);
@@ -261,7 +263,7 @@ describe('lab report PDF download authorization and streaming', () => {
     );
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
     expect(res.status).toBe(404);
@@ -282,7 +284,7 @@ describe('lab report PDF download authorization and streaming', () => {
     );
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
     expect(res.status).toBe(404);
@@ -294,7 +296,7 @@ describe('lab report PDF download authorization and streaming', () => {
     try {
       await writeFile(testPdfPath, Buffer.from('<html>not a PDF</html>'));
       res = await request(app)
-        .get(`/api/v1/reports/${ids.report}/download`)
+        .get(`/api/v1/reports/${ids.report}/preview`)
         .set('Cookie', authCookie(ids.patient, 'patient'));
     } finally {
       await writeFile(testPdfPath, testPdfContent);
@@ -318,10 +320,24 @@ describe('lab report PDF download authorization and streaming', () => {
     );
 
     const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/download`)
+      .get(`/api/v1/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
     expect(res.status).toBe(409);
     expect(res.body.message).toBe('Stored report file does not match its saved metadata');
+  });
+
+  it('requires authentication for PDF previews', async () => {
+    const res = await request(app).get(`/api/v1/reports/${ids.report}/preview`);
+
+    expect(res.status).toBe(401);
+  });
+
+  it('does not expose the former attachment-download route', async () => {
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+
+    expect(res.status).toBe(404);
   });
 });

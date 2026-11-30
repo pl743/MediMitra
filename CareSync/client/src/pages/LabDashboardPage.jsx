@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Microscope, Pencil, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, CheckCircle2, ClipboardList, Clock3, Eye, Microscope, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
 const statusLabels = {
   requested: 'Pending confirmation',
@@ -43,6 +44,7 @@ export function LabDashboardPage() {
   const [testSaving, setTestSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [bookingPage, setBookingPage] = useState(1);
@@ -229,16 +231,15 @@ export function LabDashboardPage() {
 
         <div className="cs-lab-card-actions">
           {reportId && (
-            <button className="quiet-link cs-lab-report-link" onClick={async () => {
+            <button className="quiet-link cs-lab-report-link" onClick={() => {
               setActionError('');
-              try {
-                await downloadAuthorizedPdf(`/reports/${reportId}/download`, `lab-report-${reportId}.pdf`);
-              } catch (requestError) {
-                if (requestError.response?.status === 401) setUser(null);
-                setActionError(await extractApiErrorMessage(requestError, 'The report could not be downloaded.'));
-              }
+              setPreviewReport({
+                id: reportId,
+                filename: booking.reportId?.originalFilename || `lab-report-${reportId}.pdf`,
+                details: `${booking.testId?.name || booking.bookingDetails?.testName || 'Diagnostic test'} · ${[booking.patientId?.firstName, booking.patientId?.lastName].filter(Boolean).join(' ') || 'Patient'} · ${formatDate(booking.scheduledAt)}`,
+              });
             }} type="button">
-              View uploaded report <ArrowRight aria-hidden="true" size={14} />
+              <Eye aria-hidden="true" size={14} /> Preview report
             </button>
           )}
           <Link className="btn-secondary" to="/lab-dashboard/requests">Open workflow</Link>
@@ -472,6 +473,13 @@ export function LabDashboardPage() {
             </section>
           )}
         </>
+      )}
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
     </div>
   );

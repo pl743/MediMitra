@@ -1424,6 +1424,19 @@
   border: 1px solid var(--color-slate-200);
 }
 
+.cs-pdf-preview-title {
+  overflow-wrap: anywhere;
+}
+
+.cs-pdf-preview-state {
+  display: flex;
+  min-height: 12rem;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
 .cs-min-w-0 {
   min-width: 0;
 }

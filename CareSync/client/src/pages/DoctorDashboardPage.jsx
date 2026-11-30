@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Clock3, Download, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
+  Clock3, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
   Save, ShieldCheck, Stethoscope, Trash2, UserRound, Users, X,
 } from 'lucide-react';
 import {
@@ -10,7 +10,8 @@ import {
 } from 'recharts';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
-import { api, downloadAuthorizedPdf, extractApiErrorMessage, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
+import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { DoctorClinicsSection } from '../components/DoctorClinicsSection.jsx';
 
@@ -142,8 +143,8 @@ export function DoctorDashboardPage() {
   const [sharedRecordsReloadKey, setSharedRecordsReloadKey] = useState(0);
   const [sharedRecordActionId, setSharedRecordActionId] = useState('');
   const [sharedRecordActionError, setSharedRecordActionError] = useState('');
-  const [sharedRecordActionNotice, setSharedRecordActionNotice] = useState('');
   const [sharedAppointmentDetails, setSharedAppointmentDetails] = useState(null);
+  const [previewReport, setPreviewReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const [currentDate] = useState(() => new Date().toLocaleDateString(undefined, {
@@ -451,24 +452,13 @@ export function DoctorDashboardPage() {
     }
   }
 
-  async function downloadSharedReport(record) {
+  function previewSharedReport(record) {
     setSharedRecordActionError('');
-    setSharedRecordActionNotice('');
-    setSharedRecordActionId(record.recordId);
-    try {
-      await downloadAuthorizedPdf(
-        `/reports/${record.recordId}/download`,
-        record.recordName || `lab-report-${record.recordId}.pdf`
-      );
-      setSharedRecordActionNotice('Shared lab report PDF downloaded.');
-    } catch (error) {
-      if (error.response?.status === 401) setUser(null);
-      setSharedRecordActionError(
-        await extractApiErrorMessage(error, 'This shared lab report is no longer available.')
-      );
-    } finally {
-      setSharedRecordActionId('');
-    }
+    setPreviewReport({
+      id: record.recordId,
+      filename: record.recordName || `lab-report-${record.recordId}.pdf`,
+      details: `${record.patientName || 'Patient'} · Shared ${dateTime(record.sharedAt)} · Consent expires ${dateTime(record.expiresAt)}`,
+    });
   }
 
   async function saveProfile(event) {
@@ -1316,7 +1306,7 @@ export function DoctorDashboardPage() {
                   <p className="eyebrow">Patient-authorized access</p>
                   <h1 className="cs-doctor-shared-h1">Shared Medical Records</h1>
                   <p className="cs-doctor-shared-desc">
-                    Only records a patient shared specifically with you appear here. Access is checked again whenever you view or download a record.
+                    Only records a patient shared specifically with you appear here. Access is checked again whenever you preview a report.
                   </p>
                 </div>
                 <button
@@ -1336,12 +1326,11 @@ export function DoctorDashboardPage() {
                 <span className="cs-info-callout-icon"><Info aria-hidden="true" size={18} /></span>
                 <div className="cs-info-callout-body">
                   <p>Patient records are not browsable from this dashboard. Record access must be explicitly granted by the patient for a specific record and recipient.</p>
-                  <p>Lab report downloads require a published report and an active, record-specific patient consent. No records are shown without that consent workflow.</p>
+                  <p>Lab report previews require a published report and active, record-specific patient consent. No records are shown without that consent workflow.</p>
                 </div>
               </aside>
 
               {sharedRecordActionError && <p className="cs-error-inline cs-mt-4" role="alert">{sharedRecordActionError}</p>}
-              {sharedRecordActionNotice && <p className="cs-notice-inline cs-mt-4" role="status">{sharedRecordActionNotice}</p>}
               {sharedRecordsLoading ? (
                 <div className="cs-mt-5"><LoadingState label="Loading patient-shared records" /></div>
               ) : sharedRecordsError ? (
@@ -1427,12 +1416,11 @@ export function DoctorDashboardPage() {
                               ) : (
                                 <button
                                   className="btn-primary"
-                                  disabled={sharedRecordActionId === record.recordId}
-                                  onClick={() => downloadSharedReport(record)}
+                                  onClick={() => previewSharedReport(record)}
                                   type="button"
                                 >
-                                  <Download aria-hidden="true" size={16} />
-                                  {sharedRecordActionId === record.recordId ? 'Preparing…' : 'Download report'}
+                                  <Eye aria-hidden="true" size={16} />
+                                  Preview report
                                 </button>
                               )}
                             </div>
@@ -1703,6 +1691,13 @@ export function DoctorDashboardPage() {
             </div>
           </section>
         </div>
+      )}
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
     </div>
   );

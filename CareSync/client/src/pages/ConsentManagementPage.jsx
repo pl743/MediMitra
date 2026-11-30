@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { FileHeart, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Eye, FileHeart, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
+import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 
@@ -31,6 +32,7 @@ export function ConsentManagementPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -283,6 +285,12 @@ export function ConsentManagementPage() {
               <div className="cs-stack-sm">
                 {data.consents.map((consent) => {
                   const active = !consent.isRevoked && new Date(consent.expiresAt).getTime() > data.loadedAt;
+                  const recordId = consent.recordType === 'LabReport'
+                    ? consent.recordId?._id || consent.recordId
+                    : '';
+                  const linkedReport = recordId
+                    ? data.reports.find((report) => report._id === String(recordId))
+                    : null;
                   let statusLabel = 'Expired';
                   let badgeClass = 'cs-tone-slate';
                   if (consent.isRevoked) {
@@ -301,7 +309,9 @@ export function ConsentManagementPage() {
                       <div className="cs-consent-meta">
                         <div className="cs-consent-title-row">
                           <h3 className="cs-card-title-navy">
-                            {consent.recordType === 'Appointment' ? 'Appointment Record' : 'Lab Report'}
+                            {consent.recordType === 'Appointment'
+                              ? 'Appointment Record'
+                              : linkedReport?.originalFilename || 'Lab Report'}
                             {' · '}Dr. {consent.recipientId?.firstName} {consent.recipientId?.lastName}
                           </h3>
                           <span className={`cs-pill ${badgeClass}`}>
@@ -313,15 +323,32 @@ export function ConsentManagementPage() {
                           {' · '}Expires: {new Date(consent.expiresAt).toLocaleString()}
                         </p>
                       </div>
-                      {active && (
-                        <button
-                          className="btn-secondary cs-btn-danger-outline cs-btn-sm-pad"
-                          disabled={busy}
-                          onClick={() => revokeConsent(consent)}
-                          type="button"
-                        >
-                          <ShieldAlert aria-hidden="true" size={14} /> Revoke access
-                        </button>
+                      {(linkedReport || active) && (
+                        <div className="cs-page-actions">
+                          {linkedReport && (
+                            <button
+                              className="btn-secondary cs-btn-sm-pad"
+                              onClick={() => setPreviewReport({
+                                id: linkedReport._id,
+                                filename: linkedReport.originalFilename || 'Lab report',
+                                details: `Your published report · Consent ${statusLabel.toLowerCase()} · Expires ${new Date(consent.expiresAt).toLocaleString()}`,
+                              })}
+                              type="button"
+                            >
+                              <Eye aria-hidden="true" size={14} /> Preview your report
+                            </button>
+                          )}
+                          {active && (
+                            <button
+                              className="btn-secondary cs-btn-danger-outline cs-btn-sm-pad"
+                              disabled={busy}
+                              onClick={() => revokeConsent(consent)}
+                              type="button"
+                            >
+                              <ShieldAlert aria-hidden="true" size={14} /> Revoke access
+                            </button>
+                          )}
+                        </div>
                       )}
                     </article>
                   );
@@ -330,6 +357,13 @@ export function ConsentManagementPage() {
             )}
           </section>
         </>
+      )}
+      {previewReport && (
+        <PdfPreviewModal
+          onClose={() => setPreviewReport(null)}
+          onUnauthorized={setUser}
+          report={previewReport}
+        />
       )}
     </div>
   );

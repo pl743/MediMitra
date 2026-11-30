@@ -424,9 +424,9 @@ describe('patient record consent permissions', () => {
     expect(mockConsentFindOne).toHaveBeenCalledWith(expect.objectContaining({ patientId: ids.patient }));
   });
 
-  it('denies a doctor direct report download without active, published, record-specific consent', async () => {
+  it('denies a doctor report preview without active, published, record-specific consent', async () => {
     const response = await request(createApp())
-      .get(`/api/reports/${ids.report}/download`)
+      .get(`/api/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
     expect(response.status).toBe(403);
@@ -440,14 +440,15 @@ describe('patient record consent permissions', () => {
     }));
   });
 
-  it('allows the intended doctor to download a published report while consent is active', async () => {
+  it('allows the intended doctor to preview a published report while consent is active', async () => {
     mockConsentFindOne.mockResolvedValue({ _id: ids.consent });
 
     const response = await request(createApp())
-      .get(`/api/reports/${ids.report}/download`)
+      .get(`/api/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
     expect(response.status).toBe(200);
+    expect(response.headers['content-disposition']).toContain('inline');
     expect(response.headers['content-disposition']).toContain(ids.report);
   });
 
@@ -456,7 +457,7 @@ describe('patient record consent permissions', () => {
     mockConsentFindOne.mockResolvedValue({ _id: ids.consent });
 
     const response = await request(createApp())
-      .get(`/api/reports/${ids.report}/download`)
+      .get(`/api/reports/${ids.report}/preview`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
     expect(response.status).toBe(403);
