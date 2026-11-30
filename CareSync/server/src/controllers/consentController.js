@@ -5,6 +5,7 @@ import { LabReport } from '../models/LabReport.js';
 import { User } from '../models/User.js';
 import { createNotification } from '../services/notificationService.js';
 import { AppError } from '../utils/AppError.js';
+import { isPublishedLabReport } from '../utils/labReport.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { logger } from '../utils/logger.js';
 
@@ -29,14 +30,14 @@ export async function createConsent(req, res, next) {
 
     const record = recordType === 'Appointment'
       ? await Appointment.findOne({ _id: recordId, patientId: req.user.id }).select('_id')
-      : await LabReport.findOne({ _id: recordId, patientId: req.user.id }).select('_id labBookingId');
+      : await LabReport.findOne({ _id: recordId, patientId: req.user.id }).select('_id labBookingId status verificationStatus');
     if (!record) throw new AppError('Record not found for this patient', 404);
-    if (recordType === 'LabReport' && !(await LabBooking.exists({
+    if (recordType === 'LabReport' && (!isPublishedLabReport(record) || !(await LabBooking.exists({
       _id: record.labBookingId,
       patientId: req.user.id,
       reportId: recordId,
       status: 'report_ready',
-    }))) {
+    })))) {
       throw new AppError('Lab report is not yet available', 409);
     }
 
@@ -148,7 +149,7 @@ export async function getSharedRecords(req, res, next) {
       const report = await LabReport.findOne({
         _id: consent.recordId,
         patientId: consent.patientId,
-      }).select('_id labBookingId originalFilename uploadedAt');
+      }).select('_id labBookingId originalFilename uploadedAt status verificationStatus');
       if (!report) continue;
 
       const booking = await LabBooking.findOne({
@@ -156,7 +157,7 @@ export async function getSharedRecords(req, res, next) {
         patientId: consent.patientId,
         reportId: report._id,
       }).select('status');
-      if (booking?.status !== 'report_ready') {
+      if (booking?.status !== 'report_ready' || !isPublishedLabReport(report)) {
         records.push({ ...base, status: 'unpublished' });
         continue;
       }

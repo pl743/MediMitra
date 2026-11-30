@@ -4,7 +4,6 @@ import {
   finishValidation,
   isPlainObject,
   optionalString,
-  requireEnum,
   validateAddressObject,
 } from '../utils/validation.js';
 
@@ -36,21 +35,7 @@ export function reportUploadSchema(raw) {
   const data = {};
 
   assignIfDefined(data, 'summary', optionalString(raw, 'summary', errors, { max: 2000 }));
-
-  return finishValidation(errors, data);
-}
-
-export function reportVerificationSchema(raw) {
-  if (!isPlainObject(raw)) return finishValidation(['Expected an object'], {});
-  const errors = [];
-  const data = {};
-
-  assignIfDefined(data, 'status', requireEnum(raw, 'status', ['approved', 'rejected'], errors));
-  assignIfDefined(data, 'reason', optionalString(raw, 'reason', errors, { max: 500 }));
-
-  if (data.status === 'rejected' && !data.reason) {
-    addError(errors, 'reason', 'A reason is required when rejecting a report');
-  }
+  assignIfDefined(data, 'revisionReason', optionalString(raw, 'revisionReason', errors, { min: 1, max: 500 }));
 
   return finishValidation(errors, data);
 }

@@ -9,15 +9,16 @@ export async function createNotification(notificationData) {
   let notification;
   if (notificationData.dedupeKey) {
     const filter = { userId: notificationData.userId, dedupeKey: notificationData.dedupeKey };
+    notification = await Notification.findOne(filter);
+    if (notification) return notification;
+
     try {
-      notification = await Notification.findOneAndUpdate(
-        filter,
-        { $setOnInsert: notificationData },
-        { new: true, upsert: true, runValidators: true }
-      );
+      notification = await Notification.create(notificationData);
     } catch (error) {
       if (error.code !== 11000) throw error;
       notification = await Notification.findOne(filter);
+      if (!notification) throw error;
+      return notification;
     }
   } else {
     notification = await Notification.create(notificationData);

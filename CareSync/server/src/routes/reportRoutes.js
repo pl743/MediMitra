@@ -10,7 +10,7 @@ import * as reportController from '../controllers/reportController.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { validate } from '../middleware/validate.js';
-import { reportUploadSchema, reportVerificationSchema } from '../validators/labProfileValidators.js';
+import { reportUploadSchema } from '../validators/labProfileValidators.js';
 
 const router = Router();
 const reportUpload = multer({
@@ -40,15 +40,8 @@ router.use(authenticate);
 
 router.get('/my', authorize('patient'), reportController.getMyReports);
 // Lab staff uploads a report for a booking
-router.post('/upload/:bookingId', authorize('lab_staff', 'admin'), parseReportUpload, validate(reportUploadSchema), reportController.uploadReport);
-router.post('/:id/submit', authorize('lab_staff'), reportController.submitReportForVerification);
-router.get('/verification-queue', authorize('admin'), reportController.getVerificationQueue);
-router.patch(
-  '/:id/verification',
-  authorize('admin'),
-  validate(reportVerificationSchema),
-  reportController.verifyReport
-);
+router.post('/upload/:bookingId', authorize('lab_staff'), parseReportUpload, validate(reportUploadSchema), reportController.uploadReport);
+router.post('/:id/publish', authorize('lab_staff'), reportController.publishReport);
 
 // Patient (or authorized recipient) downloads their report
 router.get('/:id/download', reportController.downloadReport);

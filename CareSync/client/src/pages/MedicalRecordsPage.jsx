@@ -61,17 +61,19 @@ export function MedicalRecordsPage() {
     };
   }, [reloadKey, setUser]);
 
-  async function downloadReport(report) {
+  async function downloadReport(report, revision) {
     if (downloadingId) return;
     setDownloadingId(report._id);
     setActionError('');
     setActionNotice('');
     try {
       await downloadAuthorizedPdf(
-        `/reports/${report._id}/download`,
-        report.originalFilename || `lab-report-${report._id}.pdf`
+        `/reports/${report._id}/download${revision ? `?revision=${revision}` : ''}`,
+        revision
+          ? report.revisionHistory?.find((item) => item.revision === revision)?.originalFilename || `lab-report-${report._id}-v${revision}.pdf`
+          : report.originalFilename || `lab-report-${report._id}.pdf`
       );
-      setActionNotice('Lab report PDF downloaded.');
+      setActionNotice(revision ? `Lab report version ${revision} downloaded.` : 'Lab report PDF downloaded.');
     } catch (requestError) {
       if (requestError.response?.status === 401) setUser(null);
       setActionError(await extractApiErrorMessage(requestError, 'The lab report could not be downloaded.'));
@@ -204,13 +206,28 @@ export function MedicalRecordsPage() {
                       <div className="cs-consent-title-row">
                         <h3 className="cs-card-title-navy">{report.originalFilename || 'Lab Report PDF'}</h3>
                         <span className="cs-pill cs-tone-emerald">
-                          Published
+                          Published · v{report.revision || 1}
                         </span>
                       </div>
                       <p className="cs-record-meta">
                         Uploaded {new Date(report.uploadedAt).toLocaleString()} · {(report.fileSize / 1024).toFixed(1)} KB
                       </p>
                       {report.summary && <p className="cs-record-summary">{report.summary}</p>}
+                      {report.revisionReason && <p className="cs-record-summary">Correction note: {report.revisionReason}</p>}
+                      {report.revisionHistory?.map((version) => (
+                        <p className="cs-record-meta" key={version.revision}>
+                          Previous version {version.revision} · {version.revisionReason || 'Published report'}
+                          {' '}
+                          <button
+                            className="quiet-link"
+                            disabled={downloadingId === report._id}
+                            onClick={() => downloadReport(report, version.revision)}
+                            type="button"
+                          >
+                            Download
+                          </button>
+                        </p>
+                      ))}
                     </div>
                     <div className="cs-page-actions">
                       <button

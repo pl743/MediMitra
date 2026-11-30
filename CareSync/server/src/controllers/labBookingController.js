@@ -5,7 +5,6 @@
 import { LabBooking } from '../models/LabBooking.js';
 import { Provider } from '../models/Provider.js';
 import { TestCatalog } from '../models/TestCatalog.js';
-import { LabReport } from '../models/LabReport.js';
 import { AppError } from '../utils/AppError.js';
 import { addJourneyEvent } from '../services/careJourneyService.js';
 import { createNotification } from '../services/notificationService.js';
@@ -31,7 +30,7 @@ const allowedTransitions = {
   requested: ['confirmed', 'cancelled'],
   confirmed: ['sample_collected', 'cancelled'],
   sample_collected: ['processing'],
-  processing: ['report_ready'],
+  processing: ['completed'],
   report_ready: [],
   cancelled: [],
 };
@@ -184,7 +183,17 @@ export async function getMyLabBookings(req, res, next) {
       LabBooking.find(filter)
         .populate('labId', 'name address phone')
         .populate('testId', 'name category sampleType reportTurnaround')
-        .populate('reportId', '_id originalFilename uploadedAt verificationStatus')
+        .populate({
+          path: 'reportId',
+          select: '_id originalFilename uploadedAt status verificationStatus revision publishedAt',
+          match: {
+            $or: [
+              { status: 'published' },
+              { status: { $exists: false }, verificationStatus: 'approved' },
+              { status: { $exists: false }, verificationStatus: { $exists: false } },
+            ],
+          },
+        })
         .sort({ scheduledAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -214,15 +223,18 @@ export async function getLabQueue(req, res, next) {
       filter.labId = { $in: managedLabs };
     }
 
-    const [bookings, total] = await Promise.all([
-      LabBooking.find(filter)
+    const bookingQuery = LabBooking.find(filter);
+    if (req.user.role === 'admin') {
+      bookingQuery.select('_id labId status scheduledAt createdAt updatedAt priority').populate('labId', 'name');
+    } else {
+      bookingQuery
         .populate('patientId', 'firstName lastName')
         .populate('labId', 'name')
-        .populate('testId', 'name category')
-        .sort({ scheduledAt: 1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
+        .populate('testId', 'name category');
+    }
+
+    const [bookings, total] = await Promise.all([
+      bookingQuery.sort({ scheduledAt: 1 }).skip(skip).limit(limit).lean(),
       LabBooking.countDocuments(filter),
     ]);
 
@@ -238,11 +250,25 @@ export async function getLabQueue(req, res, next) {
 export async function getLabBookingById(req, res, next) {
   try {
     validateId(req.params.id);
-    const booking = await LabBooking.findById(req.params.id)
+    const bookingQuery = LabBooking.findById(req.params.id)
       .select('patientId labId testId collectionType scheduledAt status priority rejectionReason bookingDetails reportId sample processing testResult createdAt updatedAt')
       .populate('patientId', 'firstName lastName')
       .populate('labId', 'name address phone')
       .populate('testId', 'name category sampleType reportTurnaround resultType resultUnit referenceRange');
+    if (req.user.role === 'patient') {
+      bookingQuery.populate({
+        path: 'reportId',
+        select: '_id originalFilename uploadedAt status verificationStatus revision publishedAt',
+        match: {
+          $or: [
+            { status: 'published' },
+            { status: { $exists: false }, verificationStatus: 'approved' },
+            { status: { $exists: false }, verificationStatus: { $exists: false } },
+          ],
+        },
+      });
+    }
+    const booking = await bookingQuery;
     if (!booking) throw new AppError('Lab booking not found', 404);
 
     const patientId = booking.patientId?._id || booking.patientId;
@@ -252,6 +278,22 @@ export async function getLabBookingById(req, res, next) {
     }
 
     const responseBooking = booking.toObject();
+    if (req.user.role === 'admin') {
+      return res.status(200).json({
+        success: true,
+        data: {
+          booking: {
+            _id: responseBooking._id,
+            labId: responseBooking.labId,
+            status: responseBooking.status,
+            scheduledAt: responseBooking.scheduledAt,
+            priority: responseBooking.priority,
+            createdAt: responseBooking.createdAt,
+            updatedAt: responseBooking.updatedAt,
+          },
+        },
+      });
+    }
     if (req.user.role === 'lab_staff') {
       responseBooking.bookingDetails = {
         testName: booking.bookingDetails?.testName,
@@ -332,14 +374,6 @@ export async function updateLabBookingStatus(req, res, next) {
         throw new AppError('The requested collection time has passed and cannot be confirmed.', 409);
       }
     }
-    if (status === 'report_ready' && (!booking.reportId || !(await LabReport.exists({
-      _id: booking.reportId,
-      labBookingId: booking._id,
-      patientId: booking.patientId,
-    })))) {
-      throw new AppError('A report must be uploaded and linked before this booking can be marked report ready.', 409);
-    }
-
     const update = { status };
     if (status === 'cancelled') update.cancelledAt = new Date();
     const updated = await LabBooking.findOneAndUpdate(
@@ -353,7 +387,6 @@ export async function updateLabBookingStatus(req, res, next) {
       confirmed: ['lab_booking_confirmed', 'Lab booking confirmed'],
       sample_collected: ['sample_collected', 'Sample collected'],
       processing: ['lab_processing', 'Lab test processing'],
-      report_ready: ['report_ready', 'Diagnostic report ready'],
     };
     const [eventType, eventTitle] = journeyEvents[status] || [];
     if (eventType) {

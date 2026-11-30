@@ -12,6 +12,8 @@ const ids = {
   patient: '64b000000000000000000201',
   otherPatient: '64b000000000000000000202',
   doctor: '64b000000000000000000203',
+  admin: '64b000000000000000000208',
+  labStaff: '64b000000000000000000209',
   lab: '64b000000000000000000204',
   booking: '64b000000000000000000205',
   report: '64b000000000000000000206',
@@ -102,7 +104,10 @@ describe('lab report PDF download authorization and streaming', () => {
     mockUserFindById.mockImplementation((id) =>
       selectResult({
         _id: id,
-        role: id === ids.doctor ? 'doctor' : 'patient',
+        role: id === ids.doctor ? 'doctor'
+          : id === ids.admin ? 'admin'
+            : id === ids.labStaff ? 'lab_staff'
+              : 'patient',
         isActive: true,
         email: 'user@caresync.test',
       })
@@ -116,7 +121,7 @@ describe('lab report PDF download authorization and streaming', () => {
         storedFilename: testFilename,
         mimeType: 'application/pdf',
         originalFilename: 'blood-panel.pdf',
-        verificationStatus: 'approved',
+        status: 'published',
       })
     );
     mockBookingFindOne.mockReturnValue(
@@ -130,7 +135,7 @@ describe('lab report PDF download authorization and streaming', () => {
     mockProviderExists.mockResolvedValue(false);
   });
 
-  it('allows the owning patient to download their published approved PDF report', async () => {
+  it('allows the owning patient to download their published PDF report', async () => {
     const res = await request(app)
       .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
@@ -151,7 +156,7 @@ describe('lab report PDF download authorization and streaming', () => {
     expect(res.body.message).toBe('Access denied');
   });
 
-  it('rejects patient download when the report is unpublished or unapproved', async () => {
+  it('rejects patient download when the report is an unpublished draft', async () => {
     mockReportFindById.mockReturnValue(
       selectResult({
         _id: ids.report,
@@ -159,7 +164,7 @@ describe('lab report PDF download authorization and streaming', () => {
         labId: ids.lab,
         labBookingId: ids.booking,
         storedFilename: testFilename,
-        verificationStatus: 'draft',
+        status: 'draft',
       })
     );
 
@@ -197,6 +202,49 @@ describe('lab report PDF download authorization and streaming', () => {
       recordType: 'LabReport',
       recordId: ids.report,
     });
+  });
+
+  it('does not allow administrators to download report contents', async () => {
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.admin, 'admin'));
+
+    expect(res.status).toBe(403);
+    expect(mockProviderExists).not.toHaveBeenCalled();
+  });
+
+  it('allows lab staff in the assigned laboratory to preview an unpublished draft', async () => {
+    mockReportFindById.mockReturnValue(selectResult({
+        _id: ids.report,
+        patientId: ids.patient,
+        labId: ids.lab,
+        labBookingId: ids.booking,
+        storedFilename: testFilename,
+        mimeType: 'application/pdf',
+        status: 'draft',
+    }));
+    mockBookingFindOne.mockReturnValue(selectResult({
+        _id: ids.booking,
+        status: 'completed',
+        labId: ids.lab,
+    }));
+    mockProviderExists.mockResolvedValue(true);
+
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
+
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects lab staff from another laboratory', async () => {
+    mockProviderExists.mockResolvedValue(false);
+
+    const res = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
+
+    expect(res.status).toBe(403);
   });
 
   it('returns 404 without leaking internal paths when the PDF file is missing on disk', async () => {

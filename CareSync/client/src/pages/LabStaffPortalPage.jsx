@@ -35,12 +35,12 @@ const pageConfig = {
   },
   results: {
     title: 'Test results',
-    description: 'Enter validated test results, save drafts, and submit results for verification.',
+    description: 'Enter validated test results, save drafts, and prepare completed reports.',
     statuses: 'completed,awaiting_verification',
   },
   reports: {
     title: 'Medical reports',
-    description: 'Upload reports for assigned bookings and track the verification workflow.',
+    description: 'Upload, review, publish, and revise reports for bookings assigned to your laboratory.',
     statuses: 'completed,awaiting_verification,report_ready',
   },
 };
@@ -52,7 +52,7 @@ const statusLabels = {
   sample_collected: 'Sample collected',
   processing: 'In progress',
   completed: 'Completed',
-  awaiting_verification: 'Awaiting verification',
+  awaiting_verification: 'Report draft',
   report_ready: 'Published',
   cancelled: 'Cancelled',
 };
@@ -72,6 +72,7 @@ function statusStyle(status) {
 
 function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) {
   const [rejectionReason, setRejectionReason] = useState('');
+  const [revisionReason, setRevisionReason] = useState('');
   const [collectionType, setCollectionType] = useState(booking.testId?.sampleType || '');
   const [collectionNotes, setCollectionNotes] = useState('');
   const [notCollectedReason, setNotCollectedReason] = useState('');
@@ -85,9 +86,14 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
   const report = booking.reportId && typeof booking.reportId === 'object' ? booking.reportId : null;
   const numericResult = booking.testId?.resultType === 'numeric';
   const resultSubmitted = booking.testResult?.status === 'submitted';
+  const reportStatus = report?.status
+    || (report?.verificationStatus === 'approved' ? 'published'
+      : report?.verificationStatus === 'pending_verification' ? 'draft'
+        : report?.verificationStatus || 'draft');
+  const pendingRevision = report?.pendingRevision;
 
   async function saveResult(submit) {
-    if (submit && !window.confirm('Submit this result for verification? Submitted results are locked while under review.')) return;
+    if (submit && !window.confirm('Submit this completed test result? It will be locked before report publication.')) return;
     let value = resultValue;
     if (numericResult) {
       value = Number(resultValue);
@@ -101,12 +107,12 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
       referenceRange,
       observations,
       submit,
-    }, submit ? 'Result submitted for verification.' : 'Result draft saved.');
+    }, submit ? 'Completed test result saved.' : 'Result draft saved.');
   }
 
-  async function submitReport() {
-    if (!report?._id || !window.confirm('Submit this report to an administrator for verification?')) return;
-    await onAction(`/reports/${report._id}/submit`, 'post', {}, 'Report submitted for verification.');
+  async function publishReport() {
+    if (!report?._id || !window.confirm('Publish this report directly to the patient?')) return;
+    await onAction(`/reports/${report._id}/publish`, 'post', {}, 'Report published and made available to the patient.');
   }
 
   return (
@@ -257,7 +263,7 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
         <div className="cs-lab-card-section">
           {resultSubmitted ? (
             <div className="cs-lab-result-submitted">
-              <p className="cs-fw-semibold cs-m-0">Result submitted for verification</p>
+              <p className="cs-fw-semibold cs-m-0">Completed test result saved</p>
               <p className="cs-mt-1">{booking.testResult.value} {booking.testResult.unit} · Reference: {booking.testResult.referenceRange || 'Not specified'}</p>
               {booking.testResult.observations && <p className="cs-mt-1">{booking.testResult.observations}</p>}
             </div>
@@ -295,7 +301,7 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
                   onClick={() => saveResult(true)}
                   type="button"
                 >
-                  Submit for verification
+                  Submit completed result
                 </button>
                 {booking.status !== 'completed' && <p className="cs-lab-processing-hint">Complete processing before submitting results.</p>}
               </div>
@@ -309,37 +315,47 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
       {section === 'reports' && (
         <div className="cs-lab-card-section">
           {report ? (
-            <div className="cs-consent-title-row">
-              <span className={`cs-pill cs-pill--lg ${
-                report.verificationStatus === 'approved' ? 'cs-tone-emerald'
-                  : report.verificationStatus === 'pending_verification' ? 'cs-tone-violet'
-                    : report.verificationStatus === 'rejected' ? 'cs-tone-rose'
-                      : 'cs-tone-slate-700'
-              }`}>
-                {String(report.verificationStatus || 'draft').replaceAll('_', ' ')}
-              </span>
-              <span className="cs-record-meta">{report.originalFilename} · Uploaded {formatDate(report.uploadedAt)}</span>
-              <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={() => onPreview(report._id)} type="button">Preview PDF</button>
-              {report.verificationStatus === 'draft' && (
-                <button className="btn-primary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={submitReport} type="button">Submit for verification</button>
-              )}
-              {report.verificationReason && <p className="cs-lab-full-note">Review note: {report.verificationReason}</p>}
-              {booking.status === 'report_ready' && <p className="cs-lab-published-note">Published and available to the patient.</p>}
-              {report.verificationStatus === 'rejected' && booking.status === 'awaiting_verification' && (
-                <form className="cs-lab-upload-form cs-mt-3" onSubmit={(event) => {
+            <div className="cs-stack-md">
+              <div className="cs-consent-title-row">
+                <span className={`cs-pill cs-pill--lg ${reportStatus === 'published' ? 'cs-tone-emerald' : 'cs-tone-slate-700'}`}>
+                  {pendingRevision ? `Revision ${pendingRevision.revisionNumber} draft` : reportStatus}
+                </span>
+                <span className="cs-record-meta">{pendingRevision?.originalFilename || report.originalFilename} · Uploaded {formatDate(pendingRevision?.uploadedAt || report.uploadedAt)}</span>
+                {(reportStatus === 'draft' || pendingRevision) && (
+                  <button className="btn-secondary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={() => onPreview(report._id, pendingRevision ? 'draft' : undefined)} type="button">Preview PDF</button>
+                )}
+                {reportStatus === 'draft' && !pendingRevision && (
+                  <button className="btn-primary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={publishReport} type="button">Publish to patient</button>
+                )}
+                {pendingRevision && (
+                  <>
+                    <p className="cs-lab-full-note">The current published version remains available until this correction is published. Reason: {pendingRevision.revisionReason}</p>
+                    <button className="btn-primary cs-btn-md-pad cs-btn-flush" disabled={busy} onClick={publishReport} type="button">Publish correction</button>
+                  </>
+                )}
+                {reportStatus === 'published' && !pendingRevision && (
+                  <p className="cs-lab-published-note">Published version {report.revision || 1} is available to the patient.</p>
+                )}
+              </div>
+              {reportStatus === 'published' && !pendingRevision && (
+                <form className="cs-lab-upload-form" onSubmit={(event) => {
                   event.preventDefault();
                   const file = event.currentTarget.elements.report.files?.[0];
-                  if (file) onUpload(booking, file);
+                  if (file) onUpload(booking, file, revisionReason);
                 }}>
                   <label className="cs-form-label cs-flex-1">
-                    Upload revised report PDF
+                    Correction reason
+                    <input className="form-control cs-form-control-mt" maxLength={500} onChange={(event) => setRevisionReason(event.target.value)} required value={revisionReason} />
+                  </label>
+                  <label className="cs-form-label cs-flex-1">
+                    Upload corrected report PDF
                     <input accept="application/pdf,.pdf" className="form-control cs-form-control-mt" name="report" required type="file" />
                   </label>
-                  <button className="btn-primary" disabled={busy} type="submit">Upload revision</button>
+                  <button className="btn-secondary" disabled={busy || !revisionReason.trim()} type="submit">Save correction draft</button>
                 </form>
               )}
             </div>
-          ) : booking.status === 'awaiting_verification' && resultSubmitted ? (
+          ) : ['completed', 'awaiting_verification'].includes(booking.status) && resultSubmitted ? (
             <form className="cs-lab-upload-form" onSubmit={(event) => {
               event.preventDefault();
               const file = event.currentTarget.elements.report.files?.[0];
@@ -349,10 +365,10 @@ function BookingCard({ booking, section, busy, onAction, onUpload, onPreview }) 
                 Upload report PDF
                 <input accept="application/pdf,.pdf" className="form-control cs-form-control-mt" name="report" required type="file" />
               </label>
-              <button className="btn-primary" disabled={busy} type="submit">Upload report</button>
+              <button className="btn-primary" disabled={busy} type="submit">Save report draft</button>
             </form>
           ) : (
-            <p className="cs-lab-wait-note">Submit test results before uploading a report for verification.</p>
+            <p className="cs-lab-wait-note">Complete and submit test results before uploading a report draft.</p>
           )}
         </div>
       )}
@@ -471,13 +487,14 @@ export function LabStaffPortalPage() {
     }
   }
 
-  async function uploadReport(booking, file) {
+  async function uploadReport(booking, file, revisionReason) {
     if (file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf')) {
       setActionError('Choose a PDF report file.');
       return;
     }
     const formData = new FormData();
     formData.append('report', file);
+    if (revisionReason) formData.append('revisionReason', revisionReason);
     setBusyId(booking._id);
     setActionError('');
     setNotice('');
@@ -485,7 +502,9 @@ export function LabStaffPortalPage() {
       await withAuthRefresh(() => api.post(`/reports/upload/${booking._id}`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       }));
-      setNotice('Report uploaded securely. Preview it and submit it for verification.');
+      setNotice(revisionReason
+        ? 'Correction draft saved. Review and publish it when ready.'
+        : 'Report draft saved securely. Review and publish it when ready.');
       setReloadKey((key) => key + 1);
     } catch (requestError) {
       if (requestError.response?.status === 401) setUser(null);
@@ -495,10 +514,13 @@ export function LabStaffPortalPage() {
     }
   }
 
-  async function previewReport(reportId) {
+  async function previewReport(reportId, revision) {
     setActionError('');
     try {
-      const { data } = await withAuthRefresh(() => api.get(`/reports/${reportId}/download`, { responseType: 'blob' }));
+      const { data } = await withAuthRefresh(() => api.get(`/reports/${reportId}/download`, {
+        responseType: 'blob',
+        params: revision ? { revision } : undefined,
+      }));
       const nextUrl = URL.createObjectURL(data);
       setPreviewUrl((currentUrl) => {
         if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -532,7 +554,7 @@ export function LabStaffPortalPage() {
       ['Pending test requests', stats.pendingRequests, Clock3, 'Awaiting your response'],
       ['Samples collected', stats.samplesCollected, CheckCircle2, 'Collection completed'],
       ['Tests in progress', stats.inProgress, FlaskConical, `Active processing · ${stats.delayed || 0} delayed`],
-      ['Reports awaiting verification', stats.awaitingVerification, ShieldCheck, 'Submitted for review'],
+      ['Report drafts', stats.draftReports, ShieldCheck, 'Awaiting lab publication'],
       ['Completed tests', stats.completed, Microscope, 'Processing completed'],
     ];
     const maxStatusCount = Math.max(1, ...Object.values(dashboard.statusOverview || {}));
@@ -661,8 +683,8 @@ export function LabStaffPortalPage() {
       : section === 'processing'
         ? [['', 'All processing'], ['sample_collected', 'Collected'], ['processing', 'In progress'], ['completed', 'Completed']]
         : section === 'results'
-          ? [['', 'All results'], ['completed', 'Draft / not submitted'], ['awaiting_verification', 'Awaiting verification']]
-          : [['', 'All reports'], ['completed', 'Report needed'], ['awaiting_verification', 'Awaiting verification'], ['report_ready', 'Published']];
+          ? [['', 'All results'], ['completed', 'Results / reports in progress'], ['awaiting_verification', 'Legacy pending report']]
+          : [['', 'All reports'], ['completed', 'Report needed'], ['awaiting_verification', 'Legacy pending report'], ['report_ready', 'Published']];
 
   return (
     <div>

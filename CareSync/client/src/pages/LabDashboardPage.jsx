@@ -11,7 +11,7 @@ const statusLabels = {
   sample_collected: 'Sample collected',
   processing: 'Processing',
   completed: 'Completed',
-  awaiting_verification: 'Awaiting verification',
+  awaiting_verification: 'Legacy report pending',
   report_ready: 'Published',
   rejected: 'Rejected',
   cancelled: 'Cancelled',

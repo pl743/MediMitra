@@ -133,13 +133,13 @@ describe('laboratory staff workflow permissions', () => {
     expect(mockBookingFindById).not.toHaveBeenCalled();
   });
 
-  it('does not allow laboratory staff to approve or publish reports', async () => {
+  it('removes the legacy administrator report verification endpoint', async () => {
     const response = await request(createApp())
       .patch(`/api/reports/${ids.booking}/verification`)
       .set('Cookie', authCookie('lab_staff'))
       .send({ status: 'approved' });
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
     expect(mockWriteAuditLog).not.toHaveBeenCalled();
   });
 });
