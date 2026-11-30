@@ -8,6 +8,7 @@ import { DoctorProvider } from '../models/DoctorProvider.js';
 import { DoctorSlot } from '../models/DoctorSlot.js';
 import { Provider } from '../models/Provider.js';
 import { User } from '../models/User.js';
+import { uploadImageBuffer } from '../config/cloudinary.js';
 import { AppError } from '../utils/AppError.js';
 
 function escapeRegex(value) {
@@ -718,6 +719,64 @@ export async function updateDoctorProfile(req, res, next) {
     await profile.save();
     const user = await User.findById(req.user.id).select('firstName lastName email phone role isVerified');
     res.status(200).json({ success: true, data: { profile, user } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function isValidImageSignature(buffer, mimetype) {
+  if (!Buffer.isBuffer(buffer)) return false;
+
+  if (mimetype === 'image/jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimetype === 'image/png') {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE);
+  }
+  if (mimetype === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
+export async function uploadProfileImage(req, res, next) {
+  try {
+    if (!req.file) {
+      throw new AppError('An image file is required', 400);
+    }
+
+    if (!isValidImageSignature(req.file.buffer, req.file.mimetype)) {
+      throw new AppError('The uploaded file is not a valid JPEG, PNG, or WebP image', 400);
+    }
+
+    const profile = await DoctorProfile.findOne({ userId: req.user.id });
+    if (!profile) {
+      throw new AppError('Create your doctor profile before uploading a profile photo', 404);
+    }
+
+    const uploadResult = await uploadImageBuffer(req.file.buffer, {
+      folder: 'medimitra/doctors',
+      publicId: `doctor_${req.user.id}`,
+    });
+
+    profile.profileImage = uploadResult.secure_url;
+    await profile.save();
+    await profile.populate('providerId', 'name address phone');
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile image updated successfully',
+      data: {
+        profileImage: profile.profileImage,
+        profile,
+      },
+    });
   } catch (error) {
     next(error);
   }

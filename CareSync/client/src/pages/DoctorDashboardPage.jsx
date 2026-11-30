@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
   Clock3, Download, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
@@ -162,6 +162,15 @@ export function DoctorDashboardPage() {
   const [selectedAppointment, setSelectedAppointment] = useState('');
   const [notes, setNotes] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
+  const [selectedPhotoFile, setSelectedPhotoFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [photoNotice, setPhotoNotice] = useState('');
+  const [profileImageError, setProfileImageError] = useState(false);
+  const [headerImageError, setHeaderImageError] = useState(false);
+  const [photoPreviewOpen, setPhotoPreviewOpen] = useState(false);
+  const photoInputRef = useRef(null);
   const [slotSaving, setSlotSaving] = useState(false);
   const [editingSlot, setEditingSlot] = useState(null);
   const [editSlotValues, setEditSlotValues] = useState({ startTime: '', endTime: '' });
@@ -205,6 +214,8 @@ export function DoctorDashboardPage() {
     if (profileResult.status === 'fulfilled') {
       const { profile: doctorProfile, user: doctorUser } = profileResult.value.data.data;
       setProfile(doctorProfile);
+      setProfileImageError(false);
+      setHeaderImageError(false);
       setProfileForm({
         firstName: doctorUser.firstName || '',
         lastName: doctorUser.lastName || '',
@@ -298,6 +309,12 @@ export function DoctorDashboardPage() {
     return () => { active = false; };
   }, [section, setUser, sharedRecordsReloadKey]);
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
   const todayAppointments = appointments.filter((appointment) => {
     const startTime = appointment.bookingDetails?.slotStartTime;
     return appointment.status !== 'cancelled'
@@ -368,6 +385,7 @@ export function DoctorDashboardPage() {
   if (profile?.verificationStatus === 'rejected') {
     profileVerificationMessage = 'Rejected — update and contact an administrator';
   }
+  const displayedPhotoUrl = previewUrl || (profile?.profileImage && !profileImageError ? profile.profileImage : '');
 
   async function updateAppointment(appointment, action) {
     setActionError('');
@@ -459,6 +477,7 @@ export function DoctorDashboardPage() {
     setProfileSaving(true);
     setActionError('');
     setActionNotice('');
+    const isCreatingProfile = !profile;
     const payload = {
       ...profileForm,
       experience: profileForm.experience === '' ? undefined : Number(profileForm.experience),
@@ -472,14 +491,127 @@ export function DoctorDashboardPage() {
           ? api.put('/doctors/profile', payload)
           : api.post('/doctors/profile', payload)
       ));
-      setProfile(data.data.profile);
+      let nextProfile = data.data.profile;
+      setProfile(nextProfile);
       setProfileForm((current) => ({ ...current, ...data.data.user, qualifications: payload.qualifications.join(', '), languages: payload.languages.join(', ') }));
       setUser(data.data.user);
-      setActionNotice('Profile updated.');
+
+      if (isCreatingProfile && selectedPhotoFile) {
+        setPhotoUploading(true);
+        setPhotoError('');
+        setPhotoNotice('');
+        const formData = new FormData();
+        formData.append('image', selectedPhotoFile);
+        try {
+          const photoResponse = await withAuthRefresh(() =>
+            api.post('/doctors/profile/image', formData, {
+              headers: { 'Content-Type': undefined },
+            })
+          );
+          const uploadedUrl = photoResponse?.data?.data?.profileImage || photoResponse?.data?.data?.profile?.profileImage || '';
+          nextProfile = photoResponse?.data?.data?.profile || (nextProfile ? { ...nextProfile, profileImage: uploadedUrl } : nextProfile);
+          setProfile(nextProfile);
+          setProfileImageError(false);
+          setHeaderImageError(false);
+          clearSelectedPhoto();
+          setPhotoNotice('Profile photo uploaded.');
+          setActionNotice('Profile and photo submitted for review.');
+        } catch (photoRequestError) {
+          if (photoRequestError.response?.status === 401) {
+            setUser(null);
+            return;
+          }
+          if (photoRequestError.response?.status === 503) {
+            setPhotoError('Profile saved, but image upload is unavailable because Cloudinary is not configured on the server.');
+          } else {
+            setPhotoError(getApiErrorMessage(photoRequestError, 'Profile saved, but the photo could not be uploaded. Try uploading again.'));
+          }
+          setActionNotice('Profile submitted for review.');
+        } finally {
+          setPhotoUploading(false);
+        }
+      } else {
+        setActionNotice(isCreatingProfile ? 'Profile submitted for review.' : 'Profile updated.');
+      }
     } catch (error) {
       setActionError(getApiErrorMessage(error, 'Profile could not be updated.'));
     } finally {
       setProfileSaving(false);
+    }
+  }
+
+  function handlePhotoSelect(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setPhotoError('Please choose a JPEG, PNG, or WebP image.');
+      setPhotoNotice('');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPhotoError('Profile image must be 2 MB or smaller.');
+      setPhotoNotice('');
+      event.target.value = '';
+      return;
+    }
+
+    setPhotoError('');
+    setPhotoNotice('');
+    setProfileImageError(false);
+    setSelectedPhotoFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  }
+
+  function clearSelectedPhoto() {
+    setSelectedPhotoFile(null);
+    setPreviewUrl('');
+    setPhotoError('');
+    setPhotoPreviewOpen(false);
+    if (photoInputRef.current) {
+      photoInputRef.current.value = '';
+    }
+  }
+
+  async function uploadProfilePhoto() {
+    if (!selectedPhotoFile || photoUploading || !profile) return;
+
+    setPhotoUploading(true);
+    setPhotoError('');
+    setPhotoNotice('');
+    const formData = new FormData();
+    formData.append('image', selectedPhotoFile);
+
+    try {
+      const { data } = await withAuthRefresh(() =>
+        api.post('/doctors/profile/image', formData, {
+          headers: { 'Content-Type': undefined },
+        })
+      );
+      const updatedUrl = data?.data?.profileImage || data?.data?.profile?.profileImage || '';
+      setProfile((current) => data?.data?.profile || (current ? { ...current, profileImage: updatedUrl } : current));
+      setProfileImageError(false);
+      setHeaderImageError(false);
+      setSelectedPhotoFile(null);
+      setPreviewUrl('');
+      if (photoInputRef.current) {
+        photoInputRef.current.value = '';
+      }
+      setPhotoNotice('Profile photo updated.');
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setUser(null);
+        return;
+      }
+      if (error.response?.status === 503) {
+        setPhotoError('Image upload is currently unavailable because Cloudinary is not configured on the server.');
+      } else {
+        setPhotoError(getApiErrorMessage(error, 'Profile photo could not be uploaded.'));
+      }
+    } finally {
+      setPhotoUploading(false);
     }
   }
 
@@ -771,7 +903,16 @@ export function DoctorDashboardPage() {
                 type="button"
               >
                 <span className="cs-portal-avatar">
-                  {fullName(user).split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
+                  {profile?.profileImage && !headerImageError ? (
+                    <img
+                      alt={`Dr. ${fullName(user)}`}
+                      className="cs-portal-avatar-img"
+                      onError={() => setHeaderImageError(true)}
+                      src={profile.profileImage}
+                    />
+                  ) : (
+                    fullName(user).split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()
+                  )}
                 </span>
                 <span className="cs-portal-profile-name">{fullName(user)}</span>
                 <ChevronDown aria-hidden="true" size={15} />
@@ -1353,6 +1494,85 @@ export function DoctorDashboardPage() {
                     <p className="cs-page-desc">Verification and provider assignment are managed by an administrator.</p>
                   </div>
                   {!profile && <p className="cs-notice-amber cs-mb-4">Submit your professional details for administrator review. The administrator assigns a verified clinic or hospital; doctors cannot assign themselves to a provider.</p>}
+                  <div className="cs-doctor-photo-row">
+                    {displayedPhotoUrl ? (
+                      <button
+                        aria-label="View enlarged profile photo"
+                        className="cs-doctor-photo-preview cs-doctor-photo-preview--clickable"
+                        onClick={() => setPhotoPreviewOpen(true)}
+                        type="button"
+                      >
+                        <img
+                          alt={previewUrl ? 'Selected profile preview' : `Dr. ${fullName(user)}`}
+                          className="cs-doctor-photo-img"
+                          onError={() => {
+                            if (!previewUrl) setProfileImageError(true);
+                            setPhotoPreviewOpen(false);
+                          }}
+                          src={displayedPhotoUrl}
+                        />
+                      </button>
+                    ) : (
+                      <div className="cs-doctor-photo-preview">
+                        <Stethoscope aria-hidden="true" size={26} />
+                      </div>
+                    )}
+                    <div className="cs-doctor-photo-controls">
+                      <label className="cs-form-label" htmlFor="doctor-profile-photo">
+                        Profile photo <span className="cs-field-optional">(JPEG, PNG, or WebP, max 2 MB)</span>
+                      </label>
+                      <input
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        disabled={photoUploading || profileSaving}
+                        id="doctor-profile-photo"
+                        onChange={handlePhotoSelect}
+                        ref={photoInputRef}
+                        type="file"
+                      />
+                      <div className="cs-doctor-photo-actions">
+                        <button
+                          className="btn-secondary cs-btn-md-pad cs-btn-flush"
+                          disabled={photoUploading || profileSaving}
+                          onClick={() => photoInputRef.current?.click()}
+                          type="button"
+                        >
+                          {selectedPhotoFile ? 'Change selection' : 'Choose photo'}
+                        </button>
+                        {profile && (
+                          <button
+                            className="btn-primary cs-btn-md-pad cs-btn-flush"
+                            disabled={!selectedPhotoFile || photoUploading}
+                            onClick={uploadProfilePhoto}
+                            type="button"
+                          >
+                            {photoUploading ? 'Uploading…' : profile.profileImage ? 'Update photo' : 'Upload photo'}
+                          </button>
+                        )}
+                        {selectedPhotoFile && !photoUploading && !profileSaving && (
+                          <button
+                            className="btn-secondary cs-btn-md-pad cs-btn-flush"
+                            onClick={clearSelectedPhoto}
+                            type="button"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                      {selectedPhotoFile && (
+                        <p className="cs-subcopy-xs">Selected: {selectedPhotoFile.name}</p>
+                      )}
+                      {!profile && (
+                        <p className="cs-subcopy-xs">
+                          {selectedPhotoFile
+                            ? 'Your selected photo will be uploaded automatically when you submit your profile for review.'
+                            : 'You can choose a photo now and it will upload when you submit your profile.'}
+                        </p>
+                      )}
+                      {photoError && <p className="cs-error-inline" role="alert">{photoError}</p>}
+                      {photoNotice && <p className="cs-notice-inline" role="status">{photoNotice}</p>}
+                    </div>
+                  </div>
                   <div className="cs-doctor-form-grid-2">
                     {[
                       ['firstName', 'First name'], ['lastName', 'Last name'], ['phone', 'Phone'],
@@ -1441,6 +1661,47 @@ export function DoctorDashboardPage() {
               <button className="btn-primary" disabled={actionId === selectedAppointment} type="submit"><Save size={15} /> Save notes</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {photoPreviewOpen && displayedPhotoUrl && (
+        <div className="cs-modal-overlay" onClick={() => setPhotoPreviewOpen(false)}>
+          <section
+            aria-labelledby="doctor-photo-modal-title"
+            aria-modal="true"
+            className="cs-modal-card"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="cs-modal-head--plain">
+              <div>
+                <p className="eyebrow">My Profile</p>
+                <h2 className="cs-doctor-modal-h2" id="doctor-photo-modal-title">Profile photo</h2>
+              </div>
+              <button
+                aria-label="Close profile photo preview"
+                className="cs-modal-close"
+                onClick={() => setPhotoPreviewOpen(false)}
+                type="button"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+            <img
+              alt={previewUrl ? 'Selected profile preview' : `Dr. ${fullName(user)}`}
+              className="cs-doctor-photo-modal-img"
+              onError={() => {
+                if (!previewUrl) setProfileImageError(true);
+                setPhotoPreviewOpen(false);
+              }}
+              src={displayedPhotoUrl}
+            />
+            <div className="cs-modal-footer--plain cs-mt-6">
+              <button className="btn-secondary" onClick={() => setPhotoPreviewOpen(false)} type="button">
+                Close
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>

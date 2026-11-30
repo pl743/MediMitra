@@ -36,6 +36,7 @@ export function DoctorProfilePage() {
   const [profileAttempt, setProfileAttempt] = useState(0);
   const [slotsAttempt, setSlotsAttempt] = useState(0);
   const [now, setNow] = useState(0);
+  const [failedImageUrl, setFailedImageUrl] = useState('');
 
   const profileLoading = profileResult?.doctorId !== doctorId || profileResult?.attempt !== profileAttempt;
   const doctor = profileLoading ? null : profileResult.doctor;
@@ -213,7 +214,16 @@ export function DoctorProfilePage() {
         <article className="cs-detail-card">
           <div className="cs-card-head">
             <span className="cs-icon-tile-lg">
-              <Stethoscope aria-hidden="true" size={26} />
+              {doctor.profileImage && failedImageUrl !== doctor.profileImage ? (
+                <img
+                  alt={fullName}
+                  onError={() => setFailedImageUrl(doctor.profileImage)}
+                  src={doctor.profileImage}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '1rem', display: 'block' }}
+                />
+              ) : (
+                <Stethoscope aria-hidden="true" size={26} />
+              )}
             </span>
             <div className="cs-card-title-wrap">
               <p className="eyebrow">Doctor profile</p>

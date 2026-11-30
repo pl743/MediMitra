@@ -8,10 +8,12 @@
  */
 
 import { Router } from 'express';
+import multer from 'multer';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validate, validateQuery } from '../middleware/validate.js';
 import * as doctorController from '../controllers/doctorController.js';
+import { AppError } from '../utils/AppError.js';
 import {
   createDoctorSlotsSchema,
   createDoctorProfileSchema,
@@ -23,6 +25,33 @@ import {
 } from '../validators/doctorValidators.js';
 
 const router = Router();
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+const profileImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PROFILE_IMAGE_BYTES, files: 1 },
+  fileFilter(req, file, callback) {
+    if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.mimetype)) {
+      return callback(new AppError('Only JPEG, PNG, and WebP images are accepted', 400));
+    }
+    return callback(null, true);
+  },
+});
+
+function parseProfileImageUpload(req, res, next) {
+  profileImageUpload.single('image')(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      return next(new AppError(
+        error.code === 'LIMIT_FILE_SIZE'
+          ? 'Profile image must be 2 MB or smaller'
+          : 'Invalid image upload',
+        error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
+      ));
+    }
+    return next(error);
+  });
+}
 
 // Public routes — no auth needed
 router.get('/', doctorController.getDoctors);
@@ -39,6 +68,7 @@ router.get('/:id/slots', doctorController.getDoctorSlots);
 
 // Protected routes
 router.post('/profile', authenticate, authorize('doctor'), validate(createDoctorProfileSchema), doctorController.createDoctorProfile);
+router.post('/profile/image', authenticate, authorize('doctor'), parseProfileImageUpload, doctorController.uploadProfileImage);
 router.post('/:id/slots', authenticate, authorize('doctor'), validate(createDoctorSlotsSchema), doctorController.createSlots);
 router.put('/slots/:slotId', authenticate, authorize('doctor'), validate(updateDoctorSlotSchema), doctorController.updateDoctorSlot);
 router.delete('/slots/:slotId', authenticate, authorize('doctor'), doctorController.deleteDoctorSlot);

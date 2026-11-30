@@ -68,6 +68,7 @@ export function DoctorsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [failedImageIds, setFailedImageIds] = useState({});
 
   // Clinic/Hospital search state
   const [clinics, setClinics] = useState([]);
@@ -363,52 +364,49 @@ export function DoctorsPage() {
                 Showing {(page - 1) * pagination.limit + 1}–{Math.min(page * pagination.limit, pagination.total)} of {pagination.total} doctors
               </p>
               <div className="cs-cards-grid-3">
-                {doctors.map((doctor) => (
-                  <article className="cs-dir-card cs-dir-card--interactive" key={doctor._id}>
-                    <div className="cs-card-head">
-                      <span className="cs-icon-tile-lg">
-                        <Stethoscope aria-hidden="true" size={22} />
-                      </span>
-                      <div className="cs-card-title-wrap">
-                        <h3 className="cs-card-title">{doctorName(doctor)}</h3>
-                        <p className="cs-card-subtitle">{doctor.specialty}</p>
-                      </div>
+                {doctors.map((doctor) => {
+                  const imageKey = `${doctor._id}:${doctor.profileImage || ''}`;
+                  const showPhoto = Boolean(doctor.profileImage) && !failedImageIds[imageKey];
+                  const city = doctor.approvedProviders?.[0]?.address?.city || doctor.providerId?.address?.city || '';
+                  return (
+                  <article className="cs-dir-card cs-dir-card--interactive cs-doctor-card" key={doctor._id}>
+                    <div className="cs-doctor-card-avatar">
+                      {showPhoto ? (
+                        <img
+                          alt={doctorName(doctor)}
+                          className="cs-doctor-card-avatar-img"
+                          onError={() => setFailedImageIds((current) => ({ ...current, [imageKey]: true }))}
+                          src={doctor.profileImage}
+                        />
+                      ) : (
+                        <Stethoscope aria-hidden="true" size={44} />
+                      )}
                     </div>
-                    {doctor.qualifications?.length > 0 && (
-                      <p className="cs-card-text">{doctor.qualifications.join(' · ')}</p>
-                    )}
-                    {(() => {
-                      const workplaces = doctor.approvedProviders?.length
-                        ? doctor.approvedProviders
-                        : doctor.providerId?.name
-                          ? [doctor.providerId]
-                          : [];
-                      return workplaces.map((wp) => (
-                        <div className="cs-mt-2" key={wp._id || wp.name}>
-                          <p className="cs-card-provider">
-                            {wp.name}
-                            {wp.type ? ` · ${wp.type.charAt(0).toUpperCase() + wp.type.slice(1)}` : ''}
-                          </p>
-                          {(wp.address?.city || wp.address?.state) && (
-                            <p className="cs-card-city">
-                              {[wp.address?.street, wp.address?.city, wp.address?.state].filter(Boolean).join(', ')}
-                            </p>
-                          )}
-                        </div>
-                      ));
-                    })()}
-                    {typeof doctor.consultationFee === 'number' && (
-                      <p className="cs-card-fee">
-                        Consultation fee <span className="cs-card-fee-value">{doctor.consultationFee}</span>
-                      </p>
-                    )}
+                    <div className="cs-doctor-card-body">
+                      <h3 className="cs-card-title">{doctorName(doctor)}</h3>
+                      <p className="cs-card-subtitle">{doctor.specialty}</p>
+                      {city && (
+                        <p className="cs-card-city cs-doctor-card-city">
+                          <MapPin aria-hidden="true" size={14} />
+                          <span>{city}</span>
+                        </p>
+                      )}
+                      {typeof doctor.consultationFee === 'number' && (
+                        <p className="cs-card-fee">
+                          Consultation fee <span className="cs-card-fee-value">{doctor.consultationFee}</span>
+                        </p>
+                      )}
+                    </div>
                     {doctor.userId?._id && (
-                      <Link className="quiet-link cs-card-link" to={`/doctors/${doctor.userId._id}`}>
-                        View profile and availability <ArrowRight aria-hidden="true" size={15} />
-                      </Link>
+                      <div className="cs-doctor-card-actions">
+                        <Link className="btn-primary cs-doctor-card-btn" to={`/doctors/${doctor.userId._id}`}>
+                          View Profile &amp; Availability
+                        </Link>
+                      </div>
                     )}
                   </article>
-                ))}
+                  );
+                })}
               </div>
               {pagination.pages > 1 && (
                 <nav aria-label="Doctor directory pages" className="cs-pagination">

@@ -336,6 +336,74 @@
   color: var(--color-teal-800);
 }
 
+.cs-doctor-card {
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+}
+
+.cs-doctor-card-avatar {
+  display: flex;
+  width: 10rem;
+  height: 10rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-mint-soft);
+  color: var(--color-teal-800);
+}
+
+.cs-doctor-card-avatar-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 100%;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.cs-doctor-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.cs-doctor-card .cs-card-title {
+  max-width: 100%;
+}
+
+.cs-doctor-card .cs-card-fee {
+  margin-top: 0.5rem;
+}
+
+.cs-doctor-card-city {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.cs-doctor-card-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.cs-doctor-card-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0.625rem 0.875rem;
+}
+
 .cs-icon-tile-md {
   display: grid;
   width: 2.75rem;
