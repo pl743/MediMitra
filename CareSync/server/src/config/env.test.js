@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-function importProductionEnvironment(reportStorageDir) {
+function importProductionEnvironment(clientOrigin = 'http://localhost:5173') {
   return spawnSync(
     process.execPath,
     ['--input-type=module', '-e', "await import('./src/config/env.js')"],
@@ -17,24 +17,23 @@ function importProductionEnvironment(reportStorageDir) {
         MONGODB_URI: 'mongodb://127.0.0.1:27017/caresync',
         JWT_ACCESS_SECRET: 'a'.repeat(64),
         JWT_REFRESH_SECRET: 'b'.repeat(64),
-        CLIENT_ORIGIN: 'http://localhost:5173',
-        REPORT_STORAGE_DIR: reportStorageDir,
+        CLIENT_ORIGIN: clientOrigin,
       },
     }
   );
 }
 
 describe('production report storage configuration', () => {
-  it('accepts the configured persistent Render disk path', () => {
-    const result = importProductionEnvironment('/var/data/reports');
+  it('starts without a report storage directory configured', () => {
+    const result = importProductionEnvironment();
 
     expect(result.status).toBe(0);
   });
 
-  it('rejects the ephemeral relative report directory in production', () => {
-    const result = importProductionEnvironment('private/reports');
+  it('requires the deployed frontend origin in production', () => {
+    const result = importProductionEnvironment('');
 
     expect(result.status).toBe(1);
-    expect(result.stderr.toString()).toContain('REPORT_STORAGE_DIR');
+    expect(result.stderr.toString()).toContain('CLIENT_ORIGIN');
   });
 });

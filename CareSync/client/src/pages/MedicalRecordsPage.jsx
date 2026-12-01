@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
+  Download,
   Eye,
   FileCheck2,
   FileHeart,
@@ -13,7 +14,13 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import {
+  api,
+  downloadAuthorizedPdf,
+  extractApiErrorMessage,
+  getApiErrorMessage,
+  withAuthRefresh,
+} from '../services/api.js';
 
 export function MedicalRecordsPage() {
   const { setUser } = useAuth();
@@ -22,6 +29,8 @@ export function MedicalRecordsPage() {
   const [recordsResult, setRecordsResult] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [previewReport, setPreviewReport] = useState(null);
+  const [downloadingReport, setDownloadingReport] = useState('');
+  const [downloadError, setDownloadError] = useState('');
 
   const loading = recordsResult?.requestKey !== reloadKey;
   const records = loading ? { reports: [], prescriptions: [], consultations: [] } : recordsResult.records;
@@ -71,6 +80,29 @@ export function MedicalRecordsPage() {
         || `lab-report-${report._id}${revision ? `-v${revision}` : ''}.pdf`,
       details: `${revision ? `Previous version ${revision}` : `Published version ${report.revision || 1}`} · Published ${new Date(selectedVersion?.publishedAt || selectedVersion?.uploadedAt || report.publishedAt || report.uploadedAt).toLocaleString()}${selectedVersion?.revisionReason ? ` · ${selectedVersion.revisionReason}` : ''}`,
     });
+  }
+
+  async function downloadReport(report, revision) {
+    const downloadKey = `${report._id}:${revision || 'current'}`;
+    setDownloadingReport(downloadKey);
+    setDownloadError('');
+    try {
+      const version = revision
+        ? report.revisionHistory?.find((item) => item.revision === revision)
+        : report;
+      await downloadAuthorizedPdf(
+        `/reports/${report._id}/download`,
+        version?.originalFilename || `lab-report-${report._id}.pdf`,
+        { params: revision ? { revision } : undefined }
+      );
+    } catch (requestError) {
+      if (requestError.response?.status === 401) setUser(null);
+      setDownloadError(requestError.response
+        ? await extractApiErrorMessage(requestError, 'The report could not be downloaded.')
+        : requestError.message || 'The report could not be downloaded.');
+    } finally {
+      setDownloadingReport('');
+    }
   }
 
   const query = search.trim().toLowerCase();
@@ -200,6 +232,15 @@ export function MedicalRecordsPage() {
                           {' '}
                           <button
                             className="quiet-link"
+                            disabled={downloadingReport === `${report._id}:${version.revision}`}
+                            onClick={() => downloadReport(report, version.revision)}
+                            type="button"
+                          >
+                            {downloadingReport === `${report._id}:${version.revision}` ? 'Downloading…' : 'Download PDF'}
+                          </button>
+                          {' · '}
+                          <button
+                            className="quiet-link"
                             onClick={() => openReportPreview(report, version.revision)}
                             type="button"
                           >
@@ -209,6 +250,15 @@ export function MedicalRecordsPage() {
                       ))}
                     </div>
                     <div className="cs-page-actions">
+                      <button
+                        className="btn-secondary cs-btn-sm-pad"
+                        disabled={Boolean(downloadingReport)}
+                        onClick={() => downloadReport(report)}
+                        type="button"
+                      >
+                        <Download aria-hidden="true" size={14} />
+                        {downloadingReport === `${report._id}:current` ? 'Downloading…' : 'Download PDF'}
+                      </button>
                       <button
                         className="btn-primary cs-btn-sm-pad"
                         onClick={() => openReportPreview(report)}
@@ -320,6 +370,7 @@ export function MedicalRecordsPage() {
           )}
         </div>
       )}
+      {downloadError && <p className="cs-error-inline" role="alert">{downloadError}</p>}
       {previewReport && (
         <PdfPreviewModal
           onClose={() => setPreviewReport(null)}

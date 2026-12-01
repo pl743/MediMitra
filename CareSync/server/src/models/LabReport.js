@@ -2,7 +2,7 @@
  * LabReport.js — Diagnostic report uploaded by lab staff.
  *
  * Security:
- * - Reports are stored with a server-generated UUID filename
+ * - Report bytes are stored in the medicalReports GridFS bucket
  * - Only the patient and authorized doctor can access
  * - Reports are served through an authenticated API route, NOT a public URL
  */
@@ -32,8 +32,9 @@ const labReportSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
-    // Server-generated filename (never the original upload name)
-    storedFilename: { type: String, required: true },
+    fileId: { type: mongoose.Schema.Types.ObjectId },
+    // Legacy filename, retained only until local files are migrated to GridFS.
+    storedFilename: { type: String },
     originalFilename: { type: String }, // For display only
     mimeType: { type: String }, // Validated on upload
     fileSize: { type: Number }, // In bytes
@@ -49,6 +50,7 @@ const labReportSchema = new mongoose.Schema(
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     pendingRevision: {
+      fileId: { type: mongoose.Schema.Types.ObjectId },
       storedFilename: { type: String },
       originalFilename: { type: String },
       mimeType: { type: String },
@@ -61,7 +63,8 @@ const labReportSchema = new mongoose.Schema(
     },
     revisionHistory: [{
       _id: false,
-      storedFilename: { type: String, required: true },
+      fileId: { type: mongoose.Schema.Types.ObjectId },
+      storedFilename: { type: String },
       originalFilename: String,
       mimeType: String,
       fileSize: Number,

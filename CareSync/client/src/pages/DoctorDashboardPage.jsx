@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
-  Clock3, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
+  Clock3, Download, Eye, FileText, Info, LayoutDashboard, LogOut, Menu, Plus, RefreshCw,
   Save, ShieldCheck, Stethoscope, Trash2, UserRound, Users, X,
 } from 'lucide-react';
 import {
@@ -11,7 +11,13 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth.js';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import {
+  api,
+  downloadAuthorizedPdf,
+  extractApiErrorMessage,
+  getApiErrorMessage,
+  withAuthRefresh,
+} from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { DoctorClinicsSection } from '../components/DoctorClinicsSection.jsx';
 import { ThemeToggle } from '../components/ThemeToggle.jsx';
@@ -460,6 +466,24 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
       filename: record.recordName || `lab-report-${record.recordId}.pdf`,
       details: `${record.patientName || 'Patient'} · Shared ${dateTime(record.sharedAt)} · Consent expires ${dateTime(record.expiresAt)}`,
     });
+  }
+
+  async function downloadSharedReport(record) {
+    setSharedRecordActionId(record.recordId);
+    setSharedRecordActionError('');
+    try {
+      await downloadAuthorizedPdf(
+        `/reports/${record.recordId}/download`,
+        record.recordName || `lab-report-${record.recordId}.pdf`
+      );
+    } catch (requestError) {
+      if (requestError.response?.status === 401) setUser(null);
+      setSharedRecordActionError(requestError.response
+        ? await extractApiErrorMessage(requestError, 'The shared report could not be downloaded.')
+        : requestError.message || 'The shared report could not be downloaded.');
+    } finally {
+      setSharedRecordActionId('');
+    }
   }
 
   async function saveProfile(event) {
@@ -1416,14 +1440,26 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
                                   {sharedRecordActionId === record.recordId ? 'Loading…' : 'View record'}
                                 </button>
                               ) : (
-                                <button
-                                  className="btn-primary"
-                                  onClick={() => previewSharedReport(record)}
-                                  type="button"
-                                >
-                                  <Eye aria-hidden="true" size={16} />
-                                  Preview report
-                                </button>
+                                <>
+                                  <button
+                                    className="btn-primary"
+                                    disabled={sharedRecordActionId === record.recordId}
+                                    onClick={() => previewSharedReport(record)}
+                                    type="button"
+                                  >
+                                    <Eye aria-hidden="true" size={16} />
+                                    Preview report
+                                  </button>
+                                  <button
+                                    className="btn-secondary"
+                                    disabled={sharedRecordActionId === record.recordId}
+                                    onClick={() => downloadSharedReport(record)}
+                                    type="button"
+                                  >
+                                    <Download aria-hidden="true" size={16} />
+                                    {sharedRecordActionId === record.recordId ? 'Downloading…' : 'Download PDF'}
+                                  </button>
+                                </>
                               )}
                             </div>
                           )}

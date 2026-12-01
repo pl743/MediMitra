@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { Readable } from 'node:stream';
 import { loadDemoDatabaseConfig, loadMainDemoDatabaseConfig } from '../config/demoDatabase.js';
 
 const mainDatabaseConfirmation = process.argv
@@ -49,6 +48,7 @@ const { Appointment } = appointmentModule;
 const { LabBooking } = labBookingModule;
 const { TestCatalog } = testCatalogModule;
 const { LabReport } = labReportModule;
+const { uploadMedicalReportStream } = await import('../services/medicalReportStorage.js');
 const { Medicine } = medicineModule;
 const { Inventory } = inventoryModule;
 const { InventoryEvent } = inventoryEventModule;
@@ -334,22 +334,6 @@ function createDemoPdf() {
 
 const demoPdf = createDemoPdf();
 
-async function persistPrivateDemoReportFile(filename) {
-  const directory = path.resolve(process.cwd(), env.REPORT_STORAGE_DIR);
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  const filePath = path.join(directory, filename);
-  try {
-    await writeFile(filePath, demoPdf, { flag: 'wx', mode: 0o600 });
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const existingContents = await readFile(filePath);
-    if (!existingContents.equals(demoPdf)) {
-      throw new Error(`Refusing to replace an unexpected private report file: ${filename}`);
-    }
-  }
-  return filePath;
-}
-
 async function seedDemoData() {
   if (env.NODE_ENV !== demoTarget.mode) throw new Error('Seed environment changed after demo database validation.');
   await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
@@ -630,8 +614,22 @@ async function seedDemoData() {
 
     if (status === 'report_ready') {
       const reportKey = `booking-${index + 1}`;
-      const filename = `demo-${reportId.toString()}.pdf`;
-      await persistPrivateDemoReportFile(filename);
+      const existingReport = await LabReport.findOne({ labBookingId: booking._id });
+      if (existingReport && !existingReport.fileId) {
+        throw new Error(`Legacy demo report ${String(existingReport._id)} needs GridFS migration before reseeding.`);
+      }
+      const originalFilename = `demo-lab-report-${index + 1}.pdf`;
+      const uploadedAt = existingReport?.uploadedAt || now;
+      const fileId = existingReport?.fileId || await uploadMedicalReportStream(
+        Readable.from(demoPdf),
+        {
+          originalFilename,
+          contentType: 'application/pdf',
+          fileSize: demoPdf.length,
+          uploadedAt,
+          uploadedBy: String(labStaff[labIndex]._id),
+        }
+      );
       reports.push(await ensureSeeded(
         LabReport,
         'lab-report',
@@ -641,8 +639,8 @@ async function seedDemoData() {
           patientId: patient._id,
           labId: lab._id,
           uploadedBy: labStaff[labIndex]._id,
-          storedFilename: filename,
-          originalFilename: `demo-lab-report-${index + 1}.pdf`,
+          fileId,
+          originalFilename,
           mimeType: 'application/pdf',
           fileSize: demoPdf.length,
           summary: 'DEMONSTRATION DATA - fictional private placeholder; no clinical result or medical advice.',
@@ -651,7 +649,7 @@ async function seedDemoData() {
           publishedAt: now,
           publishedBy: labStaff[labIndex]._id,
         },
-        ['labBookingId', 'storedFilename'],
+        ['labBookingId', 'fileId'],
         { labBookingId: booking._id },
       ));
     }

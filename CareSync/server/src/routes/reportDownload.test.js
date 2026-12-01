@@ -1,9 +1,6 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { env } from '../config/env.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signAccessToken } from '../utils/jwt.js';
 
 const ids = {
@@ -18,172 +15,107 @@ const ids = {
   consent: '64b000000000000000000207',
 };
 
-const testFilename = 'demo-64b000000000000000000206.pdf';
-const testPdfContent = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
-const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const storageDir = path.isAbsolute(env.REPORT_STORAGE_DIR)
-  ? env.REPORT_STORAGE_DIR
-  : path.resolve(serverRoot, env.REPORT_STORAGE_DIR);
-const testPdfPath = path.join(storageDir, testFilename);
-
+const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
 const {
   mockUserFindById,
   mockReportFindById,
   mockBookingFindOne,
   mockFindActiveConsent,
+  mockVerifyMedicalReportFile,
+  mockOpenMedicalReportDownloadStream,
   mockProviderExists,
 } = vi.hoisted(() => ({
   mockUserFindById: vi.fn(),
   mockReportFindById: vi.fn(),
   mockBookingFindOne: vi.fn(),
   mockFindActiveConsent: vi.fn(),
+  mockVerifyMedicalReportFile: vi.fn(),
+  mockOpenMedicalReportDownloadStream: vi.fn(),
   mockProviderExists: vi.fn(),
 }));
 
-vi.mock('../models/User.js', () => ({
-  User: { findById: mockUserFindById },
+vi.mock('../models/User.js', () => ({ User: { findById: mockUserFindById } }));
+vi.mock('../models/LabReport.js', () => ({ LabReport: { findById: mockReportFindById } }));
+vi.mock('../models/LabBooking.js', () => ({ LabBooking: { findOne: mockBookingFindOne } }));
+vi.mock('../models/Provider.js', () => ({ Provider: { exists: mockProviderExists } }));
+vi.mock('../services/consentService.js', () => ({ findActiveConsent: mockFindActiveConsent }));
+vi.mock('../services/medicalReportStorage.js', () => ({
+  deleteMedicalReportFile: vi.fn(),
+  findMedicalReportFile: vi.fn(),
+  openMedicalReportDownloadStream: mockOpenMedicalReportDownloadStream,
+  uploadMedicalReportFile: vi.fn(),
+  verifyMedicalReportFile: mockVerifyMedicalReportFile,
 }));
-
-vi.mock('../models/LabReport.js', () => ({
-  LabReport: { findById: mockReportFindById },
-}));
-
-vi.mock('../models/LabBooking.js', () => ({
-  LabBooking: { findOne: mockBookingFindOne },
-}));
-
-vi.mock('../models/Provider.js', () => ({
-  Provider: { exists: mockProviderExists },
-}));
-
-vi.mock('../services/consentService.js', () => ({
-  findActiveConsent: mockFindActiveConsent,
-}));
-
-vi.mock('../utils/audit.js', () => ({
-  writeAuditLog: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('../utils/audit.js', () => ({ writeAuditLog: vi.fn().mockResolvedValue(undefined) }));
 
 import app from '../app.js';
 
 function authCookie(userId, role) {
-  const token = signAccessToken({ id: userId, role, email: `${role}@caresync.test` });
+  const token = signAccessToken({ id: userId, role, email: `${role}@medimitra.test` });
   return `accessToken=${token}`;
 }
 
-function selectResult(value) {
+function queryResult(value) {
   return { select: vi.fn().mockResolvedValue(value) };
 }
 
-describe('lab report PDF preview authorization and streaming', () => {
-  beforeAll(async () => {
-    await mkdir(storageDir, { recursive: true });
-    await writeFile(testPdfPath, testPdfContent);
-  });
+const report = {
+  _id: ids.report,
+  patientId: ids.patient,
+  labId: ids.lab,
+  labBookingId: ids.booking,
+  fileId: '64b000000000000000000210',
+  mimeType: 'application/pdf',
+  fileSize: pdf.length,
+  originalFilename: 'blood panel_日本.pdf',
+  status: 'published',
+  revision: 1,
+};
 
-  afterAll(async () => {
-    await unlink(testPdfPath).catch(() => {});
-  });
-
+describe('authenticated GridFS report downloads', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUserFindById.mockImplementation((id) =>
-      selectResult({
-        _id: id,
-        role: id === ids.doctor ? 'doctor'
-          : id === ids.admin ? 'admin'
-            : id === ids.labStaff ? 'lab_staff'
-              : 'patient',
-        isActive: true,
-        email: 'user@caresync.test',
-      })
-    );
-    mockReportFindById.mockReturnValue(
-      selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: testFilename,
-        mimeType: 'application/pdf',
-        originalFilename: 'blood-panel.pdf',
-        status: 'published',
-      })
-    );
-    mockBookingFindOne.mockReturnValue(
-      selectResult({
-        _id: ids.booking,
-        status: 'report_ready',
-        labId: ids.lab,
-      })
-    );
-    mockFindActiveConsent.mockResolvedValue(null);
+    mockUserFindById.mockImplementation((id) => queryResult({
+      _id: id,
+      role: id === ids.doctor ? 'doctor'
+        : id === ids.admin ? 'admin'
+          : id === ids.labStaff ? 'lab_staff'
+            : 'patient',
+      isActive: true,
+      email: 'user@medimitra.test',
+    }));
+    mockReportFindById.mockReturnValue(queryResult({ ...report }));
+    mockBookingFindOne.mockReturnValue(queryResult({ status: 'report_ready' }));
+    mockFindActiveConsent.mockResolvedValue({ _id: ids.consent });
+    mockVerifyMedicalReportFile.mockResolvedValue({
+      file: { _id: report.fileId, length: pdf.length },
+      valid: true,
+    });
+    mockOpenMedicalReportDownloadStream.mockImplementation(() => Readable.from([pdf]));
     mockProviderExists.mockResolvedValue(false);
   });
 
-  it('allows the owning patient to preview their published PDF report', async () => {
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
+  it('streams a patient-owned published report as an attachment with its original filename', async () => {
+    const response = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toContain('application/pdf');
-    expect(res.headers['content-disposition']).toContain('inline');
-    expect(res.headers['content-disposition']).toContain(`lab-report-${ids.report}.pdf`);
-    expect(res.headers['cache-control']).toContain('no-store');
-    expect(Buffer.from(res.body).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toContain('application/pdf');
+    expect(response.headers['content-disposition']).toContain('attachment;');
+    expect(response.headers['content-disposition']).toContain("filename*=UTF-8''blood%20panel_%E6%97%A5%E6%9C%AC.pdf");
+    expect(response.headers['cache-control']).toContain('private');
+    expect(response.headers['cache-control']).toContain('no-store');
+    expect(Buffer.from(response.body)).toEqual(pdf);
+    expect(mockOpenMedicalReportDownloadStream).toHaveBeenCalledWith(report.fileId);
   });
 
-  it('rejects another patient trying to preview the report (IDOR protection)', async () => {
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.otherPatient, 'patient'));
-
-    expect(res.status).toBe(403);
-    expect(res.body.message).toBe('Access denied');
-  });
-
-  it('rejects patient preview when the report is an unpublished draft', async () => {
-    mockReportFindById.mockReturnValue(
-      selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: testFilename,
-        status: 'draft',
-      })
-    );
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.patient, 'patient'));
-
-    expect(res.status).toBe(403);
-  });
-
-  it('allows an authorized doctor to preview a shared published PDF report', async () => {
-    mockFindActiveConsent.mockResolvedValue({ _id: ids.consent });
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
+  it('allows a doctor to download only the record covered by active consent', async () => {
+    const response = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.doctor, 'doctor'));
 
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toContain('application/pdf');
-    expect(res.headers['content-disposition']).toContain('inline');
-    expect(res.headers['content-disposition']).toContain(`lab-report-${ids.report}.pdf`);
-    expect(Buffer.from(res.body).subarray(0, 5).toString('ascii')).toBe('%PDF-');
-  });
-
-  it('rejects doctor preview when consent is missing, revoked, or expired', async () => {
-    mockFindActiveConsent.mockResolvedValue(null);
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.doctor, 'doctor'));
-
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(200);
     expect(mockFindActiveConsent).toHaveBeenCalledWith({
       recipientId: ids.doctor,
       patientId: ids.patient,
@@ -192,147 +124,80 @@ describe('lab report PDF preview authorization and streaming', () => {
     });
   });
 
-  it('does not allow administrators to preview report contents', async () => {
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
+  it.each(['missing', 'revoked', 'expired'])('rejects doctor access when consent is %s', async () => {
+    mockFindActiveConsent.mockResolvedValue(null);
+
+    const response = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.doctor, 'doctor'));
+
+    expect(response.status).toBe(403);
+    expect(response.body.message).toBe('Access denied');
+    expect(mockOpenMedicalReportDownloadStream).not.toHaveBeenCalled();
+  });
+
+  it('does not allow administrator or lab staff access to patient PDFs', async () => {
+    const adminResponse = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.admin, 'admin'));
-
-    expect(res.status).toBe(403);
-    expect(mockProviderExists).not.toHaveBeenCalled();
-  });
-
-  it('allows assigned lab staff to preview an unpublished draft', async () => {
-    mockReportFindById.mockReturnValue(selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: testFilename,
-        mimeType: 'application/pdf',
-        status: 'draft',
-    }));
-    mockBookingFindOne.mockReturnValue(selectResult({
-        _id: ids.booking,
-        status: 'completed',
-        labId: ids.lab,
-    }));
-    mockProviderExists.mockResolvedValue(true);
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
+    const labResponse = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
 
-    expect(res.status).toBe(200);
+    expect(adminResponse.status).toBe(403);
+    expect(labResponse.status).toBe(403);
+    expect(mockOpenMedicalReportDownloadStream).not.toHaveBeenCalled();
   });
 
-  it('rejects lab staff from another laboratory', async () => {
-    mockProviderExists.mockResolvedValue(false);
+  it('rejects another patient and unpublished reports', async () => {
+    const otherPatientResponse = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.otherPatient, 'patient'));
+    expect(otherPatientResponse.status).toBe(403);
 
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.labStaff, 'lab_staff'));
-
-    expect(res.status).toBe(403);
+    mockBookingFindOne.mockReturnValue(queryResult({ status: 'completed' }));
+    const unpublishedResponse = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+    expect(unpublishedResponse.status).toBe(403);
   });
 
-  it('returns 404 without leaking internal paths when the PDF file is missing on disk', async () => {
-    mockReportFindById.mockReturnValue(
-      selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: 'demo-aaaaaaaaaaaaaaaaaaaaaaaa.pdf',
-        verificationStatus: 'approved',
-      })
-    );
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
+  it('requires authentication and rejects malformed report IDs before querying', async () => {
+    const unauthenticated = await request(app).get(`/api/v1/reports/${ids.report}/download`);
+    const malformed = await request(app)
+      .get('/api/v1/reports/not-a-report-id/download')
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
-    expect(res.status).toBe(404);
-    expect(res.body.message).toBe('Report file could not be retrieved');
-    expect(JSON.stringify(res.body)).not.toContain('CareSync');
-  });
-
-  it('rejects invalid stored file references without resolving them as paths', async () => {
-    mockReportFindById.mockReturnValue(
-      selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: '../outside.pdf',
-        status: 'published',
-      })
-    );
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.patient, 'patient'));
-
-    expect(res.status).toBe(404);
-    expect(res.body.message).toBe('Report file not found');
-  });
-
-  it('rejects stored bytes that do not have a PDF signature', async () => {
-    let res;
-    try {
-      await writeFile(testPdfPath, Buffer.from('<html>not a PDF</html>'));
-      res = await request(app)
-        .get(`/api/v1/reports/${ids.report}/preview`)
-        .set('Cookie', authCookie(ids.patient, 'patient'));
-    } finally {
-      await writeFile(testPdfPath, testPdfContent);
-    }
-
-    expect(res.status).toBe(409);
-    expect(res.body.message).toBe('Stored report file is not a valid PDF');
-  });
-
-  it('rejects a PDF whose stored size no longer matches its database metadata', async () => {
-    mockReportFindById.mockReturnValue(
-      selectResult({
-        _id: ids.report,
-        patientId: ids.patient,
-        labId: ids.lab,
-        labBookingId: ids.booking,
-        storedFilename: testFilename,
-        fileSize: 1,
-        status: 'published',
-      })
-    );
-
-    const res = await request(app)
-      .get(`/api/v1/reports/${ids.report}/preview`)
-      .set('Cookie', authCookie(ids.patient, 'patient'));
-
-    expect(res.status).toBe(409);
-    expect(res.body.message).toBe('Stored report file does not match its saved metadata');
-  });
-
-  it('requires authentication for PDF previews', async () => {
-    const res = await request(app).get(`/api/v1/reports/${ids.report}/preview`);
-
-    expect(res.status).toBe(401);
-  });
-
-  it('rejects malformed report IDs before querying report data', async () => {
-    const res = await request(app)
-      .get('/api/v1/reports/not-a-report-id/preview')
-      .set('Cookie', authCookie(ids.patient, 'patient'));
-
-    expect(res.status).toBe(400);
-    expect(res.body.message).toBe('Invalid report ID format');
+    expect(unauthenticated.status).toBe(401);
+    expect(malformed.status).toBe(400);
+    expect(malformed.body.message).toBe('Invalid report ID format');
     expect(mockReportFindById).not.toHaveBeenCalled();
   });
 
-  it('does not expose the former attachment-download route', async () => {
-    const res = await request(app)
+  it('returns a proper missing-file error instead of a successful empty download', async () => {
+    mockVerifyMedicalReportFile.mockResolvedValue(null);
+
+    const response = await request(app)
       .get(`/api/v1/reports/${ids.report}/download`)
       .set('Cookie', authCookie(ids.patient, 'patient'));
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Report file not found in GridFS');
+    expect(mockOpenMedicalReportDownloadStream).not.toHaveBeenCalled();
+  });
+
+  it('rejects GridFS objects that do not contain a valid PDF signature', async () => {
+    mockVerifyMedicalReportFile.mockResolvedValue({
+      file: { _id: report.fileId, length: pdf.length },
+      valid: false,
+      reason: 'signature',
+    });
+
+    const response = await request(app)
+      .get(`/api/v1/reports/${ids.report}/download`)
+      .set('Cookie', authCookie(ids.patient, 'patient'));
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe('Stored report file is not a valid PDF');
   });
 });

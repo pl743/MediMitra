@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Eye, FileHeart, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Download, Eye, FileHeart, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonList } from '../components/PageStates.jsx';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
+import {
+  api,
+  downloadAuthorizedPdf,
+  extractApiErrorMessage,
+  getApiErrorMessage,
+  withAuthRefresh,
+} from '../services/api.js';
 
 function recordLabel(appointment) {
   const doctor = appointment.doctorId;
@@ -33,6 +39,7 @@ export function ConsentManagementPage() {
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [previewReport, setPreviewReport] = useState(null);
+  const [downloadingReportId, setDownloadingReportId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -110,6 +117,24 @@ export function ConsentManagementPage() {
       setActionError(getApiErrorMessage(requestError, 'Consent could not be revoked.'));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function downloadReport(report) {
+    setDownloadingReportId(report._id);
+    setActionError('');
+    try {
+      await downloadAuthorizedPdf(
+        `/reports/${report._id}/download`,
+        report.originalFilename || `lab-report-${report._id}.pdf`
+      );
+    } catch (requestError) {
+      if (requestError.response?.status === 401) setUser(null);
+      setActionError(requestError.response
+        ? await extractApiErrorMessage(requestError, 'The report could not be downloaded.')
+        : requestError.message || 'The report could not be downloaded.');
+    } finally {
+      setDownloadingReportId('');
     }
   }
 
@@ -326,17 +351,28 @@ export function ConsentManagementPage() {
                       {(linkedReport || active) && (
                         <div className="cs-page-actions">
                           {linkedReport && (
-                            <button
-                              className="btn-secondary cs-btn-sm-pad"
-                              onClick={() => setPreviewReport({
-                                id: linkedReport._id,
-                                filename: linkedReport.originalFilename || 'Lab report',
-                                details: `Your published report · Consent ${statusLabel.toLowerCase()} · Expires ${new Date(consent.expiresAt).toLocaleString()}`,
-                              })}
-                              type="button"
-                            >
-                              <Eye aria-hidden="true" size={14} /> Preview your report
-                            </button>
+                            <>
+                              <button
+                                className="btn-secondary cs-btn-sm-pad"
+                                disabled={Boolean(downloadingReportId)}
+                                onClick={() => downloadReport(linkedReport)}
+                                type="button"
+                              >
+                                <Download aria-hidden="true" size={14} />
+                                {downloadingReportId === linkedReport._id ? 'Downloading…' : 'Download PDF'}
+                              </button>
+                              <button
+                                className="btn-secondary cs-btn-sm-pad"
+                                onClick={() => setPreviewReport({
+                                  id: linkedReport._id,
+                                  filename: linkedReport.originalFilename || 'Lab report',
+                                  details: `Your published report · Consent ${statusLabel.toLowerCase()} · Expires ${new Date(consent.expiresAt).toLocaleString()}`,
+                                })}
+                                type="button"
+                              >
+                                <Eye aria-hidden="true" size={14} /> Preview your report
+                              </button>
+                            </>
                           )}
                           {active && (
                             <button

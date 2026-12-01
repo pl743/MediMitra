@@ -3,7 +3,10 @@
  */
 
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import os from 'node:os';
 import multer from 'multer';
+import { unlink } from 'node:fs/promises';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import * as reportController from '../controllers/reportController.js';
@@ -11,10 +14,14 @@ import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { validate } from '../middleware/validate.js';
 import { reportUploadSchema } from '../validators/labProfileValidators.js';
+import { logger } from '../utils/logger.js';
 
 const router = Router();
 const reportUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: os.tmpdir(),
+    filename: (req, file, callback) => callback(null, `medical-report-${randomUUID()}.upload`),
+  }),
   limits: { fileSize: Number(env.UPLOAD_MAX_SIZE_BYTES), files: 1 },
   fileFilter(req, file, callback) {
     if (file.mimetype !== 'application/pdf') {
@@ -36,13 +43,28 @@ function parseReportUpload(req, res, next) {
   });
 }
 
+function validateReportUpload(req, res, next) {
+  validate(reportUploadSchema)(req, res, (error) => {
+    if (!error) return next();
+    if (req.file?.path) {
+      unlink(req.file.path).catch((cleanupError) => {
+        if (cleanupError.code !== 'ENOENT') {
+          logger.error({ err: cleanupError }, 'Could not remove an invalid report upload temporary file');
+        }
+      });
+    }
+    return next(error);
+  });
+}
+
 router.use(authenticate);
 
 router.get('/my', authorize('patient'), reportController.getMyReports);
 // Lab staff uploads a report for a booking
-router.post('/upload/:bookingId', authorize('lab_staff'), parseReportUpload, validate(reportUploadSchema), reportController.uploadReport);
+router.post('/upload/:bookingId', authorize('lab_staff'), parseReportUpload, validateReportUpload, reportController.uploadReport);
 router.post('/:id/publish', authorize('lab_staff'), reportController.publishReport);
 
+router.get('/:id/download', reportController.downloadReport);
 // Patients, consented doctors, and assigned lab staff preview authorized reports.
 router.get('/:id/preview', reportController.previewReport);
 
