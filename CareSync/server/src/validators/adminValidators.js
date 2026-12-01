@@ -32,6 +32,11 @@ export function adminListSchema(raw) {
     'verificationStatus',
     validateEnum(raw.verificationStatus, 'verificationStatus', VERIFICATION_STATUSES, errors)
   );
+  assignIfDefined(
+    data,
+    'pendingUpdate',
+    validateEnum(raw.pendingUpdate, 'pendingUpdate', ['pending', 'rejected'], errors)
+  );
   assignIfDefined(data, 'action', optionalString(raw, 'action', errors, { min: 1, max: 100 }));
   assignIfDefined(data, 'city', optionalString(raw, 'city', errors, { max: 80 }));
   assignIfDefined(data, 'state', optionalString(raw, 'state', errors, { max: 80 }));

@@ -192,14 +192,34 @@ export async function getDoctors(req, res, next) {
         .sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       User.countDocuments(filter),
     ]);
-    const profiles = await DoctorProfile.find({ userId: { $in: users.map((user) => user._id) } })
-      .populate('providerId', 'name type verificationStatus isActive address')
-      .lean();
+    const doctorIds = users.map((user) => user._id);
+    const [profiles, associations] = doctorIds.length > 0
+      ? await Promise.all([
+          DoctorProfile.find({ userId: { $in: doctorIds } })
+            .populate('providerId', 'name type verificationStatus isActive address')
+            .lean(),
+          DoctorProvider.find({ doctorId: { $in: doctorIds } })
+            .populate('providerId', 'name type verificationStatus isActive address')
+            .sort({ updatedAt: -1 })
+            .lean(),
+        ])
+      : [[], []];
     const profileByUserId = new Map(profiles.map((profile) => [String(profile.userId), profile]));
+    const associationsByDoctorId = new Map();
+    for (const assoc of associations) {
+      const key = String(assoc.doctorId);
+      const list = associationsByDoctorId.get(key) || [];
+      if (assoc.providerId) list.push(assoc);
+      associationsByDoctorId.set(key, list);
+    }
     res.status(200).json({
       success: true,
       data: {
-        doctors: users.map((user) => ({ ...user, profile: profileByUserId.get(String(user._id)) || null })),
+        doctors: users.map((user) => ({
+          ...user,
+          profile: profileByUserId.get(String(user._id)) || null,
+          clinicAssociations: associationsByDoctorId.get(String(user._id)) || [],
+        })),
         pagination: { page, limit, total, pages: Math.ceil(total / limit) },
       },
     });
@@ -343,6 +363,9 @@ export async function getProviders(req, res, next) {
       }
       filter.verificationStatus = query.verificationStatus;
     }
+    if (query.pendingUpdate !== undefined) {
+      filter['pendingUpdate.status'] = query.pendingUpdate;
+    }
     if (query.isActive !== undefined) {
       filter.isActive = query.isActive === 'true';
     }
@@ -423,6 +446,128 @@ export async function verifyProvider(req, res, next) {
 
     const provider = await Provider.findById(req.params.id);
     if (!provider) throw new AppError('Provider not found', 404);
+
+    const hasPendingUpdate =
+      provider.verificationStatus === 'verified' &&
+      provider.pendingUpdate?.status === 'pending';
+
+    if (hasPendingUpdate) {
+      if (status === 'rejected' && ['clinic', 'hospital'].includes(provider.type) && !reason?.trim()) {
+        throw new AppError('A rejection reason is required when rejecting a clinic or hospital', 400);
+      }
+
+      if (status === 'verified') {
+        const updateData = provider.pendingUpdate;
+        if (updateData.name && updateData.address?.city && updateData.address?.state) {
+          const dupQuery = {
+            _id: { $ne: provider._id },
+            type: { $in: ['clinic', 'hospital'] },
+            name: { $regex: `^${updateData.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+            'address.city': { $regex: `^${updateData.address.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+            'address.state': { $regex: `^${updateData.address.state.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+          };
+          if (updateData.address.pincode) {
+            dupQuery['address.pincode'] = updateData.address.pincode.trim();
+          }
+          const duplicate = await Provider.findOne(dupQuery).select('_id');
+          if (duplicate) {
+            throw new AppError('Another clinic or hospital with this name and location already exists', 409);
+          }
+        }
+
+        if (updateData.name !== undefined) provider.name = updateData.name;
+        if (updateData.type !== undefined) provider.type = updateData.type;
+        if (updateData.address !== undefined) {
+          provider.address = {
+            street: updateData.address.street,
+            city: updateData.address.city,
+            state: updateData.address.state,
+            ...(updateData.address.pincode ? { pincode: updateData.address.pincode } : {}),
+          };
+        }
+        if (updateData.phone !== undefined) provider.phone = updateData.phone;
+        if (updateData.description !== undefined) provider.description = updateData.description;
+        if (updateData.registrationDocument !== undefined) {
+          provider.registrationDocument = updateData.registrationDocument;
+        }
+
+        const ownerUserId = updateData.submittedBy || provider.createdBy;
+        if (
+          ownerUserId &&
+          (updateData.department !== undefined ||
+            updateData.designation !== undefined ||
+            updateData.registrationDocument !== undefined)
+        ) {
+          const ownerAssoc = await DoctorProvider.findOne({
+            doctorId: ownerUserId,
+            providerId: provider._id,
+          });
+          if (ownerAssoc && !Array.isArray(ownerAssoc)) {
+            if (updateData.department !== undefined) ownerAssoc.department = updateData.department;
+            if (updateData.designation !== undefined) ownerAssoc.designation = updateData.designation;
+            if (updateData.registrationDocument !== undefined) {
+              ownerAssoc.registrationDocument = updateData.registrationDocument;
+            }
+            if (typeof ownerAssoc.save === 'function') await ownerAssoc.save();
+          }
+        }
+
+        provider.pendingUpdate = undefined;
+        provider.rejectionReason = undefined;
+        provider.verifiedAt = new Date();
+        provider.verifiedBy = req.user.id;
+        provider.isActive = true;
+      } else {
+        provider.pendingUpdate.status = 'rejected';
+        provider.pendingUpdate.rejectionReason = reason?.trim() || undefined;
+      }
+
+      await provider.save();
+
+      try {
+        const assocDoctors = await DoctorProvider.find({ providerId: provider._id }).distinct('doctorId');
+        const recipientIds = new Set(assocDoctors.map(String));
+        if (provider.createdBy) recipientIds.add(String(provider.createdBy));
+
+        await Promise.all(
+          [...recipientIds].map((userId) =>
+            createNotification({
+              userId,
+              type: status === 'verified' ? 'provider_approved' : 'provider_rejected',
+              title:
+                status === 'verified'
+                  ? `${provider.name} Update Approved`
+                  : `${provider.name} Update Rejected`,
+              message:
+                status === 'verified'
+                  ? `Your requested update for "${provider.name}" has been approved by Admin.`
+                  : `Your requested update for "${provider.name}" was rejected. Existing verified details remain active. Reason: ${reason?.trim() || 'Please review and submit again.'}`,
+              relatedModel: 'Provider',
+              relatedId: provider._id,
+            })
+          )
+        );
+      } catch (notifyError) {
+        logger.error(
+          { error: notifyError.message, providerId: String(provider._id) },
+          'Provider update verification saved, but notification failed'
+        );
+      }
+
+      await writeAuditLog(req, {
+        action: 'admin.verify_provider',
+        resourceType: 'Provider',
+        resourceId: provider._id,
+        metadata: {
+          status,
+          pendingUpdate: true,
+          reason: status === 'rejected' ? reason : undefined,
+        },
+      });
+
+      return res.status(200).json({ success: true, data: { provider } });
+    }
+
     if (provider.verificationStatus === status) {
       throw new AppError(`Provider is already ${status}`, 409);
     }
@@ -451,6 +596,19 @@ export async function verifyProvider(req, res, next) {
           $unset: { rejectionReason: 1 },
         }
       );
+
+      if (['clinic', 'hospital'].includes(provider.type) && provider.createdBy) {
+        const ownerProfile = await DoctorProfile.findOne({ userId: provider.createdBy });
+        if (
+          ownerProfile &&
+          !Array.isArray(ownerProfile) &&
+          !ownerProfile.providerId &&
+          typeof ownerProfile.save === 'function'
+        ) {
+          ownerProfile.providerId = provider._id;
+          await ownerProfile.save();
+        }
+      }
     } else if (status === 'rejected') {
       await DoctorProvider.updateMany(
         { providerId: provider._id, status: { $in: ['pending', 'active'] } },
