@@ -23,7 +23,6 @@ import {
 import { createNotification } from '../services/notificationService.js';
 import { emitToPharmacy } from '../config/socket.js';
 
-const stockFreshnessMs = 24 * 60 * 60 * 1000;
 const pendingReservationHours = 24;
 
 function validateId(id) {
@@ -150,19 +149,17 @@ export async function createReservation(req, res, next) {
       throw new AppError('This pharmacy stock listing is unavailable', 404);
     }
 
-    const freshSince = new Date(Date.now() - stockFreshnessMs);
     const claimedInventory = await Inventory.findOneAndUpdate(
       {
         _id: inventoryId,
         isAvailable: true,
-        confirmedAt: { $gte: freshSince },
         $expr: { $gte: [{ $subtract: ['$quantity', '$reservedQuantity'] }, quantity] },
       },
       { $inc: { reservedQuantity: quantity } },
       { new: true }
     );
     if (!claimedInventory) {
-      throw new AppError('Stock is unavailable or needs pharmacy confirmation. Refresh the listing and try again.', 409);
+      throw new AppError('Insufficient stock available at this pharmacy. Refresh the listing and try again.', 409);
     }
 
     const expiresAt = new Date(Date.now() + pendingReservationHours * 60 * 60 * 1000);

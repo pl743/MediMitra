@@ -15,7 +15,7 @@ function formattedDate(value) {
 
 function ReservationOffer({ medicine, offer, user, onOpenReserve }) {
   const isStale = offer.isStale || offer.stockStatus === 'confirmation_needed';
-  const available = !isStale && offer.availableQuantity > 0;
+  const hasStock = offer.availableQuantity > 0;
   const pharmacy = offer.pharmacyId;
 
   return (
@@ -32,17 +32,22 @@ function ReservationOffer({ medicine, offer, user, onOpenReserve }) {
         </div>
         <p className="cs-offer-price">₹{offer.price}</p>
       </div>
-      {isStale ? (
+      {!hasStock ? (
+        <p className="cs-offer-stock">
+          Currently out of stock
+          {offer.confirmedAt && ` · last confirmed ${formattedDate(offer.confirmedAt)}`}
+        </p>
+      ) : isStale ? (
         <p className="cs-offer-stock cs-offer-stock--stale">
-          Stock needs pharmacy confirmation. Last confirmed {formattedDate(offer.confirmedAt)}.
+          {offer.availableQuantity} in stock · Stock needs pharmacy confirmation (last confirmed {formattedDate(offer.confirmedAt)}).
         </p>
       ) : (
-        <p className={`cs-offer-stock${available ? ' cs-offer-stock--ok' : ''}`}>
-          {available ? `${offer.availableQuantity} available` : 'Currently out of stock'}
+        <p className="cs-offer-stock cs-offer-stock--ok">
+          {offer.availableQuantity} available
           {offer.confirmedAt && ` · confirmed ${formattedDate(offer.confirmedAt)}`}
         </p>
       )}
-      {available && (
+      {hasStock && (
         user?.role === 'patient' ? (
           <div className="cs-offer-form">
             <button
@@ -405,6 +410,12 @@ export function MedicinesPage() {
                 <dd>₹{reserveModal.offer.price}</dd>
               </div>
             </dl>
+
+            {(reserveModal.offer.isStale || reserveModal.offer.stockStatus === 'confirmation_needed') && (
+              <p className="cs-alert-warn cs-mt-4" role="status">
+                Stock was last confirmed over 24 hours ago. Your reservation will be submitted as pending until the pharmacy confirms availability.
+              </p>
+            )}
 
             <form className="cs-stack-sm cs-mt-4" onSubmit={submitReservationModal}>
               {modalError && (

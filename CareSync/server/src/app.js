@@ -45,6 +45,10 @@ import pharmacyRoutes from './routes/pharmacyRoutes.js';
 import devRoutes from './routes/devRoutes.js';
 
 const app = express();
+const trustedOrigin = new URL(env.CLIENT_ORIGIN).origin;
+
+// Trust first reverse proxy (Render) so req.ip, req.secure, and rate limiting work accurately
+app.set('trust proxy', 1);
 
 // ─── Security headers ──────────────────────────────────────────────────────────
 // Helmet sets ~14 HTTP headers that protect against common attacks
@@ -55,7 +59,7 @@ app.use(helmet());
 // credentials: true is required for cookies to be sent cross-origin
 app.use(
   cors({
-    origin: env.CLIENT_ORIGIN,
+    origin: trustedOrigin,
     credentials: true, // Allow cookies
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
