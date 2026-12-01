@@ -100,9 +100,6 @@ export function AuthForm({ mode }) {
               </li>
             </ul>
           </div>
-          <p className="cs-auth-aside-note">
-            Sign in only on a device you trust. Your session is managed with secure HTTP-only cookies.
-          </p>
         </aside>
 
         <section className="cs-auth-panel">
@@ -171,7 +168,7 @@ export function AuthForm({ mode }) {
                 id="email"
                 name="email"
                 onChange={updateValue}
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 required
                 type="email"
                 value={values.email}
@@ -188,7 +185,7 @@ export function AuthForm({ mode }) {
                   maxLength={15}
                   name="phone"
                   onChange={updateValue}
-                  placeholder="e.g. +91 9876543210"
+                  placeholder="e.g. +91 0000000000"
                   type="tel"
                   value={values.phone}
                 />
