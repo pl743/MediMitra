@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, open, unlink, writeFile } from 'node:fs/promises';
+import { open, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { env } from '../config/env.js';
 import { LabBooking } from '../models/LabBooking.js';
 import { LabReport } from '../models/LabReport.js';
 import { Provider } from '../models/Provider.js';
@@ -14,43 +11,62 @@ import { writeAuditLog } from '../utils/audit.js';
 import { AppError } from '../utils/AppError.js';
 import { isPublishedLabReport } from '../utils/labReport.js';
 import { logger } from '../utils/logger.js';
+import {
+  deleteMedicalReportFile,
+  openMedicalReportDownloadStream,
+  uploadMedicalReportFile,
+  verifyMedicalReportFile,
+} from '../services/medicalReportStorage.js';
 
-const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PDF_SIGNATURE = Buffer.from('%PDF-');
-const STORED_REPORT_FILENAME_PATTERN = /^(?:demo-)?[\da-f-]+\.pdf$/i;
-
-function reportDirectory() {
-  return path.isAbsolute(env.REPORT_STORAGE_DIR)
-    ? env.REPORT_STORAGE_DIR
-    : path.resolve(SERVER_ROOT, env.REPORT_STORAGE_DIR);
+function safeOriginalFilename(filename) {
+  const basename = path.posix.basename(String(filename || '').replace(/\\/g, '/'));
+  const safeName = Array.from(basename)
+    .filter((character) => {
+      const codePoint = character.codePointAt(0);
+      return codePoint >= 32 && codePoint !== 127
+        && (codePoint < 0xd800 || codePoint > 0xdfff);
+    })
+    .slice(0, 255)
+    .join('');
+  return safeName || 'report.pdf';
 }
 
-async function openReadableReport(storedFilename) {
-  const primaryPath = path.join(reportDirectory(), storedFilename);
-  const cwdPath = path.resolve(process.cwd(), env.REPORT_STORAGE_DIR, storedFilename);
-  const candidates = [...new Set([primaryPath, cwdPath])];
-  let firstError;
-  let lastNonMissingError;
-
-  for (const candidate of candidates) {
-    try {
-      return await open(candidate, 'r');
-    } catch (error) {
-      firstError ||= error;
-      if (error.code !== 'ENOENT') lastNonMissingError = error;
-    }
-  }
-
-  throw lastNonMissingError || firstError || new Error('Report file could not be opened');
+function contentDisposition(filename, disposition) {
+  const safeName = safeOriginalFilename(filename);
+  const fallback = safeName
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\;]/g, '_');
+  const encoded = encodeURIComponent(safeName).replace(/['()*]/g, (character) => (
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  ));
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-async function removeStoredFile(filePath) {
+async function validateTemporaryPdf(file) {
+  let fileHandle;
   try {
-    await unlink(filePath);
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      logger.error({ error: error.message, filePath }, 'Could not remove an unlinked report file');
+    fileHandle = await open(file.path, 'r');
+    const stats = await fileHandle.stat();
+    if (!stats.isFile() || stats.size <= 0 || stats.size !== file.size) {
+      throw new AppError('The uploaded report file is invalid', 400);
     }
+    const signature = Buffer.alloc(PDF_SIGNATURE.length);
+    const { bytesRead } = await fileHandle.read(signature, 0, signature.length, 0);
+    if (bytesRead !== PDF_SIGNATURE.length || !signature.equals(PDF_SIGNATURE)) {
+      throw new AppError('The uploaded file is not a valid PDF report', 400);
+    }
+  } finally {
+    if (fileHandle) await fileHandle.close();
+  }
+}
+
+async function removeStoredFile(fileId) {
+  if (!fileId) return;
+  try {
+    await deleteMedicalReportFile(fileId);
+  } catch (error) {
+    logger.error({ err: error, fileId: String(fileId) }, 'Could not remove an unlinked GridFS report');
   }
 }
 
@@ -81,7 +97,9 @@ function publishedReportFilter(report) {
 function reportResponse(report) {
   const output = report.toObject();
   delete output.storedFilename;
+  delete output.fileId;
   if (output.pendingRevision) delete output.pendingRevision.storedFilename;
+  if (output.pendingRevision) delete output.pendingRevision.fileId;
   delete output.revisionHistory;
   return output;
 }
@@ -98,9 +116,6 @@ function getPendingRevision(report) {
 }
 
 async function validateStoredPdfArtifact(artifact) {
-  if (!STORED_REPORT_FILENAME_PATTERN.test(artifact.storedFilename || '')) {
-    throw new AppError('The stored report file reference is missing or invalid. Re-upload the report before publishing.', 409);
-  }
   if (artifact.mimeType !== 'application/pdf') {
     throw new AppError('The stored report metadata does not identify a PDF file. Re-upload the report before publishing.', 409);
   }
@@ -108,45 +123,42 @@ async function validateStoredPdfArtifact(artifact) {
     throw new AppError('The stored report file size is missing or invalid. Re-upload the report before publishing.', 409);
   }
 
-  let fileHandle;
   try {
-    fileHandle = await openReadableReport(artifact.storedFilename);
-    const stats = await fileHandle.stat();
-    if (!stats.isFile()) {
-      throw new AppError('The stored report is not a regular file. Re-upload the report before publishing.', 409);
+    if (!artifact.fileId) {
+      throw new AppError('The uploaded report is missing from GridFS. Migrate or re-upload it before publishing.', 409);
     }
-    if (stats.size !== artifact.fileSize) {
+    const verification = await verifyMedicalReportFile(String(artifact.fileId), artifact.fileSize);
+    if (!verification) {
+      throw new AppError('The uploaded report is missing from GridFS. Migrate or re-upload it before publishing.', 409);
+    }
+    if (verification.reason === 'metadata') {
       throw new AppError('The stored report file size does not match its upload metadata. Re-upload the report before publishing.', 409);
     }
-    const signature = Buffer.alloc(PDF_SIGNATURE.length);
-    const { bytesRead } = await fileHandle.read(signature, 0, signature.length, 0);
-    if (bytesRead !== PDF_SIGNATURE.length || !signature.equals(PDF_SIGNATURE)) {
+    if (!verification.valid) {
       throw new AppError('The stored report file is not a valid PDF. Re-upload the report before publishing.', 409);
     }
   } catch (error) {
     if (error instanceof AppError) throw error;
-    if (error.code === 'ENOENT') {
-      throw new AppError('The uploaded report file is missing from secure storage. Re-upload it before publishing.', 409);
-    }
     throw new AppError('The report file could not be retrieved for publication', 409);
-  } finally {
-    if (fileHandle) await fileHandle.close();
   }
 }
 
 export async function uploadReport(req, res, next) {
-  let storedPath;
-  let previousPath;
+  const temporaryPath = req.file?.path;
+  let newFileId;
+  let fileReferenced = false;
+  let previousFileId;
   let report;
   let booking;
   let existingReport;
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.bookingId)) throw new AppError('Invalid booking ID format', 400);
     if (req.user.role !== 'lab_staff') throw new AppError('Access denied', 403);
-    if (!req.file) throw new AppError('A PDF report file is required', 400);
-    if (req.file.mimetype !== 'application/pdf' || !req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-      throw new AppError('The uploaded file is not a valid PDF report', 400);
+    if (!req.file?.path) throw new AppError('A PDF report file is required', 400);
+    if (req.file.mimetype !== 'application/pdf') {
+      throw new AppError('Only PDF reports are accepted', 400);
     }
+    await validateTemporaryPdf(req.file);
 
     booking = await LabBooking.findById(req.params.bookingId);
     if (!booking) throw new AppError('Lab booking not found', 404);
@@ -186,16 +198,18 @@ export async function uploadReport(req, res, next) {
       throw new AppError('A published report must be corrected as a new revision', 409);
     }
 
-    const storedFilename = `${randomUUID()}.pdf`;
-    const directory = reportDirectory();
-    storedPath = path.join(directory, storedFilename);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await writeFile(storedPath, req.file.buffer, { flag: 'wx', mode: 0o600 });
-
     const uploadedAt = new Date();
+    const originalFilename = safeOriginalFilename(req.file.originalname);
+    newFileId = await uploadMedicalReportFile(req.file.path, {
+      originalFilename,
+      contentType: 'application/pdf',
+      fileSize: req.file.size,
+      uploadedAt,
+      uploadedBy: String(req.user.id),
+    });
     const revisionFields = {
-      storedFilename,
-      originalFilename: path.basename(req.file.originalname || 'report.pdf').slice(0, 255),
+      fileId: newFileId,
+      originalFilename,
       mimeType: 'application/pdf',
       fileSize: req.file.size,
       summary: req.validatedData.summary,
@@ -224,8 +238,9 @@ export async function uploadReport(req, res, next) {
         { new: true, runValidators: true }
       );
       if (!report) throw new AppError('The report changed before the correction could be saved', 409);
+      fileReferenced = true;
     } else if (existingReport) {
-      previousPath = path.join(reportDirectory(), existingReport.storedFilename);
+      previousFileId = existingReport.fileId;
       report = await LabReport.findOneAndUpdate(
         {
           _id: existingReport._id,
@@ -239,6 +254,7 @@ export async function uploadReport(req, res, next) {
             revision: existingReport.revision || 1,
           },
           $unset: {
+            storedFilename: 1,
             verificationStatus: 1,
             verifiedAt: 1,
             verifiedBy: 1,
@@ -249,6 +265,7 @@ export async function uploadReport(req, res, next) {
         { new: true, runValidators: true }
       );
       if (!report) throw new AppError('The report changed before it could be replaced', 409);
+      fileReferenced = true;
     } else {
       report = await LabReport.create({
         labBookingId: booking._id,
@@ -258,6 +275,7 @@ export async function uploadReport(req, res, next) {
         status: 'draft',
         revision: 1,
       });
+      fileReferenced = true;
 
       const linkedBooking = await LabBooking.findOneAndUpdate(
         { _id: booking._id, status: { $in: ['completed', 'awaiting_verification'] }, 'testResult.status': 'submitted', reportId: null },
@@ -277,7 +295,7 @@ export async function uploadReport(req, res, next) {
         revision: isCorrection ? (existingReport.revision || 1) + 1 : existingReport?.revision || 1,
       },
     });
-    if (previousPath) await removeStoredFile(previousPath);
+    if (previousFileId) await removeStoredFile(previousFileId);
     res.status(201).json({ success: true, data: { report: reportResponse(report) } });
   } catch (error) {
     if (report?._id) {
@@ -288,6 +306,7 @@ export async function uploadReport(req, res, next) {
             { $set: { reportId: null } }
           );
           await LabReport.deleteOne({ _id: report._id });
+          fileReferenced = false;
         }
       } catch (cleanupError) {
         logger.error(
@@ -296,8 +315,18 @@ export async function uploadReport(req, res, next) {
         );
       }
     }
-    if (storedPath && (!report || !existingReport)) await removeStoredFile(storedPath);
+    if (newFileId && !fileReferenced) await removeStoredFile(newFileId);
     next(error);
+  } finally {
+    if (temporaryPath) {
+      try {
+        await unlink(temporaryPath);
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          logger.error({ err: error }, 'Could not remove a temporary report upload');
+        }
+      }
+    }
   }
 }
 
@@ -347,6 +376,7 @@ export async function publishReport(req, res, next) {
         {
           $push: {
             revisionHistory: {
+              fileId: report.fileId,
               storedFilename: report.storedFilename,
               originalFilename: report.originalFilename,
               mimeType: report.mimeType,
@@ -361,7 +391,7 @@ export async function publishReport(req, res, next) {
             },
           },
           $set: {
-            storedFilename: revision.storedFilename,
+            fileId: revision.fileId,
             originalFilename: revision.originalFilename,
             mimeType: revision.mimeType,
             fileSize: revision.fileSize,
@@ -373,7 +403,7 @@ export async function publishReport(req, res, next) {
             publishedAt: now,
             publishedBy: req.user.id,
           },
-          $unset: { pendingRevision: 1 },
+          $unset: { pendingRevision: 1, storedFilename: 1 },
         },
         { new: true, runValidators: true }
       );
@@ -489,11 +519,107 @@ export async function getMyReports(req, res, next) {
   }
 }
 
+async function getVerifiedReportFile(artifact) {
+  if (!artifact.fileId) throw new AppError('Report file not found in GridFS', 404);
+  const verification = await verifyMedicalReportFile(String(artifact.fileId), artifact.fileSize);
+  if (!verification) throw new AppError('Report file not found in GridFS', 404);
+  if (verification.reason === 'metadata') {
+    throw new AppError('Stored report file does not match its saved metadata', 409);
+  }
+  if (!verification.valid) {
+    throw new AppError('Stored report file is not a valid PDF', 409);
+  }
+  return verification.file;
+}
+
+function streamReport(res, next, file, filename, disposition) {
+  const reportStream = openMedicalReportDownloadStream(String(file._id));
+  res
+    .status(200)
+    .type('application/pdf')
+    .set('Content-Disposition', contentDisposition(filename, disposition))
+    .set('Cache-Control', 'private, no-store')
+    .set('X-Content-Type-Options', 'nosniff')
+    .set('Content-Length', String(file.length));
+  reportStream.on('error', (error) => {
+    logger.error({ errorCode: error.code || 'UNKNOWN' }, 'Could not stream a GridFS medical report');
+    if (res.headersSent || res.destroyed) {
+      res.destroy();
+    } else {
+      next(new AppError('Report file could not be retrieved', 500));
+    }
+  });
+  reportStream.pipe(res);
+}
+
+export async function downloadReport(req, res, next) {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
+    const report = await LabReport.findById(req.params.id)
+      .select('_id patientId labId labBookingId fileId mimeType fileSize originalFilename status verificationStatus revision revisionHistory');
+    if (!report) throw new AppError('Report not found', 404);
+
+    const booking = await LabBooking.findOne({
+      _id: report.labBookingId,
+      patientId: report.patientId,
+      labId: report.labId,
+      reportId: report._id,
+    }).select('status');
+    const isPublished = booking?.status === 'report_ready' && isPublishedLabReport(report);
+    const isPatientOwner = report.patientId.toString() === req.user.id;
+    const isPatient = req.user.role === 'patient' && isPatientOwner && isPublished;
+    const consent = req.user.role === 'doctor' && isPublished
+      ? await findActiveConsent({
+        recipientId: req.user.id,
+        patientId: report.patientId.toString(),
+        recordType: 'LabReport',
+        recordId: report._id,
+      })
+      : null;
+
+    let fileVersion = report;
+    if (req.query.revision !== undefined) {
+      if (!/^[1-9]\d*$/.test(String(req.query.revision))) {
+        throw new AppError('Invalid report revision', 400);
+      }
+      const revision = Number(req.query.revision);
+      fileVersion = revision === (report.revision || 1)
+        ? report
+        : report.revisionHistory?.find((item) => item.revision === revision);
+    }
+
+    const allowed = Boolean(fileVersion) && (isPatient || Boolean(consent));
+    await writeAuditLog(req, {
+      action: 'report.download',
+      resourceType: 'LabReport',
+      resourceId: report._id,
+      metadata: {
+        consentGranted: Boolean(consent),
+        reportPublished: isPublished,
+        revision: fileVersion?.revision || report.revision || 1,
+      },
+      success: allowed,
+      failureReason: allowed
+        ? undefined
+        : 'Published patient ownership or active recipient consent required',
+    });
+    if (!allowed) throw new AppError('Access denied', 403);
+    if (fileVersion.mimeType !== 'application/pdf') {
+      throw new AppError('Stored report metadata does not identify a PDF file', 409);
+    }
+
+    const file = await getVerifiedReportFile(fileVersion);
+    streamReport(res, next, file, fileVersion.originalFilename, 'attachment');
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function previewReport(req, res, next) {
   try {
     if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new AppError('Invalid report ID format', 400);
     const report = await LabReport.findById(req.params.id)
-      .select('_id patientId labId labBookingId storedFilename mimeType fileSize originalFilename status verificationStatus revision revisionHistory pendingRevision');
+      .select('_id patientId labId labBookingId fileId storedFilename mimeType fileSize originalFilename status verificationStatus revision revisionHistory pendingRevision');
     if (!report) throw new AppError('Report not found', 404);
 
     const reportBooking = await LabBooking.findOne({
@@ -557,63 +683,8 @@ export async function previewReport(req, res, next) {
     });
     if (!allowed) throw new AppError('Access denied', 403);
 
-    if (!STORED_REPORT_FILENAME_PATTERN.test(fileVersion.storedFilename || '')) {
-      throw new AppError('Report file not found', 404);
-    }
-
-    let fileHandle;
-    let fileStats;
-    try {
-      fileHandle = await openReadableReport(fileVersion.storedFilename);
-      fileStats = await fileHandle.stat();
-      if (!fileStats.isFile()) {
-        throw new AppError('Stored report file is not a regular file', 409);
-      }
-      if (Number.isFinite(fileVersion.fileSize) && fileStats.size !== fileVersion.fileSize) {
-        throw new AppError('Stored report file does not match its saved metadata', 409);
-      }
-      const signature = Buffer.alloc(PDF_SIGNATURE.length);
-      const { bytesRead } = await fileHandle.read(signature, 0, signature.length, 0);
-      if (bytesRead !== PDF_SIGNATURE.length || !signature.equals(PDF_SIGNATURE)) {
-        throw new AppError('Stored report file is not a valid PDF', 409);
-      }
-    } catch (error) {
-      if (fileHandle) await fileHandle.close().catch(() => {});
-      if (error instanceof AppError) throw error;
-      if (error.code === 'ENOENT') {
-        throw new AppError('Report file could not be retrieved', 404);
-      }
-      throw new AppError('Report file could not be retrieved', 500);
-    }
-
-    let reportStream;
-    try {
-      reportStream = fileHandle.createReadStream({ autoClose: true });
-      fileHandle = null;
-    } catch (error) {
-      await fileHandle.close().catch(() => {});
-      throw error;
-    }
-
-    res
-      .status(200)
-      .type('application/pdf')
-      .set('Content-Disposition', `inline; filename="lab-report-${report._id}.pdf"`)
-      .set('Cache-Control', 'private, no-store')
-      .set('X-Content-Type-Options', 'nosniff')
-      .set('Content-Length', String(fileStats.size));
-    reportStream.on('error', (error) => {
-      logger.error(
-        { errorCode: error.code || 'UNKNOWN' },
-        'Could not stream a stored lab report'
-      );
-      if (res.headersSent || res.destroyed) {
-        res.destroy();
-      } else {
-        next(new AppError('Report file could not be retrieved', 500));
-      }
-    });
-    reportStream.pipe(res);
+    const file = await getVerifiedReportFile(fileVersion);
+    streamReport(res, next, file, fileVersion.originalFilename, 'inline');
   } catch (error) {
     next(error);
   }

@@ -1,11 +1,8 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { env } from '../config/env.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signAccessToken } from '../utils/jwt.js';
 
 const ids = {
@@ -18,13 +15,7 @@ const ids = {
   consent: '64b000000000000000000007',
 };
 
-const reportFilename = '01234567-89ab-cdef-0123-456789abcdef.pdf';
 const reportContent = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
-const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const reportDirectory = path.isAbsolute(env.REPORT_STORAGE_DIR)
-  ? env.REPORT_STORAGE_DIR
-  : path.resolve(serverRoot, env.REPORT_STORAGE_DIR);
-const reportPath = path.join(reportDirectory, reportFilename);
 
 const {
   mockConsentFind,
@@ -42,6 +33,8 @@ const {
   mockUserFindOne,
   mockWriteAuditLog,
   mockCreateNotification,
+  mockVerifyMedicalReportFile,
+  mockOpenMedicalReportDownloadStream,
 } = vi.hoisted(() => ({
   mockConsentFind: vi.fn(),
   mockConsentFindOne: vi.fn(),
@@ -58,6 +51,8 @@ const {
   mockUserFindOne: vi.fn(),
   mockWriteAuditLog: vi.fn(),
   mockCreateNotification: vi.fn(),
+  mockVerifyMedicalReportFile: vi.fn(),
+  mockOpenMedicalReportDownloadStream: vi.fn(),
 }));
 
 vi.mock('../models/ConsentRecord.js', () => ({
@@ -95,6 +90,13 @@ vi.mock('../models/User.js', () => ({
 }));
 vi.mock('../utils/audit.js', () => ({ writeAuditLog: mockWriteAuditLog }));
 vi.mock('../services/notificationService.js', () => ({ createNotification: mockCreateNotification }));
+vi.mock('../services/medicalReportStorage.js', () => ({
+  deleteMedicalReportFile: vi.fn(),
+  findMedicalReportFile: vi.fn(),
+  openMedicalReportDownloadStream: mockOpenMedicalReportDownloadStream,
+  uploadMedicalReportFile: vi.fn(),
+  verifyMedicalReportFile: mockVerifyMedicalReportFile,
+}));
 
 import appointmentRoutes from './appointmentRoutes.js';
 import consentRoutes from './consentRoutes.js';
@@ -146,22 +148,13 @@ const report = {
   patientId: ids.patient,
   labBookingId: ids.booking,
   originalFilename: 'blood-count.pdf',
-  storedFilename: reportFilename,
+  fileId: '64b000000000000000000021',
   mimeType: 'application/pdf',
   fileSize: reportContent.length,
   status: 'published',
 };
 
 describe('patient record consent permissions', () => {
-  beforeAll(async () => {
-    await mkdir(reportDirectory, { recursive: true });
-    await writeFile(reportPath, reportContent);
-  });
-
-  afterAll(async () => {
-    await unlink(reportPath).catch(() => {});
-  });
-
   beforeEach(() => {
     vi.clearAllMocks();
     const userMap = {
@@ -184,6 +177,11 @@ describe('patient record consent permissions', () => {
     mockBookingFindById.mockImplementation(() => query({ status: 'report_ready' }));
     mockWriteAuditLog.mockResolvedValue({});
     mockCreateNotification.mockResolvedValue({});
+    mockVerifyMedicalReportFile.mockResolvedValue({
+      file: { _id: report.fileId, length: reportContent.length },
+      valid: true,
+    });
+    mockOpenMedicalReportDownloadStream.mockImplementation(() => Readable.from([reportContent]));
   });
 
   it('lets a patient grant consent for one of their published reports and notifies the recipient doctor', async () => {
@@ -449,7 +447,7 @@ describe('patient record consent permissions', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers['content-disposition']).toContain('inline');
-    expect(response.headers['content-disposition']).toContain(ids.report);
+    expect(response.headers['content-disposition']).toContain('blood-count.pdf');
   });
 
   it('does not use consent to bypass unpublished report status', async () => {

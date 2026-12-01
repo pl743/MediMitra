@@ -30,11 +30,9 @@ const {
   mockCreateNotification,
   mockAddJourneyEvent,
   mockQueueLabBookingStatusEmail,
-  mockMkdir,
-  mockWriteFile,
-  mockUnlink,
-  mockAccess,
-  mockOpen,
+  mockUploadMedicalReportFile,
+  mockVerifyMedicalReportFile,
+  mockDeleteMedicalReportFile,
 } = vi.hoisted(() => ({
   mockProviderExists: vi.fn(),
   mockBookingFindById: vi.fn(),
@@ -51,19 +49,17 @@ const {
   mockCreateNotification: vi.fn(),
   mockAddJourneyEvent: vi.fn(),
   mockQueueLabBookingStatusEmail: vi.fn(),
-  mockMkdir: vi.fn(),
-  mockWriteFile: vi.fn(),
-  mockUnlink: vi.fn(),
-  mockAccess: vi.fn(),
-  mockOpen: vi.fn(),
+  mockUploadMedicalReportFile: vi.fn(),
+  mockVerifyMedicalReportFile: vi.fn(),
+  mockDeleteMedicalReportFile: vi.fn(),
 }));
 
-vi.mock('node:fs/promises', () => ({
-  access: mockAccess,
-  mkdir: mockMkdir,
-  open: mockOpen,
-  unlink: mockUnlink,
-  writeFile: mockWriteFile,
+vi.mock('../services/medicalReportStorage.js', () => ({
+  deleteMedicalReportFile: mockDeleteMedicalReportFile,
+  findMedicalReportFile: vi.fn(),
+  openMedicalReportDownloadStream: vi.fn(),
+  uploadMedicalReportFile: mockUploadMedicalReportFile,
+  verifyMedicalReportFile: mockVerifyMedicalReportFile,
 }));
 vi.mock('../models/Provider.js', () => ({ Provider: { exists: mockProviderExists } }));
 vi.mock('../models/LabBooking.js', () => ({
@@ -127,19 +123,6 @@ function reportDocument(values) {
   };
 }
 
-function pdfFileHandle({ contents = Buffer.from('%PDF-1.4\nreport'), size = 64 } = {}) {
-  const fileContents = Buffer.from(contents);
-  return {
-    stat: vi.fn().mockResolvedValue({ isFile: () => true, size }),
-    read: vi.fn(async (buffer, offset, length, position) => {
-      const readContents = fileContents.subarray(position, position + length);
-      readContents.copy(buffer, offset);
-      return { bytesRead: readContents.length };
-    }),
-    close: vi.fn().mockResolvedValue(undefined),
-  };
-}
-
 const booking = {
   _id: ids.booking,
   labId: ids.lab,
@@ -155,7 +138,7 @@ const draftReport = reportDocument({
   patientId: ids.patient,
   labId: ids.lab,
   uploadedBy: ids.staff,
-  storedFilename: '00000000-0000-0000-0000-000000000001.pdf',
+  fileId: '000000000000000000000001',
   originalFilename: 'results.pdf',
   mimeType: 'application/pdf',
   fileSize: 64,
@@ -193,11 +176,12 @@ describe('lab report direct publication', () => {
     mockCreateNotification.mockResolvedValue({});
     mockAddJourneyEvent.mockResolvedValue({});
     mockQueueLabBookingStatusEmail.mockResolvedValue(true);
-    mockMkdir.mockResolvedValue(undefined);
-    mockWriteFile.mockResolvedValue(undefined);
-    mockUnlink.mockResolvedValue(undefined);
-    mockAccess.mockResolvedValue(undefined);
-    mockOpen.mockResolvedValue(pdfFileHandle());
+    mockUploadMedicalReportFile.mockResolvedValue('000000000000000000000009');
+    mockVerifyMedicalReportFile.mockImplementation(async (fileId, size) => ({
+      file: { _id: fileId, length: size },
+      valid: true,
+    }));
+    mockDeleteMedicalReportFile.mockResolvedValue(undefined);
   });
 
   it('lets assigned lab staff save a draft without publishing it', async () => {
@@ -216,14 +200,18 @@ describe('lab report direct publication', () => {
       fileSize: expect.any(Number),
     });
     expect(mockReportCreate).toHaveBeenCalledWith(expect.objectContaining({
-      storedFilename: expect.stringMatching(/^[\da-f-]+\.pdf$/i),
+      fileId: '000000000000000000000009',
       mimeType: 'application/pdf',
       fileSize: expect.any(Number),
     }));
-    expect(mockWriteFile).toHaveBeenCalledWith(
-      expect.stringMatching(/\.pdf$/i),
-      expect.any(Buffer),
-      expect.objectContaining({ flag: 'wx' })
+    expect(mockUploadMedicalReportFile).toHaveBeenCalledWith(
+      expect.stringMatching(/medical-report-[\da-f-]+\.upload$/i),
+      expect.objectContaining({
+        originalFilename: 'results.pdf',
+        contentType: 'application/pdf',
+        fileSize: expect.any(Number),
+        uploadedBy: ids.staff,
+      })
     );
     expect(mockBookingFindOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: expect.objectContaining({ $in: ['completed', 'awaiting_verification'] }) }),
@@ -231,6 +219,21 @@ describe('lab report direct publication', () => {
       expect.any(Object)
     );
     expect(mockCreateNotification).not.toHaveBeenCalled();
+  });
+
+  it('rejects a PDF MIME upload whose actual bytes do not have a PDF signature', async () => {
+    const response = await request(createApp())
+      .post(`/api/reports/upload/${ids.booking}`)
+      .set('Cookie', authCookie('lab_staff'))
+      .attach('report', Buffer.from('<html>not a PDF</html>'), {
+        filename: 'results.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/not a valid PDF/i);
+    expect(mockUploadMedicalReportFile).not.toHaveBeenCalled();
+    expect(mockReportCreate).not.toHaveBeenCalled();
   });
 
   it('publishes the assigned lab draft to the patient and notifies once with a dedupe key', async () => {
@@ -248,10 +251,7 @@ describe('lab report direct publication', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.report.status).toBe('published');
-    expect(mockOpen).toHaveBeenCalledWith(
-      expect.stringMatching(/00000000-0000-0000-0000-000000000001\.pdf$/),
-      'r'
-    );
+    expect(mockVerifyMedicalReportFile).toHaveBeenCalledWith(draftReport.fileId, 64);
     expect(mockBookingFindOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: expect.objectContaining({ $in: ['completed', 'awaiting_verification'] }) }),
       { $set: { status: 'report_ready' } },
@@ -266,7 +266,11 @@ describe('lab report direct publication', () => {
   });
 
   it('rejects publication when the stored file does not have a PDF signature', async () => {
-    mockOpen.mockResolvedValue(pdfFileHandle({ contents: Buffer.from('not a PDF') }));
+    mockVerifyMedicalReportFile.mockResolvedValue({
+      file: { _id: draftReport.fileId, length: 64 },
+      valid: false,
+      reason: 'signature',
+    });
     const response = await request(createApp())
       .post(`/api/reports/${ids.report}/publish`)
       .set('Cookie', authCookie('lab_staff'));
@@ -279,13 +283,13 @@ describe('lab report direct publication', () => {
   });
 
   it('returns a clear error when the uploaded file is missing from storage', async () => {
-    mockOpen.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    mockVerifyMedicalReportFile.mockResolvedValue(null);
     const response = await request(createApp())
       .post(`/api/reports/${ids.report}/publish`)
       .set('Cookie', authCookie('lab_staff'));
 
     expect(response.status).toBe(409);
-    expect(response.body.message).toMatch(/missing from secure storage/i);
+    expect(response.body.message).toMatch(/missing from GridFS/i);
     expect(mockReportFindOneAndUpdate).not.toHaveBeenCalled();
     expect(mockBookingFindOneAndUpdate).not.toHaveBeenCalled();
   });
@@ -309,13 +313,13 @@ describe('lab report direct publication', () => {
     const published = reportDocument({
       ...draftReport,
       status: 'published',
-      storedFilename: '00000000-0000-0000-0000-000000000011.pdf',
+      fileId: '000000000000000000000011',
       revision: 1,
       publishedAt: new Date(),
       publishedBy: ids.staff,
     });
     const correction = {
-      storedFilename: '00000000-0000-0000-0000-000000000012.pdf',
+      fileId: '000000000000000000000012',
       originalFilename: 'corrected.pdf',
       mimeType: 'application/pdf',
       fileSize: 70,
@@ -349,11 +353,14 @@ describe('lab report direct publication', () => {
     mockReportFindById.mockResolvedValue(reportDocument({ ...published, pendingRevision: correction }));
     mockReportFindOneAndUpdate.mockResolvedValue(reportDocument({
       ...published,
-      storedFilename: correction.storedFilename,
+      fileId: '000000000000000000000009',
       revision: 2,
       revisionHistory: [{ revision: 1, storedFilename: published.storedFilename }],
     }));
-    mockOpen.mockResolvedValue(pdfFileHandle({ size: correction.fileSize }));
+    mockVerifyMedicalReportFile.mockImplementation(async (fileId, size) => ({
+      file: { _id: fileId, length: size },
+      valid: true,
+    }));
     mockBookingFindOne.mockResolvedValue({ ...booking, status: 'report_ready' });
 
     const publish = await request(createApp())
@@ -364,8 +371,9 @@ describe('lab report direct publication', () => {
     expect(mockReportFindOneAndUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'published', 'pendingRevision.revisionNumber': 2 }),
       expect.objectContaining({
-        $push: { revisionHistory: expect.objectContaining({ revision: 1, storedFilename: published.storedFilename }) },
-        $set: expect.objectContaining({ storedFilename: correction.storedFilename, revision: 2 }),
+        $push: { revisionHistory: expect.objectContaining({ revision: 1, fileId: published.fileId }) },
+        $set: expect.objectContaining({ fileId: correction.fileId, revision: 2 }),
+        $unset: { pendingRevision: 1, storedFilename: 1 },
       }),
       expect.any(Object)
     );
