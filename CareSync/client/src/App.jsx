@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell.jsx';
 import { AuthForm } from './components/AuthForm.jsx';
@@ -54,10 +55,24 @@ function PharmacyInventoryRoute() {
 }
 
 function App() {
+  const [theme, setTheme] = useState(() => {
+    const savedTheme = localStorage.getItem('medimitra-theme');
+    return savedTheme === 'dark' ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('medimitra-theme', theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((prevTheme) => (prevTheme === 'dark' ? 'light' : 'dark'));
+  }
+
   return (
     <AuthProvider>
       <Routes>
-        <Route element={<AppShell />}>
+        <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} />}>
           <Route index element={<GuestRoute><HomePage /></GuestRoute>} />
           <Route path="home" element={<GuestRoute><HomePage /></GuestRoute>} />
           <Route path="doctors" element={<DoctorsPage />} />
@@ -106,7 +121,7 @@ function App() {
             path="admin/dashboard"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
-                <AdminDashboardPage />
+                <AdminDashboardPage theme={theme} onToggleTheme={toggleTheme} />
               </ProtectedRoute>
             }
           />
@@ -146,7 +161,7 @@ function App() {
             path="doctor"
             element={
               <ProtectedRoute allowedRoles={['doctor']}>
-                <DoctorDashboardPage />
+                <DoctorDashboardPage theme={theme} onToggleTheme={toggleTheme} />
               </ProtectedRoute>
             }
           />

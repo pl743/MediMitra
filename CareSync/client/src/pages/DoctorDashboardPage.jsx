@@ -20,6 +20,7 @@ import {
 } from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { DoctorClinicsSection } from '../components/DoctorClinicsSection.jsx';
+import { ThemeToggle } from '../components/ThemeToggle.jsx';
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -130,7 +131,7 @@ function appointmentTrend(appointments, range, now) {
   return buckets;
 }
 
-export function DoctorDashboardPage() {
+export function DoctorDashboardPage({ theme, onToggleTheme }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const [section, setSection] = useState('overview');
@@ -904,6 +905,7 @@ export function DoctorDashboardPage() {
             </div>
           </div>
           <div className="cs-portal-header-right">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <Link aria-label="Notifications" className="cs-portal-bell" to="/notifications">
               <Bell aria-hidden="true" size={18} />
             </Link>
