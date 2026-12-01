@@ -499,7 +499,11 @@ export function PrescriptionOrdersSection({ onToast, refreshSignal = 0 }) {
                   </p>
                   <p className="cs-ph-note-xs cs-m-0">
                     Patient: {res.patientId?.firstName} {res.patientId?.lastName} · Status: <span className="cs-caps cs-fw-semibold">{res.status}</span>
+                    {res.expiresAt ? ` · Expires: ${formatDate(res.expiresAt)}` : ''}
                   </p>
+                  {res.patientNotes && (
+                    <p className="cs-ph-note-xs cs-m-0">Note: {res.patientNotes}</p>
+                  )}
                 </div>
                 <div className="cs-page-actions">
                   {res.status === 'pending' && (

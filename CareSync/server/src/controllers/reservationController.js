@@ -20,6 +20,8 @@ import {
   queueReservationRequestedEmails,
   queueReservationStatusEmail,
 } from '../services/emailNotificationService.js';
+import { createNotification } from '../services/notificationService.js';
+import { emitToPharmacy } from '../config/socket.js';
 
 const stockFreshnessMs = 24 * 60 * 60 * 1000;
 const pendingReservationHours = 24;
@@ -134,7 +136,7 @@ export async function createReservation(req, res, next) {
     const { inventoryId, quantity, patientNotes } = req.validatedData;
     await expirePendingReservations(new Date(), { inventoryId });
     const inventoryQuery = Inventory.findById(inventoryId)
-      .populate('pharmacyId', 'name type isActive verificationStatus')
+      .populate('pharmacyId', 'name type isActive verificationStatus managedBy')
       .populate('medicineId', 'brandName genericName isActive');
     const currentInventory = await inventoryQuery;
     if (
@@ -211,6 +213,30 @@ export async function createReservation(req, res, next) {
         'Reservation was created, but its email notifications could not be queued'
       );
     }
+
+    if (currentInventory.pharmacyId?.managedBy) {
+      try {
+        await createNotification({
+          userId: currentInventory.pharmacyId.managedBy,
+          type: 'general',
+          title: 'New medicine reservation request',
+          message: `${currentInventory.medicineId.brandName} (${quantity} unit${quantity > 1 ? 's' : ''}) requested at ${currentInventory.pharmacyId.name}.`,
+          relatedModel: 'Reservation',
+          relatedId: reservation._id,
+          dedupeKey: `reservation_created:${reservation._id}`,
+        });
+      } catch (error) {
+        logger.error(
+          { errorName: error.name, reservationId: String(reservation._id) },
+          'Reservation was created, but pharmacy in-app notification failed'
+        );
+      }
+    }
+
+    emitToPharmacy(claimedInventory.pharmacyId, 'pharmacy:event', {
+      type: 'reservation_created',
+      reservationId: reservation._id,
+    });
 
     res.status(201).json({
       success: true,
@@ -322,6 +348,11 @@ export async function cancelReservation(req, res, next) {
       req.user,
       req.validatedData.reason
     );
+    emitToPharmacy(updated.pharmacyId, 'pharmacy:event', {
+      type: 'reservation_updated',
+      reservationId: updated._id,
+      status: updated.status,
+    });
     res.status(200).json({ success: true, data: { reservation: updated } });
   } catch (error) {
     next(error);
@@ -371,6 +402,38 @@ export async function respondToReservation(req, res, next) {
         );
       }
     }
+
+    try {
+      const notificationType = status === 'confirmed'
+        ? 'reservation_confirmed'
+        : status === 'rejected'
+          ? 'reservation_rejected'
+          : 'general';
+      await createNotification({
+        userId: updated.patientId,
+        type: notificationType,
+        title: `Medicine reservation ${status}`,
+        message: status === 'confirmed'
+          ? 'Your medicine reservation has been confirmed by the pharmacy and is ready for pickup.'
+          : status === 'rejected'
+            ? `Your medicine reservation was rejected.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`
+            : 'Your medicine reservation has been marked as fulfilled.',
+        relatedModel: 'Reservation',
+        relatedId: updated._id,
+        dedupeKey: `reservation_status:${updated._id}:${status}`,
+      });
+    } catch (error) {
+      logger.error(
+        { errorName: error.name, reservationId: String(updated._id) },
+        'Reservation status changed, but patient in-app notification failed'
+      );
+    }
+
+    emitToPharmacy(updated.pharmacyId, 'pharmacy:event', {
+      type: 'reservation_updated',
+      reservationId: updated._id,
+      status: updated.status,
+    });
 
     res.status(200).json({ success: true, data: { reservation: updated } });
   } catch (error) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, MapPin, Pill } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, MapPin, Pill, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.jsx';
 import { SearchPageHeader, SearchBox } from '../components/SearchPageHeader.jsx';
@@ -13,8 +13,7 @@ function formattedDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
-function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
-  const [quantity, setQuantity] = useState(1);
+function ReservationOffer({ medicine, offer, user, onOpenReserve }) {
   const isStale = offer.isStale || offer.stockStatus === 'confirmation_needed';
   const available = !isStale && offer.availableQuantity > 0;
   const pharmacy = offer.pharmacyId;
@@ -31,7 +30,7 @@ function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
             </p>
           )}
         </div>
-        <p className="cs-offer-price">{offer.price}</p>
+        <p className="cs-offer-price">₹{offer.price}</p>
       </div>
       {isStale ? (
         <p className="cs-offer-stock cs-offer-stock--stale">
@@ -45,34 +44,19 @@ function ReservationOffer({ offer, user, onReserve, isSubmitting }) {
       )}
       {available && (
         user?.role === 'patient' ? (
-          <form
-            className="cs-offer-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onReserve(offer._id, quantity);
-            }}
-          >
-            <label className="cs-offer-qty-label">
-              Quantity
-              <input
-                className="form-control cs-offer-qty-input"
-                disabled={isSubmitting}
-                max={Math.min(offer.availableQuantity, 1000)}
-                min="1"
-                onChange={(event) => setQuantity(Number(event.target.value))}
-                required
-                type="number"
-                value={quantity}
-              />
-            </label>
-            <button className="btn-primary cs-btn-sm" disabled={isSubmitting || !quantity || quantity > offer.availableQuantity} type="submit">
-              {isSubmitting ? 'Submitting…' : 'Request reservation'}
+          <div className="cs-offer-form">
+            <button
+              className="btn-primary cs-btn-sm"
+              onClick={() => onOpenReserve(medicine, offer)}
+              type="button"
+            >
+              Reserve Medicine
             </button>
-          </form>
+          </div>
         ) : user ? (
           <p className="cs-offer-note">Reservations are available to patient accounts.</p>
         ) : (
-          <p className="cs-offer-signin"><Link className="quiet-link" to="/login">Sign in</Link> with a patient account to request a reservation.</p>
+          <p className="cs-offer-signin"><Link className="quiet-link" to="/login">Sign in</Link> with a patient account to reserve medicine.</p>
         )
       )}
     </div>
@@ -97,7 +81,11 @@ export function MedicinesPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [reservationError, setReservationError] = useState('');
   const [reservingId, setReservingId] = useState('');
-  const [reservationSuccess, setReservationSuccess] = useState('');
+  const [reservationSuccess, setReservationSuccess] = useState(null);
+  const [reserveModal, setReserveModal] = useState(null);
+  const [reserveQuantity, setReserveQuantity] = useState('1');
+  const [reserveNotes, setReserveNotes] = useState('');
+  const [modalError, setModalError] = useState('');
 
   const catalogKey = `${appliedQuery}:${appliedCategory}:${appliedStrength}:${appliedForm}:${page}:${reloadKey}`;
   const catalogLoading = medicines?.key !== catalogKey;
@@ -172,13 +160,57 @@ export function MedicinesPage() {
     setAppliedForm(form);
   }
 
-  async function reserveStock(inventoryId, quantity) {
+  function openReserveModal(medicine, offer) {
     setReservationError('');
-    setReservationSuccess('');
-    setReservingId(inventoryId);
+    setReservationSuccess(null);
+    setModalError('');
+    setReserveQuantity('1');
+    setReserveNotes('');
+    setReserveModal({ medicine, offer });
+  }
+
+  function closeReserveModal() {
+    if (reservingId) return;
+    setReserveModal(null);
+    setModalError('');
+  }
+
+  async function submitReservationModal(event) {
+    event.preventDefault();
+    if (!reserveModal) return;
+    const { medicine, offer } = reserveModal;
+    const qty = Number(reserveQuantity);
+
+    if (!Number.isInteger(qty) || qty < 1) {
+      setModalError('Please enter a valid quantity of at least 1.');
+      return;
+    }
+    if (qty > offer.availableQuantity) {
+      setModalError(`Insufficient stock: only ${offer.availableQuantity} unit(s) currently available at ${offer.pharmacyId?.name || 'this pharmacy'}.`);
+      return;
+    }
+
+    setModalError('');
+    setReservationError('');
+    setReservationSuccess(null);
+    setReservingId(offer._id);
     try {
-      const { data } = await withAuthRefresh(() => api.post('/reservations', { inventoryId, quantity }));
-      setReservationSuccess(`Reservation request submitted. Status: ${data.data.reservation.status}. Pharmacy confirmation is required.`);
+      const payload = {
+        inventoryId: offer._id,
+        quantity: qty,
+        ...(reserveNotes.trim() ? { patientNotes: reserveNotes.trim() } : {}),
+      };
+      const { data } = await withAuthRefresh(() => api.post('/reservations', payload));
+      const created = data.data.reservation;
+      setReservationSuccess({
+        id: created._id,
+        status: created.status,
+        quantity: created.quantity,
+        expiresAt: created.expiresAt,
+        medicineName: medicine.brandName,
+        pharmacyName: offer.pharmacyId?.name || 'Pharmacy',
+      });
+      setReserveModal(null);
       setReloadKey((value) => value + 1);
     } catch (error) {
       if (error.response?.status === 401) {
@@ -186,7 +218,9 @@ export function MedicinesPage() {
         navigate('/login', { state: { from: location }, replace: true });
         return;
       }
-      setReservationError(getApiErrorMessage(error, 'We could not submit this reservation. Refresh stock and try again.'));
+      const msg = getApiErrorMessage(error, 'We could not submit this reservation. Refresh stock and try again.');
+      setModalError(msg);
+      setReservationError(msg);
       setReloadKey((value) => value + 1);
     } finally {
       setReservingId('');
@@ -249,7 +283,15 @@ export function MedicinesPage() {
 
       <div className="cs-results-stack">
         {reservationError && <p className="cs-alert-error cs-alert-error--flush" role="alert">{reservationError}</p>}
-        {reservationSuccess && <p className="cs-alert-success cs-alert-success--flush" role="status">{reservationSuccess} <Link className="quiet-link cs-inline-link" to="/reservations/my">View reservations</Link></p>}
+        {reservationSuccess && (
+          <div className="cs-alert-success cs-alert-success--flush" role="status">
+            <CheckCircle2 aria-hidden="true" size={16} style={{ verticalAlign: 'text-bottom', marginRight: '0.375rem' }} />
+            <strong>Reservation submitted!</strong> {reservationSuccess.quantity} unit(s) of{' '}
+            <strong>{reservationSuccess.medicineName}</strong> at <strong>{reservationSuccess.pharmacyName}</strong>.{' '}
+            Status: <span className="cs-caps cs-fw-semibold">{reservationSuccess.status}</span> (pending pharmacy confirmation, expires {formattedDate(reservationSuccess.expiresAt)}).{' '}
+            <Link className="quiet-link cs-inline-link" to="/reservations/my">View my reservations</Link>
+          </div>
+        )}
         {catalogLoading ? (
           <LoadingState label="Searching medicine catalog" />
         ) : catalogError ? (
@@ -291,12 +333,11 @@ export function MedicinesPage() {
                       ) : medicineOffers.map((offer) => (
                         <div className="cs-med-offer-wrap" key={offer._id}>
                           <ReservationOffer
+                            medicine={medicine}
                             offer={offer}
                             user={user}
-                            onReserve={reserveStock}
-                            isSubmitting={Boolean(reservingId)}
+                            onOpenReserve={openReserveModal}
                           />
-                          {reservingId === offer._id && <span className="cs-med-offer-overlay" role="status">Submitting reservation…</span>}
                         </div>
                       ))}
                     </div>
@@ -314,6 +355,114 @@ export function MedicinesPage() {
           </>
         )}
       </div>
+
+      {reserveModal && (
+        <div
+          aria-labelledby="reserve-medicine-title"
+          aria-modal="true"
+          className="cs-modal-overlay cs-modal-overlay--dark"
+          role="dialog"
+        >
+          <div className="cs-modal-card">
+            <div className="cs-modal-head">
+              <div>
+                <h2 className="cs-section-heading-navy" id="reserve-medicine-title">
+                  Reserve Medicine
+                </h2>
+                <p className="cs-page-desc">
+                  Hold stock at the selected pharmacy. Pharmacy confirmation is required before pickup.
+                </p>
+              </div>
+              <button
+                aria-label="Close reservation modal"
+                className="cs-modal-close"
+                disabled={Boolean(reservingId)}
+                onClick={closeReserveModal}
+                type="button"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <dl className="cs-modal-dl">
+              <div className="cs-modal-dl-row">
+                <dt>Medicine</dt>
+                <dd className="cs-modal-dd-strong">
+                  {reserveModal.medicine.brandName}
+                  {reserveModal.medicine.strength ? ` (${reserveModal.medicine.strength})` : ''}
+                </dd>
+              </div>
+              <div className="cs-modal-dl-row">
+                <dt>Selected Pharmacy</dt>
+                <dd>{reserveModal.offer.pharmacyId?.name || 'Pharmacy'}</dd>
+              </div>
+              <div className="cs-modal-dl-row">
+                <dt>Available Stock</dt>
+                <dd>{reserveModal.offer.availableQuantity} unit(s)</dd>
+              </div>
+              <div className="cs-modal-dl-row">
+                <dt>Unit Price</dt>
+                <dd>₹{reserveModal.offer.price}</dd>
+              </div>
+            </dl>
+
+            <form className="cs-stack-sm cs-mt-4" onSubmit={submitReservationModal}>
+              {modalError && (
+                <p className="cs-alert-error cs-alert-error--flush" role="alert">
+                  {modalError}
+                </p>
+              )}
+              <label className="cs-dir-label" htmlFor="reserve-qty-input">
+                Quantity to reserve
+                <input
+                  className="form-control cs-dir-control"
+                  disabled={Boolean(reservingId)}
+                  id="reserve-qty-input"
+                  max={Math.min(reserveModal.offer.availableQuantity, 1000)}
+                  min="1"
+                  onChange={(event) => {
+                    setReserveQuantity(event.target.value);
+                    if (modalError) setModalError('');
+                  }}
+                  required
+                  type="number"
+                  value={reserveQuantity}
+                />
+              </label>
+              <label className="cs-dir-label" htmlFor="reserve-notes-input">
+                Notes for pharmacy (optional)
+                <textarea
+                  className="form-control cs-dir-control"
+                  disabled={Boolean(reservingId)}
+                  id="reserve-notes-input"
+                  maxLength={300}
+                  onChange={(event) => setReserveNotes(event.target.value)}
+                  placeholder="Optional pickup time or note (max 300 characters)"
+                  rows={2}
+                  value={reserveNotes}
+                />
+              </label>
+              <div className="cs-modal-footer">
+                <button
+                  className="btn-secondary cs-btn-pad"
+                  disabled={Boolean(reservingId)}
+                  onClick={closeReserveModal}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn-primary cs-btn-pad"
+                  disabled={Boolean(reservingId)}
+                  type="submit"
+                >
+                  {reservingId ? 'Submitting…' : 'Confirm Reservation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
