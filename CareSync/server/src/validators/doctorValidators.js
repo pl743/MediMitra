@@ -9,8 +9,49 @@ import {
   requireString,
   validateBoolean,
   validateEnum,
+  validateObjectId,
   validateStringArray,
 } from '../utils/validation.js';
+
+const INDIAN_PINCODE_RE = /^[1-9][0-9]{5}$/;
+const PHONE_RE = /^(?:\+91[\s-]?)?[6-9]\d{9}$|^0\d{2,4}[\s-]?\d{6,8}$/;
+
+function validateClinicProfileFields(raw, data, errors, { requireAllIfAny = false } = {}) {
+  const hasAnyClinicField =
+    raw.clinicName !== undefined ||
+    raw.clinicAddress !== undefined ||
+    raw.clinicCity !== undefined ||
+    raw.clinicState !== undefined ||
+    raw.clinicPincode !== undefined ||
+    raw.clinicType !== undefined;
+
+  if (!hasAnyClinicField) return;
+
+  if (requireAllIfAny) {
+    assignIfDefined(data, 'clinicName', requireString(raw, 'clinicName', errors, { min: 2, max: 100 }));
+    assignIfDefined(data, 'clinicAddress', requireString(raw, 'clinicAddress', errors, { min: 5, max: 200 }));
+    assignIfDefined(data, 'clinicCity', requireString(raw, 'clinicCity', errors, { min: 2, max: 80 }));
+    assignIfDefined(data, 'clinicState', requireString(raw, 'clinicState', errors, { min: 2, max: 80 }));
+  } else {
+    assignIfDefined(data, 'clinicName', optionalString(raw, 'clinicName', errors, { min: 2, max: 100 }));
+    assignIfDefined(data, 'clinicAddress', optionalString(raw, 'clinicAddress', errors, { min: 5, max: 200 }));
+    assignIfDefined(data, 'clinicCity', optionalString(raw, 'clinicCity', errors, { min: 2, max: 80 }));
+    assignIfDefined(data, 'clinicState', optionalString(raw, 'clinicState', errors, { min: 2, max: 80 }));
+  }
+
+  assignIfDefined(data, 'clinicType', validateEnum(raw.clinicType, 'clinicType', ['clinic', 'hospital'], errors));
+
+  if (raw.clinicPincode !== undefined && raw.clinicPincode !== '') {
+    const pincode = optionalString(raw, 'clinicPincode', errors, { min: 6, max: 6 });
+    if (pincode !== undefined) {
+      if (!INDIAN_PINCODE_RE.test(pincode)) {
+        addError(errors, 'clinicPincode', 'PIN code must be a valid 6-digit Indian PIN code');
+      } else {
+        data.clinicPincode = pincode;
+      }
+    }
+  }
+}
 
 function validateSingleSlot(rawSlot, fieldPrefix, errors) {
   if (!isPlainObject(rawSlot)) {
@@ -50,6 +91,7 @@ export function createDoctorProfileSchema(raw) {
   assignIfDefined(data, 'firstName', optionalString(raw, 'firstName', errors, { min: 2, max: 50 }));
   assignIfDefined(data, 'lastName', optionalString(raw, 'lastName', errors, { min: 2, max: 50 }));
   assignIfDefined(data, 'phone', optionalString(raw, 'phone', errors, { max: 15 }));
+  validateClinicProfileFields(raw, data, errors, { requireAllIfAny: true });
 
   return finishValidation(errors, data);
 }
@@ -73,7 +115,14 @@ export function createDoctorSlotsSchema(raw) {
     if (slot) slots.push(slot);
   }
 
-  return finishValidation(errors, { slots });
+  const data = { slots };
+  assignIfDefined(
+    data,
+    'providerId',
+    validateObjectId(raw.providerId, 'providerId', errors, { optional: true })
+  );
+
+  return finishValidation(errors, data);
 }
 
 export function updateDoctorSlotSchema(raw) {
@@ -106,6 +155,7 @@ export function updateDoctorProfileSchema(raw) {
     validateStringArray(raw.languages, 'languages', errors, { maxItems: 20, maxLen: 50 })
   );
   assignIfDefined(data, 'acceptingPatients', validateBoolean(raw.acceptingPatients, 'acceptingPatients', errors));
+  validateClinicProfileFields(raw, data, errors, { requireAllIfAny: false });
 
   if (errors.length === 0 && Object.keys(data).length === 0) {
     addError(errors, '', 'At least one profile field is required');
@@ -130,9 +180,6 @@ export function doctorSlotsQuerySchema(raw) {
 }
 
 
-const INDIAN_PINCODE_RE = /^[1-9][0-9]{5}$/;
-const PHONE_RE = /^(?:\+91[\s-]?)?[6-9]\d{9}$|^0\d{2,4}[\s-]?\d{6,8}$/;
-
 function validateProviderAddress(rawAddress, errors, { partial = false } = {}) {
   if (!isPlainObject(rawAddress)) {
     addError(errors, 'address', 'Address must be an object');
@@ -148,7 +195,7 @@ function validateProviderAddress(rawAddress, errors, { partial = false } = {}) {
   if (!partial || rawAddress.state !== undefined) {
     assignIfDefined(addr, 'state', requireString(rawAddress, 'state', errors, { min: 2, max: 80 }));
   }
-  if (!partial || rawAddress.pincode !== undefined) {
+  if (!partial || (rawAddress.pincode !== undefined && rawAddress.pincode !== '')) {
     const pin = partial
       ? optionalString(rawAddress, 'pincode', errors, { min: 6, max: 6 })
       : requireString(rawAddress, 'pincode', errors, { min: 6, max: 6 });

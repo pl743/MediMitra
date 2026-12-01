@@ -26,7 +26,6 @@ const initialData = {
   userPagination: null,
   logs: [],
   doctors: [],
-  verifiedProviders: [],
   appointments: [],
   appointmentPagination: null,
   labBookings: [],
@@ -156,7 +155,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
     day: 'numeric',
     year: 'numeric',
   }));
-  const [doctorProviderIds, setDoctorProviderIds] = useState({});
   const [doctorRejectionReasons, setDoctorRejectionReasons] = useState({});
   const [doctorSavingId, setDoctorSavingId] = useState('');
   const [appointmentPage, setAppointmentPage] = useState(1);
@@ -206,7 +204,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
           pharmacyStaffResponse,
           auditResponse,
           doctorsResponse,
-          verifiedProvidersResponse,
           appointmentsResponse,
           patientsResponse,
           labBookingsResponse,
@@ -228,9 +225,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
           })),
           withAuthRefresh(() => api.get('/admin/audit-logs', { params: { page: 1, limit: 10 } })),
           withAuthRefresh(() => api.get('/admin/doctors', { params: { page: 1, limit: 100 } })),
-          withAuthRefresh(() => api.get('/admin/providers', {
-            params: { verificationStatus: 'verified', page: 1, limit: 100 },
-          })),
           withAuthRefresh(() => api.get('/admin/appointments', { params: appointmentQuery })),
           withAuthRefresh(() => api.get('/admin/users', {
             params: { role: 'patient', page: 1, limit: 100 },
@@ -268,7 +262,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
           userPagination: usersResponse.data.data.pagination,
           logs: auditResponse.data.data.logs,
           doctors: doctorsResponse.data.data.doctors,
-          verifiedProviders: verifiedProvidersResponse.data.data.providers,
           appointments: appointmentsResponse.data.data.appointments,
           appointmentPagination: appointmentsResponse.data.data.pagination,
           labBookings: labBookingsResponse.data.data.bookings,
@@ -335,11 +328,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
   }
 
   async function setDoctorVerification(doctor, status) {
-    const providerId = doctorProviderIds[doctor._id] || doctor.profile?.providerId?._id;
-    if (status === 'verified' && !providerId) {
-      setActionError('Assign a verified clinic or hospital before approving this doctor.');
-      return;
-    }
     const reason = doctorRejectionReasons[doctor._id]?.trim();
     if (status === 'rejected' && reason?.length < 3) {
       setActionError('Enter a rejection reason of at least 3 characters.');
@@ -351,10 +339,9 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
     try {
       await withAuthRefresh(() => api.patch(`/admin/doctors/${doctor._id}/verification`, {
         status,
-        ...(status === 'verified' ? { providerId } : {}),
         ...(status === 'rejected' ? { reason } : {}),
       }));
-      setActionNotice(status === 'verified' ? 'Doctor verified and linked to the selected provider.' : 'Doctor application rejected.');
+      setActionNotice(status === 'verified' ? 'Doctor verified.' : 'Doctor application rejected.');
       setReloadKey((key) => key + 1);
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'Doctor verification could not be updated.'));
@@ -689,7 +676,7 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
             {section === 'doctors' && (
               <section className="cs-panel-sm">
                 <h2 className="cs-heading-lg-ink">Doctor applications</h2>
-                <p className="cs-copy-slate">Review submitted professional details. Approval requires an active verified clinic or hospital assignment.</p>
+                <p className="cs-copy-slate">Review submitted professional details and associated clinics. Doctor verification is independent of clinic or hospital verification.</p>
                 {data.doctors.length === 0 ? <p className="cs-copy-slate cs-admin-mt-5">No doctor accounts found.</p> : (
                   <ul className="cs-admin-divide-list">
                     {data.doctors.map((doctor) => {
@@ -698,7 +685,10 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
                         status = 'pending';
                         if (doctor.isVerified) status = 'verified';
                       }
-                      const eligibleProviders = data.verifiedProviders.filter((provider) => ['clinic', 'hospital'].includes(provider.type));
+                      const associatedClinic =
+                        doctor.profile?.providerId ||
+                        doctor.clinicAssociations?.[0]?.providerId ||
+                        null;
                       return (
                         <li className="cs-admin-doc-item" key={doctor._id}>
                           <div className="cs-admin-doc-row">
@@ -706,18 +696,20 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
                               <p className="cs-title-semibold-ink">Dr. {doctor.firstName} {doctor.lastName}</p>
                               <p className="cs-copy-slate cs-m-0">{doctor.email} · {doctor.profile?.specialty || 'Profile not submitted'} · {status}</p>
                               {doctor.profile?.qualifications?.length > 0 && <p className="cs-subcopy-xs">{doctor.profile.qualifications.join(' · ')}</p>}
+                              {associatedClinic ? (
+                                <p className="cs-subcopy-xs cs-mt-2">
+                                  Clinic / hospital: {associatedClinic.name}
+                                  {associatedClinic.address?.city
+                                    ? ` (${[associatedClinic.address.city, associatedClinic.address.state].filter(Boolean).join(', ')})`
+                                    : ''}
+                                  {' · '}
+                                  Clinic status: {associatedClinic.verificationStatus}
+                                </p>
+                              ) : (
+                                <p className="cs-subcopy-xs cs-mt-2">No clinic/hospital submitted</p>
+                              )}
                             </div>
                             <div className="cs-admin-doc-controls">
-                              <select
-                                aria-label={`Assign provider to Dr. ${doctor.firstName} ${doctor.lastName}`}
-                                className="form-control cs-admin-min-w-56"
-                                disabled={!doctor.profile || status === 'verified'}
-                                onChange={(event) => setDoctorProviderIds((current) => ({ ...current, [doctor._id]: event.target.value }))}
-                                value={doctorProviderIds[doctor._id] || doctor.profile?.providerId?._id || ''}
-                              >
-                                <option value="">Select verified clinic / hospital</option>
-                                {eligibleProviders.map((provider) => <option key={provider._id} value={provider._id}>{provider.name} · {provider.type}</option>)}
-                              </select>
                               {status !== 'verified' && (
                                 <button className="btn-primary cs-admin-btn-pad" disabled={Boolean(doctorSavingId) || !doctor.profile} onClick={() => setDoctorVerification(doctor, 'verified')} type="button">
                                   {doctorSavingId === doctor._id ? 'Saving…' : 'Verify doctor'}
@@ -740,7 +732,6 @@ export function AdminDashboardPage({ theme, onToggleTheme }) {
                               </button>
                             </div>
                           </div>
-                          {doctor.profile?.providerId && <p className="cs-subcopy-xs cs-mt-2">Assigned: {doctor.profile.providerId.name} · {doctor.profile.providerId.verificationStatus}</p>}
                         </li>
                       );
                     })}

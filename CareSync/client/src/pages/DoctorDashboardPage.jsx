@@ -131,6 +131,29 @@ function appointmentTrend(appointments, range, now) {
   return buckets;
 }
 
+function buildProfileFormState(doctorProfile, doctorUser) {
+  const provider =
+    doctorProfile?.providerId && typeof doctorProfile.providerId === 'object'
+      ? doctorProfile.providerId
+      : null;
+
+  return {
+    firstName: doctorUser?.firstName || '',
+    lastName: doctorUser?.lastName || '',
+    phone: doctorUser?.phone || '',
+    specialty: doctorProfile?.specialty || '',
+    qualifications: (doctorProfile?.qualifications || []).join(', '),
+    experience: doctorProfile?.experience ?? '',
+    consultationFee: doctorProfile?.consultationFee ?? '',
+    bio: doctorProfile?.bio || '',
+    languages: (doctorProfile?.languages || []).join(', '),
+    clinicName: provider?.name || '',
+    clinicAddress: provider?.address?.street || '',
+    clinicCity: provider?.address?.city || '',
+    clinicState: provider?.address?.state || '',
+  };
+}
+
 export function DoctorDashboardPage({ theme, onToggleTheme }) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
@@ -224,31 +247,11 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
       setProfile(doctorProfile);
       setProfileImageError(false);
       setHeaderImageError(false);
-      setProfileForm({
-        firstName: doctorUser.firstName || '',
-        lastName: doctorUser.lastName || '',
-        phone: doctorUser.phone || '',
-        specialty: doctorProfile.specialty || '',
-        qualifications: (doctorProfile.qualifications || []).join(', '),
-        experience: doctorProfile.experience ?? '',
-        consultationFee: doctorProfile.consultationFee ?? '',
-        bio: doctorProfile.bio || '',
-        languages: (doctorProfile.languages || []).join(', '),
-      });
+      setProfileForm(buildProfileFormState(doctorProfile, doctorUser));
       setProfileError('');
     } else if (profileResult.reason?.response?.status === 404) {
       setProfile(null);
-      setProfileForm({
-        firstName: user?.firstName || '',
-        lastName: user?.lastName || '',
-        phone: user?.phone || '',
-        specialty: '',
-        qualifications: '',
-        experience: '',
-        consultationFee: '',
-        bio: '',
-        languages: '',
-      });
+      setProfileForm(buildProfileFormState(null, user));
       setProfileError('');
     } else {
       setProfileError(getApiErrorMessage(profileResult.reason, 'Doctor profile could not be loaded.'));
@@ -271,6 +274,17 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
       setPrescriptions(prescriptionResult.value.data.data.prescriptions || []);
     } else {
       setActionError(getApiErrorMessage(prescriptionResult.reason, 'Prescriptions could not be loaded.'));
+    }
+  }
+
+  async function refreshDoctorProfile() {
+    try {
+      const { data } = await withAuthRefresh(() => api.get('/doctors/profile'));
+      const { profile: doctorProfile, user: doctorUser } = data.data;
+      setProfile(doctorProfile);
+      setProfileForm(buildProfileFormState(doctorProfile, doctorUser));
+    } catch {
+      // Ignore silent background sync errors
     }
   }
 
@@ -384,7 +398,8 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
     prescriptions: 'Create prescriptions for completed consultations and review those you have issued.',
     records: 'Patient-authorized records shared specifically with your account.',
     availability: 'Plan date-specific appointment slots and keep your schedule up to date.',
-    profile: 'Manage your professional profile and verification details.',
+    clinics: 'Register and manage your clinics and hospitals for administrator review.',
+    profile: 'Manage your professional profile, clinic details, and verification status.',
   }[section];
   const selectedPatient = patients.find((entry) => entry.id === selectedPatientId);
   const appointmentForNotes = appointments.find((appointment) => appointment._id === selectedAppointment);
@@ -393,6 +408,12 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
   if (profile?.verificationStatus === 'rejected') {
     profileVerificationMessage = 'Rejected — update and contact an administrator';
   }
+  const linkedProvider =
+    profile?.providerId && typeof profile.providerId === 'object' ? profile.providerId : null;
+  const currentUserId = String(user?.id || user?._id || '');
+  const isSharedReadOnlyClinic = Boolean(
+    linkedProvider && (!linkedProvider.createdBy || String(linkedProvider.createdBy) !== currentUserId)
+  );
   const displayedPhotoUrl = previewUrl || (profile?.profileImage && !profileImageError ? profile.profileImage : '');
 
   async function updateAppointment(appointment, action) {
@@ -489,17 +510,67 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
   async function saveProfile(event) {
     event.preventDefault();
     if (!profileForm) return;
-    setProfileSaving(true);
     setActionError('');
     setActionNotice('');
+
     const isCreatingProfile = !profile;
+    const clinicFields = {
+      clinicName: profileForm.clinicName.trim(),
+      clinicAddress: profileForm.clinicAddress.trim(),
+      clinicCity: profileForm.clinicCity.trim(),
+      clinicState: profileForm.clinicState.trim(),
+    };
+    const hasAllClinicFields = Boolean(
+      clinicFields.clinicName &&
+      clinicFields.clinicAddress &&
+      clinicFields.clinicCity &&
+      clinicFields.clinicState
+    );
+    const hasAnyClinicField = Boolean(
+      clinicFields.clinicName ||
+      clinicFields.clinicAddress ||
+      clinicFields.clinicCity ||
+      clinicFields.clinicState
+    );
+    const clinicChanged =
+      !isSharedReadOnlyClinic &&
+      (clinicFields.clinicName !== (linkedProvider?.name || '').trim() ||
+        clinicFields.clinicAddress !== (linkedProvider?.address?.street || '').trim() ||
+        clinicFields.clinicCity !== (linkedProvider?.address?.city || '').trim() ||
+        clinicFields.clinicState !== (linkedProvider?.address?.state || '').trim());
+
+    if (isCreatingProfile && !hasAllClinicFields) {
+      setActionError('Please enter Clinic / Hospital Name, Address, City, and State.');
+      return;
+    }
+    if (!isCreatingProfile && clinicChanged && hasAnyClinicField && !hasAllClinicFields) {
+      setActionError('Please fill Clinic / Hospital Name, Address, City, and State completely.');
+      return;
+    }
+    if (!isCreatingProfile && !linkedProvider && hasAnyClinicField && !hasAllClinicFields) {
+      setActionError('Please fill Clinic / Hospital Name, Address, City, and State completely.');
+      return;
+    }
+
+    setProfileSaving(true);
     const payload = {
-      ...profileForm,
+      firstName: profileForm.firstName,
+      lastName: profileForm.lastName,
+      phone: profileForm.phone,
+      specialty: profileForm.specialty,
+      bio: profileForm.bio,
       experience: profileForm.experience === '' ? undefined : Number(profileForm.experience),
       consultationFee: profileForm.consultationFee === '' ? undefined : Number(profileForm.consultationFee),
       qualifications: profileForm.qualifications.split(',').map((item) => item.trim()).filter(Boolean),
       languages: profileForm.languages.split(',').map((item) => item.trim()).filter(Boolean),
     };
+    if ((isCreatingProfile && hasAllClinicFields) || (!isCreatingProfile && clinicChanged && hasAllClinicFields)) {
+      payload.clinicName = clinicFields.clinicName;
+      payload.clinicAddress = clinicFields.clinicAddress;
+      payload.clinicCity = clinicFields.clinicCity;
+      payload.clinicState = clinicFields.clinicState;
+    }
+
     try {
       const { data } = await withAuthRefresh(() => (
         profile
@@ -508,8 +579,10 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
       ));
       let nextProfile = data.data.profile;
       setProfile(nextProfile);
-      setProfileForm((current) => ({ ...current, ...data.data.user, qualifications: payload.qualifications.join(', '), languages: payload.languages.join(', ') }));
+      setProfileForm(buildProfileFormState(nextProfile, data.data.user));
       setUser(data.data.user);
+
+      const pendingClinicReview = nextProfile?.providerId?.pendingUpdate?.status === 'pending';
 
       if (isCreatingProfile && selectedPhotoFile) {
         setPhotoUploading(true);
@@ -530,7 +603,7 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
           setHeaderImageError(false);
           clearSelectedPhoto();
           setPhotoNotice('Profile photo uploaded.');
-          setActionNotice('Profile and photo submitted for review.');
+          setActionNotice('Profile, clinic details, and photo submitted for review.');
         } catch (photoRequestError) {
           if (photoRequestError.response?.status === 401) {
             setUser(null);
@@ -545,8 +618,14 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
         } finally {
           setPhotoUploading(false);
         }
+      } else if (isCreatingProfile) {
+        setActionNotice('Profile and clinic details submitted for review.');
+      } else if (clinicChanged && pendingClinicReview) {
+        setActionNotice('Profile saved. Clinic/hospital changes were submitted for administrator review while approved details remain active.');
+      } else if (clinicChanged) {
+        setActionNotice('Profile and clinic/hospital details saved for administrator review.');
       } else {
-        setActionNotice(isCreatingProfile ? 'Profile submitted for review.' : 'Profile updated.');
+        setActionNotice('Profile updated.');
       }
     } catch (error) {
       setActionError(getApiErrorMessage(error, 'Profile could not be updated.'));
@@ -1510,16 +1589,22 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
             </section>
           )}
 
-          {section === 'clinics' && <DoctorClinicsSection />}
+          {section === 'clinics' && <DoctorClinicsSection onProvidersUpdated={refreshDoctorProfile} />}
           {section === 'profile' && (
             <section>
               {profileError ? <ErrorState message={profileError} onRetry={loadDashboard} /> : profileForm ? (
                 <form className="cs-panel-sm" onSubmit={saveProfile}>
                   <div className="cs-mb-5">
                     <h2 className="cs-card-title-navy">Professional profile</h2>
-                    <p className="cs-page-desc">Verification and provider assignment are managed by an administrator.</p>
+                    <p className="cs-page-desc">
+                      Manage your doctor details and clinic/hospital information. Profile verification and clinic verification are reviewed separately by an administrator.
+                    </p>
                   </div>
-                  {!profile && <p className="cs-notice-amber cs-mb-4">Submit your professional details for administrator review. The administrator assigns a verified clinic or hospital; doctors cannot assign themselves to a provider.</p>}
+                  {!profile && (
+                    <p className="cs-notice-amber cs-mb-4">
+                      Submit your professional and clinic/hospital details for administrator review.
+                    </p>
+                  )}
                   <div className="cs-doctor-photo-row">
                     {displayedPhotoUrl ? (
                       <button
@@ -1610,9 +1695,98 @@ export function DoctorDashboardPage({ theme, onToggleTheme }) {
                         <input className="form-control cs-form-control-mt" maxLength={field === 'qualifications' || field === 'languages' ? 1000 : 100} onChange={(event) => setProfileForm((current) => ({ ...current, [field]: event.target.value }))} required={['firstName', 'lastName', 'specialty'].includes(field)} type={['experience', 'consultationFee'].includes(field) ? 'number' : 'text'} value={profileForm[field]} />
                       </label>
                     ))}
-                    <label className="cs-form-label cs-col-span-full-sm">Clinic / hospital
-                      <input className="form-control cs-form-control-mt cs-input-readonly" readOnly value={profile?.providerId?.name || 'Assigned by administrator after review'} />
+                    <label className="cs-form-label">Clinic / hospital name
+                      <input
+                        className={`form-control cs-form-control-mt${isSharedReadOnlyClinic ? ' cs-input-readonly' : ''}`}
+                        maxLength={100}
+                        onChange={(event) => setProfileForm((current) => ({ ...current, clinicName: event.target.value }))}
+                        placeholder="e.g., MediMitra Heart Clinic"
+                        readOnly={isSharedReadOnlyClinic}
+                        required={!isSharedReadOnlyClinic}
+                        type="text"
+                        value={profileForm.clinicName}
+                      />
                     </label>
+                    <label className="cs-form-label">Clinic / hospital address
+                      <input
+                        className={`form-control cs-form-control-mt${isSharedReadOnlyClinic ? ' cs-input-readonly' : ''}`}
+                        maxLength={200}
+                        onChange={(event) => setProfileForm((current) => ({ ...current, clinicAddress: event.target.value }))}
+                        placeholder="Building, street name, landmark"
+                        readOnly={isSharedReadOnlyClinic}
+                        required={!isSharedReadOnlyClinic}
+                        type="text"
+                        value={profileForm.clinicAddress}
+                      />
+                    </label>
+                    <label className="cs-form-label">City
+                      <input
+                        className={`form-control cs-form-control-mt${isSharedReadOnlyClinic ? ' cs-input-readonly' : ''}`}
+                        maxLength={80}
+                        onChange={(event) => setProfileForm((current) => ({ ...current, clinicCity: event.target.value }))}
+                        placeholder="e.g., Pune"
+                        readOnly={isSharedReadOnlyClinic}
+                        required={!isSharedReadOnlyClinic}
+                        type="text"
+                        value={profileForm.clinicCity}
+                      />
+                    </label>
+                    <label className="cs-form-label">State
+                      <input
+                        className={`form-control cs-form-control-mt${isSharedReadOnlyClinic ? ' cs-input-readonly' : ''}`}
+                        maxLength={80}
+                        onChange={(event) => setProfileForm((current) => ({ ...current, clinicState: event.target.value }))}
+                        placeholder="e.g., Maharashtra"
+                        readOnly={isSharedReadOnlyClinic}
+                        required={!isSharedReadOnlyClinic}
+                        type="text"
+                        value={profileForm.clinicState}
+                      />
+                    </label>
+                    {isSharedReadOnlyClinic && (
+                      <p className="cs-subcopy-xs cs-col-span-full-sm">
+                        This clinic/hospital is administrator-managed or shared and cannot be edited here. You can submit your own clinic under My Clinics &amp; Hospitals.
+                      </p>
+                    )}
+                    {linkedProvider && (
+                      <div className="cs-col-span-full-sm cs-stack-sm">
+                        <p className="cs-doctor-verify-line cs-mt-1">
+                          <ShieldCheck size={16} /> Clinic verification:{' '}
+                          <span className="cs-fw-semibold">
+                            {linkedProvider.verificationStatus === 'verified'
+                              ? 'Verified'
+                              : linkedProvider.verificationStatus === 'rejected'
+                                ? 'Rejected'
+                                : 'Pending admin verification'}
+                          </span>
+                        </p>
+                        {linkedProvider.verificationStatus === 'rejected' && linkedProvider.rejectionReason && (
+                          <p className="cs-error-inline" role="note">
+                            Clinic rejection reason: {linkedProvider.rejectionReason}. Update the details above and save to resubmit for review.
+                          </p>
+                        )}
+                        {linkedProvider.verificationStatus === 'verified' && linkedProvider.pendingUpdate?.status === 'pending' && (
+                          <p className="cs-notice-amber" role="status">
+                            Updated clinic details are awaiting administrator review:{' '}
+                            {[
+                              linkedProvider.pendingUpdate.name,
+                              linkedProvider.pendingUpdate.address?.street,
+                              linkedProvider.pendingUpdate.address?.city,
+                              linkedProvider.pendingUpdate.address?.state,
+                            ].filter(Boolean).join(', ')}. Your verified clinic details above remain live until approved.
+                          </p>
+                        )}
+                        {linkedProvider.verificationStatus === 'verified' && linkedProvider.pendingUpdate?.status === 'rejected' && (
+                          <p className="cs-error-inline" role="note">
+                            Last clinic update request was rejected
+                            {linkedProvider.pendingUpdate.rejectionReason
+                              ? `: ${linkedProvider.pendingUpdate.rejectionReason}. `
+                              : '. '}
+                            Your verified clinic details remain active.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <label className="cs-form-label cs-col-span-full-sm">Professional bio
                       <textarea className="form-control cs-form-control-mt cs-textarea-md" maxLength={1000} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} value={profileForm.bio} />
                     </label>

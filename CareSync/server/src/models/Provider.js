@@ -20,6 +20,34 @@ const addressSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const pendingAddressSchema = new mongoose.Schema(
+  {
+    street: { type: String, trim: true },
+    city: { type: String, trim: true },
+    state: { type: String, trim: true },
+    pincode: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const pendingUpdateSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true, maxlength: 100 },
+    type: { type: String, enum: ['hospital', 'clinic'] },
+    address: pendingAddressSchema,
+    phone: { type: String, trim: true },
+    description: { type: String, maxlength: 500 },
+    registrationDocument: { type: String, trim: true, maxlength: 500 },
+    department: { type: String, trim: true, maxlength: 100 },
+    designation: { type: String, trim: true, maxlength: 100 },
+    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    submittedAt: Date,
+    status: { type: String, enum: ['pending', 'rejected'] },
+    rejectionReason: { type: String, trim: true, maxlength: 500 },
+  },
+  { _id: false }
+);
+
 const providerSchema = new mongoose.Schema(
   {
     name: {
@@ -71,6 +99,11 @@ const providerSchema = new mongoose.Schema(
     verifiedAt: Date,
     verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     isActive: { type: Boolean, default: true },
+    // Stores requested clinic/hospital edits for already-verified providers until Admin reviews
+    pendingUpdate: {
+      type: pendingUpdateSchema,
+      default: undefined,
+    },
   },
   { timestamps: true }
 );

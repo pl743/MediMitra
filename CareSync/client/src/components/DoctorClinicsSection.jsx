@@ -72,6 +72,7 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
 
   const [showForm, setShowForm] = useState(false);
   const [editingProviderId, setEditingProviderId] = useState(null);
+  const [editingVerifiedClinic, setEditingVerifiedClinic] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,7 +86,6 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
         const list = data.data?.providers || [];
         setItems(list);
         setError('');
-        if (onProvidersUpdated) onProvidersUpdated(list);
       })
       .catch((requestError) => {
         if (active) {
@@ -98,7 +98,7 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
     return () => {
       active = false;
     };
-  }, [reloadKey, onProvidersUpdated]);
+  }, [reloadKey]);
 
   function loadProviders() {
     setIsLoading(true);
@@ -108,6 +108,7 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
 
   function openAddForm() {
     setEditingProviderId(null);
+    setEditingVerifiedClinic(false);
     setForm(initialForm);
     setFieldErrors({});
     setActionError('');
@@ -117,19 +118,23 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
 
   function openEditForm(item) {
     const p = item.provider;
+    const isVerified = p.verificationStatus === 'verified';
+    const source = isVerified && p.pendingUpdate?.status === 'pending' ? p.pendingUpdate : p;
     setEditingProviderId(p._id);
+    setEditingVerifiedClinic(isVerified);
     setForm({
-      name: p.name || '',
-      type: p.type || 'clinic',
-      street: p.address?.street || '',
-      city: p.address?.city || '',
-      state: p.address?.state || '',
-      pincode: p.address?.pincode || '',
-      phone: p.phone || '',
-      description: p.description || '',
-      department: item.department || '',
-      designation: item.designation || '',
-      registrationDocument: item.registrationDocument || p.registrationDocument || '',
+      name: source.name || p.name || '',
+      type: source.type || p.type || 'clinic',
+      street: source.address?.street || p.address?.street || '',
+      city: source.address?.city || p.address?.city || '',
+      state: source.address?.state || p.address?.state || '',
+      pincode: source.address?.pincode || p.address?.pincode || '',
+      phone: source.phone || p.phone || '',
+      description: source.description ?? p.description ?? '',
+      department: source.department || item.department || '',
+      designation: source.designation ?? item.designation ?? '',
+      registrationDocument:
+        source.registrationDocument ?? item.registrationDocument ?? p.registrationDocument ?? '',
     });
     setFieldErrors({});
     setActionError('');
@@ -190,8 +195,10 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
       }
       setShowForm(false);
       setEditingProviderId(null);
+      setEditingVerifiedClinic(false);
       setForm(initialForm);
-      await loadProviders();
+      loadProviders();
+      if (onProvidersUpdated) onProvidersUpdated();
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'Could not save clinic or hospital submission.'));
     } finally {
@@ -209,7 +216,8 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
         api.post(`/doctors/my-providers/${providerId}/resubmit`)
       );
       setNotice(data.message || 'Resubmitted for Admin approval.');
-      await loadProviders();
+      loadProviders();
+      if (onProvidersUpdated) onProvidersUpdated();
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'Could not resubmit this clinic or hospital.'));
     } finally {
@@ -277,10 +285,16 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
           <div className="cs-section-head">
             <div>
               <h2 className="cs-title-bold-ink">
-                {editingProviderId ? 'Edit Clinic / Hospital Submission' : 'Add New Clinic / Hospital'}
+                {editingProviderId
+                  ? editingVerifiedClinic
+                    ? 'Edit Approved Clinic / Hospital'
+                    : 'Edit Clinic / Hospital Submission'
+                  : 'Add New Clinic / Hospital'}
               </h2>
               <p className="cs-copy-slate">
-                Provide accurate organization details. City and State are used for patient location search.
+                {editingVerifiedClinic
+                  ? 'Requested changes require Admin approval. Your currently approved clinic details remain live until approved.'
+                  : 'Provide accurate organization details. City and State are used for patient location search.'}
               </p>
             </div>
             <button
@@ -469,7 +483,9 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
                 {isSubmitting
                   ? 'Saving...'
                   : editingProviderId
-                    ? 'Save Changes'
+                    ? editingVerifiedClinic
+                      ? 'Submit Update for Approval'
+                      : 'Save Changes'
                     : 'Submit for Approval'}
               </button>
               <button
@@ -510,8 +526,15 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
           {items.map((item) => {
             const provider = item.provider;
             const badge = getStatusBadge(provider);
+            const hasPendingUpdate =
+              provider.verificationStatus === 'verified' &&
+              provider.pendingUpdate?.status === 'pending';
+            const hasRejectedUpdate =
+              provider.verificationStatus === 'verified' &&
+              provider.pendingUpdate?.status === 'rejected';
             const canEdit =
-              item.isOwner && ['pending', 'rejected'].includes(provider.verificationStatus);
+              item.isOwner &&
+              ['pending', 'rejected', 'verified'].includes(provider.verificationStatus);
             const canResubmit =
               item.isOwner && provider.verificationStatus === 'rejected';
 
@@ -533,6 +556,11 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
                       <span className={`cs-pill cs-pill--lg ${badge.tone}`}>
                         {badge.label}
                       </span>
+                      {hasPendingUpdate && (
+                        <span className="cs-pill cs-pill--lg cs-tone-amber">
+                          Update Pending Review
+                        </span>
+                      )}
                     </div>
 
                     <dl className="cs-shared-record-dl cs-mt-4">
@@ -576,6 +604,31 @@ export function DoctorClinicsSection({ onProvidersUpdated }) {
                         <div>
                           <strong>Rejection Reason:</strong>{' '}
                           {item.rejectionReason || 'No reason provided. Please review and resubmit.'}
+                        </div>
+                      </div>
+                    )}
+
+                    {hasPendingUpdate && (
+                      <div className="cs-notice-amber cs-mt-4" role="status">
+                        <strong>Pending Update (Awaiting Admin Review):</strong>{' '}
+                        {[
+                          provider.pendingUpdate.name,
+                          provider.pendingUpdate.address?.street,
+                          provider.pendingUpdate.address?.city,
+                          provider.pendingUpdate.address?.state,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </div>
+                    )}
+
+                    {hasRejectedUpdate && (
+                      <div className="cs-error-inline cs-mt-4" role="note">
+                        <AlertCircle aria-hidden="true" size={16} />
+                        <div>
+                          <strong>Update Request Rejected:</strong>{' '}
+                          {provider.pendingUpdate.rejectionReason || 'Please review and submit your edit again.'}{' '}
+                          Approved clinic details above remain active.
                         </div>
                       </div>
                     )}

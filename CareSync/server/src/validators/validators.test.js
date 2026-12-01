@@ -15,6 +15,11 @@ import {
   orderDecisionSchema,
 } from './pharmacyValidators.js';
 import { createPrescriptionSchema } from './prescriptionValidators.js';
+import {
+  createDoctorProfileSchema,
+  createDoctorSlotsSchema,
+  updateDoctorProfileSchema,
+} from './doctorValidators.js';
 
 const validId = '64b000000000000000000101';
 
@@ -149,5 +154,48 @@ describe('Plain JS request validators', () => {
       medicines: [{ name: 'Paracetamol', dosage: '500mg', frequency: 'BD', duration: '3 days' }],
     });
     expect(rx.success).toBe(true);
+  });
+
+  it('validates doctor profile clinic fields cleanly with optional pincode', () => {
+    const okCreate = createDoctorProfileSchema({
+      specialty: 'Cardiology',
+      clinicName: '  Hope Heart Clinic ',
+      clinicAddress: ' 12 MG Road, Camp ',
+      clinicCity: ' Pune ',
+      clinicState: ' Maharashtra ',
+      clinicPincode: '',
+    });
+    expect(okCreate.success).toBe(true);
+    expect(okCreate.data.clinicName).toBe('Hope Heart Clinic');
+    expect(okCreate.data.clinicAddress).toBe('12 MG Road, Camp');
+    expect(okCreate.data.clinicCity).toBe('Pune');
+    expect(okCreate.data.clinicState).toBe('Maharashtra');
+    expect(okCreate.data.clinicPincode).toBeUndefined();
+
+    const partialCreate = createDoctorProfileSchema({
+      specialty: 'Cardiology',
+      clinicName: 'Hope Heart Clinic',
+    });
+    expect(partialCreate.success).toBe(false);
+
+    const badPin = updateDoctorProfileSchema({
+      clinicName: 'Hope Clinic',
+      clinicPincode: '01234',
+    });
+    expect(badPin.success).toBe(false);
+
+    const okUpdate = updateDoctorProfileSchema({
+      clinicCity: ' Nashik ',
+      clinicState: ' Maharashtra ',
+    });
+    expect(okUpdate.success).toBe(true);
+    expect(okUpdate.data.clinicCity).toBe('Nashik');
+
+    const slotWithProvider = createDoctorSlotsSchema({
+      providerId: validId,
+      slots: [{ startTime: '2026-12-10T10:00:00Z', endTime: '2026-12-10T10:30:00Z' }],
+    });
+    expect(slotWithProvider.success).toBe(true);
+    expect(slotWithProvider.data.providerId).toBe(validId);
   });
 });

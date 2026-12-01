@@ -6,6 +6,41 @@ import {
 import { api, getApiErrorMessage, withAuthRefresh } from '../services/api.js';
 import { EmptyState, ErrorState, LoadingState } from './PageStates.jsx';
 
+function hasPendingClinicUpdate(provider) {
+  return (
+    provider?.verificationStatus === 'verified' &&
+    provider?.pendingUpdate?.status === 'pending'
+  );
+}
+
+function getChangedClinicFields(provider) {
+  const pending = provider?.pendingUpdate;
+  if (!pending) return [];
+  const changes = [];
+  if (pending.name !== undefined && pending.name !== provider.name) {
+    changes.push({ label: 'Clinic / Hospital Name', current: provider.name || '—', next: pending.name });
+  }
+  if ((pending.address?.street || '') !== (provider.address?.street || '')) {
+    changes.push({ label: 'Clinic / Hospital Address', current: provider.address?.street || '—', next: pending.address?.street || '—' });
+  }
+  if ((pending.address?.city || '') !== (provider.address?.city || '')) {
+    changes.push({ label: 'City', current: provider.address?.city || '—', next: pending.address?.city || '—' });
+  }
+  if ((pending.address?.state || '') !== (provider.address?.state || '')) {
+    changes.push({ label: 'State', current: provider.address?.state || '—', next: pending.address?.state || '—' });
+  }
+  if (pending.address?.pincode && pending.address.pincode !== (provider.address?.pincode || '')) {
+    changes.push({ label: 'PIN Code', current: provider.address?.pincode || '—', next: pending.address.pincode });
+  }
+  if (pending.type && pending.type !== provider.type) {
+    changes.push({ label: 'Type', current: provider.type || '—', next: pending.type });
+  }
+  if (pending.phone && pending.phone !== (provider.phone || '')) {
+    changes.push({ label: 'Contact Number', current: provider.phone || '—', next: pending.phone });
+  }
+  return changes;
+}
+
 function getProviderBadge(provider) {
   if (provider.verificationStatus === 'rejected') return { label: 'Rejected', tone: 'cs-tone-rose' };
   if (provider.verificationStatus === 'verified') {
@@ -60,6 +95,9 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
 
     if (filters.statusFilter === 'pending') {
       params.verificationStatus = 'pending';
+    } else if (filters.statusFilter === 'pending_update') {
+      params.verificationStatus = 'verified';
+      params.pendingUpdate = 'pending';
     } else if (filters.statusFilter === 'approved') {
       params.verificationStatus = 'verified';
       params.isActive = 'true';
@@ -122,6 +160,7 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
       return;
     }
 
+    const isPendingUpdate = hasPendingClinicUpdate(provider);
     setIsProcessing(true);
     setActionError('');
     try {
@@ -129,7 +168,11 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
         await withAuthRefresh(() =>
           api.patch(`/admin/providers/${provider._id}/verification`, { status: 'verified' })
         );
-        setNotice(`${provider.name} has been approved and is now active.`);
+        setNotice(
+          isPendingUpdate
+            ? `${provider.name} update has been approved and applied.`
+            : `${provider.name} has been approved and is now active.`
+        );
       } else if (mode === 'reject') {
         await withAuthRefresh(() =>
           api.patch(`/admin/providers/${provider._id}/verification`, {
@@ -137,7 +180,11 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
             reason: rejectReason.trim(),
           })
         );
-        setNotice(`${provider.name} has been rejected.`);
+        setNotice(
+          isPendingUpdate
+            ? `Update request for ${provider.name} has been rejected. Verified details remain active.`
+            : `${provider.name} has been rejected.`
+        );
       } else if (mode === 'activate' || mode === 'deactivate') {
         const isActive = mode === 'activate';
         await withAuthRefresh(() =>
@@ -210,6 +257,7 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
           >
             <option value="all">All Statuses</option>
             <option value="pending">Pending Approval</option>
+            <option value="pending_update">Pending Update Review</option>
             <option value="approved">Approved (Active)</option>
             <option value="rejected">Rejected</option>
             <option value="inactive">Inactive</option>
@@ -281,6 +329,7 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
                 <tbody>
                   {providers.map((provider) => {
                     const badge = getProviderBadge(provider);
+                    const pendingUpdate = hasPendingClinicUpdate(provider);
                     const creatorName = provider.createdBy
                       ? `Dr. ${provider.createdBy.firstName || ''} ${provider.createdBy.lastName || ''}`.trim()
                       : 'Admin / Seeded';
@@ -290,6 +339,14 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
                         <td>
                           <strong>{provider.name}</strong>
                           <div className="cs-copy-slate">{provider.phone || 'No contact'}</div>
+                          {pendingUpdate && (
+                            <div className="cs-subcopy-xs cs-mt-1">
+                              Requested: {provider.pendingUpdate.name}
+                              {provider.pendingUpdate.address?.city
+                                ? ` · ${[provider.pendingUpdate.address.city, provider.pendingUpdate.address.state].filter(Boolean).join(', ')}`
+                                : ''}
+                            </div>
+                          )}
                         </td>
                         <td className="cs-caps">{provider.type}</td>
                         <td>
@@ -303,7 +360,12 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
                           )}
                         </td>
                         <td>
-                          <span className={`cs-pill cs-pill--lg ${badge.tone}`}>{badge.label}</span>
+                          <div className="cs-filter-row">
+                            <span className={`cs-pill cs-pill--lg ${badge.tone}`}>{badge.label}</span>
+                            {pendingUpdate && (
+                              <span className="cs-pill cs-pill--lg cs-tone-amber">Pending Update</span>
+                            )}
+                          </div>
                         </td>
                         <td>
                           <div className="cs-page-actions">
@@ -314,22 +376,22 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
                             >
                               <Eye aria-hidden="true" size={14} /> Details
                             </button>
-                            {provider.verificationStatus !== 'verified' && (
+                            {(provider.verificationStatus !== 'verified' || pendingUpdate) && (
                               <button
                                 className="btn-primary"
                                 onClick={() => openConfirm('approve', provider)}
                                 type="button"
                               >
-                                <ShieldCheck aria-hidden="true" size={14} /> Approve
+                                <ShieldCheck aria-hidden="true" size={14} /> {pendingUpdate ? 'Approve Update' : 'Approve'}
                               </button>
                             )}
-                            {provider.verificationStatus === 'pending' && (
+                            {(provider.verificationStatus === 'pending' || pendingUpdate) && (
                               <button
                                 className="btn-secondary"
                                 onClick={() => openConfirm('reject', provider)}
                                 type="button"
                               >
-                                <XCircle aria-hidden="true" size={14} /> Reject
+                                <XCircle aria-hidden="true" size={14} /> {pendingUpdate ? 'Reject Update' : 'Reject'}
                               </button>
                             )}
                             {provider.verificationStatus === 'verified' && (
@@ -418,10 +480,13 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
               </div>
               <div>
                 <dt>Status</dt>
-                <dd>
+                <dd className="cs-filter-row">
                   <span className={`cs-pill cs-pill--lg ${getProviderBadge(selectedProvider).tone}`}>
                     {getProviderBadge(selectedProvider).label}
                   </span>
+                  {hasPendingClinicUpdate(selectedProvider) && (
+                    <span className="cs-pill cs-pill--lg cs-tone-amber">Pending Update</span>
+                  )}
                 </dd>
               </div>
               <div className="cs-detail-span-2">
@@ -465,6 +530,39 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
               )}
             </dl>
 
+            {hasPendingClinicUpdate(selectedProvider) && (
+              <div className="cs-notice-amber cs-mt-5">
+                <p className="cs-detail-subhead">Requested Clinic / Hospital Update (Awaiting Review)</p>
+                <div className="cs-stack-sm cs-mt-3">
+                  {(getChangedClinicFields(selectedProvider).length > 0
+                    ? getChangedClinicFields(selectedProvider)
+                    : [
+                        { label: 'Clinic / Hospital Name', current: selectedProvider.name || '—', next: selectedProvider.pendingUpdate?.name || '—' },
+                        { label: 'Clinic / Hospital Address', current: selectedProvider.address?.street || '—', next: selectedProvider.pendingUpdate?.address?.street || '—' },
+                        { label: 'City', current: selectedProvider.address?.city || '—', next: selectedProvider.pendingUpdate?.address?.city || '—' },
+                        { label: 'State', current: selectedProvider.address?.state || '—', next: selectedProvider.pendingUpdate?.address?.state || '—' },
+                      ]
+                  ).map((change) => (
+                    <div className="cs-panel-sm" key={change.label}>
+                      <strong>{change.label}</strong>
+                      <p className="cs-copy-slate">Currently Approved: {change.current}</p>
+                      <p className="cs-copy-slate">Requested Update: {change.next}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {selectedProvider.verificationStatus === 'verified' && selectedProvider.pendingUpdate?.status === 'rejected' && (
+              <div className="cs-error-inline cs-mt-4" role="note">
+                <AlertCircle aria-hidden="true" size={16} />
+                <div>
+                  <strong>Last Update Request Rejected:</strong>{' '}
+                  {selectedProvider.pendingUpdate.rejectionReason || 'No reason provided.'}
+                </div>
+              </div>
+            )}
+
             <div className="cs-mt-5">
               <h3 className="cs-detail-subhead">
                 <UserRound aria-hidden="true" size={15} /> Submitting &amp; Associated Doctors
@@ -505,22 +603,24 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
             </div>
 
             <div className="cs-page-actions cs-mt-5">
-              {selectedProvider.verificationStatus !== 'verified' && (
+              {(selectedProvider.verificationStatus !== 'verified' || hasPendingClinicUpdate(selectedProvider)) && (
                 <button
                   className="btn-primary"
                   onClick={() => openConfirm('approve', selectedProvider)}
                   type="button"
                 >
-                  <ShieldCheck aria-hidden="true" size={15} /> Approve
+                  <ShieldCheck aria-hidden="true" size={15} />{' '}
+                  {hasPendingClinicUpdate(selectedProvider) ? 'Approve Update' : 'Approve'}
                 </button>
               )}
-              {selectedProvider.verificationStatus === 'pending' && (
+              {(selectedProvider.verificationStatus === 'pending' || hasPendingClinicUpdate(selectedProvider)) && (
                 <button
                   className="btn-secondary"
                   onClick={() => openConfirm('reject', selectedProvider)}
                   type="button"
                 >
-                  <XCircle aria-hidden="true" size={15} /> Reject
+                  <XCircle aria-hidden="true" size={15} />{' '}
+                  {hasPendingClinicUpdate(selectedProvider) ? 'Reject Update' : 'Reject'}
                 </button>
               )}
               {selectedProvider.verificationStatus === 'verified' && (
@@ -563,8 +663,14 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
               <div>
                 <p className="eyebrow">Confirmation Required</p>
                 <h2 className="cs-doctor-modal-h2" id="confirm-action-title">
-                  {confirmModal.mode === 'approve' && `Approve ${confirmModal.provider.name}?`}
-                  {confirmModal.mode === 'reject' && `Reject ${confirmModal.provider.name}?`}
+                  {confirmModal.mode === 'approve' &&
+                    (hasPendingClinicUpdate(confirmModal.provider)
+                      ? `Approve Update for ${confirmModal.provider.name}?`
+                      : `Approve ${confirmModal.provider.name}?`)}
+                  {confirmModal.mode === 'reject' &&
+                    (hasPendingClinicUpdate(confirmModal.provider)
+                      ? `Reject Update for ${confirmModal.provider.name}?`
+                      : `Reject ${confirmModal.provider.name}?`)}
                   {confirmModal.mode === 'activate' && `Activate ${confirmModal.provider.name}?`}
                   {confirmModal.mode === 'deactivate' && `Deactivate ${confirmModal.provider.name}?`}
                 </h2>
@@ -583,9 +689,13 @@ export function AdminClinicManagementSection({ onProviderUpdated }) {
             <form className="cs-stack-md cs-mt-4" onSubmit={executeConfirmedAction}>
               <p className="cs-copy-slate">
                 {confirmModal.mode === 'approve' &&
-                  'Approving this organization will activate the doctor-workplace association and make it eligible for patient doctor search.'}
+                  (hasPendingClinicUpdate(confirmModal.provider)
+                    ? 'Approving this update will apply the requested clinic/hospital changes to the live verified profile.'
+                    : 'Approving this organization will activate the doctor-workplace association and make it eligible for patient doctor search.')}
                 {confirmModal.mode === 'reject' &&
-                  'Please provide a clear rejection reason so the doctor can update and resubmit.'}
+                  (hasPendingClinicUpdate(confirmModal.provider)
+                    ? 'Please provide a clear rejection reason. Existing verified clinic/hospital details will remain active.'
+                    : 'Please provide a clear rejection reason so the doctor can update and resubmit.')}
                 {confirmModal.mode === 'activate' &&
                   'Activating this organization will restore its visibility in patient search.'}
                 {confirmModal.mode === 'deactivate' &&
